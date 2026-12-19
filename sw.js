@@ -2,7 +2,7 @@
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다. */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.1';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.2';
 var APP_SHELL = [
   './',
   './index.html',
@@ -17,7 +17,13 @@ var APP_SHELL = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(function (cache) { return cache.addAll(APP_SHELL); })
+      .then(function (cache) {
+        // cache: 'reload' — 배포 직후 브라우저 HTTP 캐시의 옛 파일을 받지 않도록
+        var scope = self.registration.scope;
+        return cache.addAll(APP_SHELL.map(function (url) {
+          return new Request(new URL(url, scope).href, { cache: 'reload' });
+        }));
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
