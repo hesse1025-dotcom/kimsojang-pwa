@@ -329,7 +329,7 @@ main { display: block; }
   .tank-id { font-size: 9px; }
   .tank-label { font-size: 8.5px; }
   .tank-pct { font-size: 8.5px; }
-  .tank-vol { font-size: 8.6px; }
+  .tank-vol { font-size: 8px; letter-spacing: -0.05em; }
   .tank-bar { height: 86px; }
 }
 
@@ -1002,17 +1002,15 @@ select.inp { text-align: left; width: auto; min-width: 148px; max-width: 58%; }
 
 /* ---------- 넓은 화면 ---------- */
 @media (min-width: 760px) {
-  .wrap { padding-bottom: 30px; }
+  .wrap { padding-bottom: 18px; }
   .bottom-nav {
-    position: sticky;
-    left: auto;
-    right: auto;
-    bottom: 14px;
+    position: static;
     max-width: 430px;
-    margin: 0 auto 14px;
+    margin: 0 auto 18px;
     border: 1px solid var(--line);
     border-radius: 18px;
     padding: 6px;
+    box-shadow: var(--shadow);
   }
   #tab-status.active, #tab-order.active, #tab-profit.active, #tab-rules.active { grid-template-columns: 1fr 1fr; align-items: start; }
   #tab-status.active > .card:first-child, #tab-profit.active > .card:first-child, #tab-order.active > .card:first-child { grid-column: 1 / -1; }
