@@ -1,101 +1,67 @@
 #!/usr/bin/env python3
-"""김소장 PWA 앱 아이콘 생성 스크립트 (S-OIL 딥 그린 + 옐로우).
+"""김소장 PWA 앱 아이콘 생성 스크립트 — 3D 캐릭터 마스코트(2번 시안) 기반.
 
-사용: python3 scripts/generate_icons.py
-출력: icons/icon-512.png, icons/icon-192.png, icons/apple-touch-icon.png
+사용: python3 scripts/generate_icons.py [원본 PNG 경로]
+기본 원본: <workspace>/downloads/kimsojang_icon_2_mascot.png
+출력: icons/icon-512.png, icon-192.png, apple-touch-icon.png, favicon-32.png, icon-maskable-512.png
 """
+import sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
 
-GREEN = (0, 107, 63, 255)      # #006B3F S-OIL deep green
-GREEN_DARK = (0, 77, 45, 255)  # #004D2D
-YELLOW = (245, 184, 0, 255)    # #F5B800 S-OIL yellow
-WHITE = (255, 255, 255, 255)
-MINT = (214, 236, 224, 255)
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "icons"
-FONT_CANDIDATES = [
-    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+DEFAULT_SOURCES = [
+    ROOT.parent.parent / "downloads" / "kimsojang_icon_2_mascot.png",
+    ROOT / "icons" / "source-mascot-1024.png",
 ]
+TARGETS = {
+    "icon-512.png": 512,
+    "icon-192.png": 192,
+    "apple-touch-icon.png": 180,
+    "favicon-32.png": 32,
+}
 
 
-def load_font(size: int) -> ImageFont.FreeTypeFont:
-    for p in FONT_CANDIDATES:
-        if Path(p).exists():
-            return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
+def find_source(argv):
+    if len(argv) > 1:
+        return Path(argv[1])
+    for cand in DEFAULT_SOURCES:
+        if cand.exists():
+            return cand
+    raise SystemExit("원본 마스코트 PNG 경로를 인자로 주세요: python3 scripts/generate_icons.py <png>")
 
 
-def draw_icon(size: int = 1024) -> Image.Image:
-    """2048px 캔버스에 그린 뒤 목표 크기로 다운샘플링해 계단 현상을 없앤다."""
-    ss = 2
-    w = size * ss
-    img = Image.new("RGBA", (w, w), GREEN)
-    d = ImageDraw.Draw(img)
-
-    # 하단 짙은 그린 밴드 (브랜드 안정감)
-    band_top = int(w * 0.885)
-    d.rectangle([0, band_top, w, w], fill=GREEN_DARK)
-
-    # 옐로우 오일 드롭 (원 + 삼각형 꼭지)
-    cx = w * 0.5
-    r = w * 0.128
-    cy = w * 0.40
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=YELLOW)
-    apex_y = w * 0.175
-    half_base = r * 0.80
-    d.polygon(
-        [(cx, apex_y), (cx - half_base, cy - r * 0.25), (cx + half_base, cy - r * 0.25)],
-        fill=YELLOW,
-    )
-    # 드롭 안 작은 하이라이트
-    hl = r * 0.22
-    d.ellipse([cx - r * 0.42, cy - r * 0.28, cx - r * 0.42 + hl * 2, cy - r * 0.28 + hl * 2], fill=WHITE)
-
-    # "김소장" 타이틀 (Regular 폰트라 stroke로 두께 보강)
-    title_font = load_font(int(w * 0.178))
-    title = "김소장"
-    stroke = max(2, int(w * 0.006))
-    tb = d.textbbox((0, 0), title, font=title_font, stroke_width=stroke)
-    tw = tb[2] - tb[0]
-    tx = (w - tw) / 2 - tb[0]
-    ty = w * 0.60
-    d.text((tx, ty), title, font=title_font, fill=WHITE, stroke_width=stroke, stroke_fill=WHITE)
-
-    # 서브 텍스트
-    sub_font = load_font(int(w * 0.046))
-    sub = "S-OIL 주유소 관리"
-    sb = d.textbbox((0, 0), sub, font=sub_font)
-    sw = sb[2] - sb[0]
-    d.text(((w - sw) / 2 - sb[0], w * 0.838), sub, font=sub_font, fill=MINT)
-
-    # 옐로우 포인트 라인
-    line_w = w * 0.20
-    line_h = max(4, int(w * 0.012))
-    d.rounded_rectangle(
-        [(w - line_w) / 2, w * 0.555, (w + line_w) / 2, w * 0.555 + line_h],
-        radius=line_h / 2,
-        fill=YELLOW,
-    )
-
-    return img.resize((size, size), Image.LANCZOS).convert("RGB")
+def sharp_resize(master: Image.Image, px: int) -> Image.Image:
+    im = master.resize((px, px), Image.LANCZOS)
+    if px <= 512:
+        # 다운샘플 후 약한 언샤프로 가장자리 선명도 보정
+        im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=55, threshold=2))
+    return im
 
 
 def main() -> None:
+    src = find_source(sys.argv)
+    master = Image.open(src).convert("RGB")
+    if master.width != master.height:
+        side = min(master.size)
+        left = (master.width - side) // 2
+        top = (master.height - side) // 2
+        master = master.crop((left, top, left + side, top + side))
+
     OUT.mkdir(parents=True, exist_ok=True)
-    master = draw_icon(1024)
-    targets = {
-        "icon-512.png": 512,
-        "icon-192.png": 192,
-        "apple-touch-icon.png": 180,
-    }
-    for name, px in targets.items():
-        icon = master.resize((px, px), Image.LANCZOS) if px != 1024 else master
-        icon.save(OUT / name, format="PNG", optimize=True)
+    for name, px in TARGETS.items():
+        sharp_resize(master, px).save(OUT / name, format="PNG", optimize=True)
         print(f"saved {OUT / name} ({px}x{px})")
+
+    # maskable 512(안드로이드): 가운데 80% 안전영역에 캐릭터 배치, 배경은 원본 모서리 색
+    bg = master.getpixel((8, 8))
+    canvas = Image.new("RGB", (512, 512), bg)
+    inner = sharp_resize(master, 410)
+    canvas.paste(inner, ((512 - 410) // 2, (512 - 410) // 2))
+    canvas.save(OUT / "icon-maskable-512.png", format="PNG", optimize=True)
+    print(f"saved {OUT / 'icon-maskable-512.png'} (512x512 maskable)")
 
 
 if __name__ == "__main__":

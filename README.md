@@ -13,8 +13,8 @@
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실측 스냅샷 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 4개 탭 로직, `localStorage` 저장 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로) |
-| `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png` | Pillow로 생성한 S-OIL 그린/옐로우 '김소장' 앱 아이콘 |
-| `scripts/generate_icons.py` | 아이콘 재생성 스크립트 (`python3 scripts/generate_icons.py`) |
+| `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `icons/favicon-32.png`, `icons/icon-maskable-512.png` | '김소장' 3D 캐릭터 마스코트 앱 아이콘 (Lanczos 리사이즈·언샤프 보정) |
+| `scripts/generate_icons.py` | 아이콘 재생성 스크립트 (`python3 scripts/generate_icons.py [원본 마스코트 PNG]`) |
 
 ## 4개 탭
 

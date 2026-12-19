@@ -2,16 +2,23 @@
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다. */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.5';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.6';
 var APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.json',
+  './icons/apple-touch-icon.png?v=2',
+  './icons/favicon-32.png?v=2',
+  './icons/icon-192.png?v=2',
+  './icons/icon-512.png?v=2',
+  './icons/icon-maskable-512.png?v=2',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-32.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', function (event) {
