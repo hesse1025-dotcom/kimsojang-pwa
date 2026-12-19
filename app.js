@@ -8,7 +8,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.5';
+  var APP_VERSION = 'v0.1.6';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
   var FUELS = {
