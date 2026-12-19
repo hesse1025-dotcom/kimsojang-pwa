@@ -443,7 +443,7 @@ main { display: block; }
 .inp:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .inp-date, .inp-time { width: 150px; }
-.inp-wide { width: 200px; max-width: 62%; text-align: left; font-size: 14px; }
+.inp-wide { width: 200px; max-width: 66%; text-align: left; font-size: 14px; }
 .inp::placeholder { color: var(--faint); font-weight: 500; }
 
 .switch {
@@ -763,7 +763,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   padding: 6px 6px 6px 11px;
 }
 .expense-name {
-  flex: 1;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
   border: 0;
   background: transparent;
