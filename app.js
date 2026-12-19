@@ -8,7 +8,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.0';
+  var APP_VERSION = 'v0.1.3';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
   var FUELS = {
@@ -41,11 +41,64 @@
     return (v < 0 ? '−' : '+') + Math.abs(v).toLocaleString('ko-KR');
   }
 
+  function round1(n) { return Math.round((Number(n) || 0) * 10 + 1e-7) / 10; }
+  function fmt1(n) {
+    return round1(n).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  function profitDays(p) {
+    if (p && Number(p.days) > 0) return Number(p.days);
+    var m = /(\d{4})\D+(\d{1,2})\s*월/.exec((p && p.monthLabel) || '');
+    if (m) {
+      var d = new Date(Number(m[1]), Number(m[2]), 0).getDate();
+      if (d > 0) return d;
+    }
+    return 30;
+  }
+
   function numFrom(id) {
     var el = $(id);
     if (!el) return 0;
     var v = Number(String(el.value).replace(/[^0-9.\-]/g, ''));
     return Number.isFinite(v) ? v : 0;
+  }
+
+  /* 천 단위 콤마 포맷 (금액 입력 공통: 공급단가·입금액 계산기·고정지출) */
+  function digitsOnly(value) { return String(value == null ? '' : value).replace(/[^0-9]/g, ''); }
+  function withCommas(value) {
+    var d = digitsOnly(value).replace(/^0+(?=\d)/, '');
+    if (!d) return '';
+    return d.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function parseNumber(value) {
+    var d = digitsOnly(value);
+    return d ? Number(d) : 0;
+  }
+  function setCommaValue(el, value) {
+    if (!el) return;
+    if (value == null || value === '') { el.value = ''; return; }
+    el.value = withCommas(String(value));
+  }
+  function formatCommaInput(el) {
+    var raw = el.value;
+    var caret = (typeof el.selectionStart === 'number') ? el.selectionStart : raw.length;
+    var digitsBefore = digitsOnly(raw.slice(0, caret)).length;
+    var formatted = withCommas(raw);
+    if (formatted === raw) return;
+    el.value = formatted;
+    if (document.activeElement === el && typeof el.setSelectionRange === 'function') {
+      var pos = 0, seen = 0;
+      while (pos < formatted.length && seen < digitsBefore) {
+        if (formatted.charAt(pos) >= '0' && formatted.charAt(pos) <= '9') seen++;
+        pos++;
+      }
+      try { el.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
+    }
+  }
+  function bindCommaInput(el) {
+    if (!el || el.dataset.commaBound === '1') return;
+    el.dataset.commaBound = '1';
+    el.addEventListener('input', function () { formatCommaInput(el); });
+    el.addEventListener('blur', function () { formatCommaInput(el); });
   }
 
   function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
@@ -125,7 +178,8 @@
       profitMode: 'pos',
       profit: {
         monthLabel: '2026년 11월 월별 손익',
-        volume: 935070,
+        volume: 935070.2,
+        days: 30,
         revenue: 1709217292,
         txCount: 24862,
         stockDrop: 14611,
@@ -473,17 +527,17 @@
 
   function populateUnitPrices(store) {
     var u = store.unitPrices || {};
-    $('priceDiesel').value = u.diesel == null ? '' : u.diesel;
-    $('priceGasoline').value = u.gasoline == null ? '' : u.gasoline;
-    $('pricePremium').value = u.premium == null ? '' : u.premium;
-    $('priceKerosene').value = u.kerosene == null ? '' : u.kerosene;
+    setCommaValue($('priceDiesel'), u.diesel == null ? '' : u.diesel);
+    setCommaValue($('priceGasoline'), u.gasoline == null ? '' : u.gasoline);
+    setCommaValue($('pricePremium'), u.premium == null ? '' : u.premium);
+    setCommaValue($('priceKerosene'), u.kerosene == null ? '' : u.kerosene);
   }
 
   function populateDeposit(store) {
     var d = store.deposit || { creditLimit: 0, arBalance: 0, waitAmount: 0 };
-    $('depCreditLimit').value = d.creditLimit;
-    $('depAr').value = d.arBalance;
-    $('depWait').value = d.waitAmount;
+    setCommaValue($('depCreditLimit'), d.creditLimit);
+    setCommaValue($('depAr'), d.arBalance);
+    setCommaValue($('depWait'), d.waitAmount);
   }
 
   function simDateValue() {
@@ -732,6 +786,19 @@
     $('statStock').textContent = fmt(p.stockDrop) + ' L';
     $('statWar').textContent = Math.round(p.warSupport / 10000).toLocaleString('ko-KR') + '만';
 
+    // 일평균 판매 드럼 (1드럼 = 200L)
+    var vol = Number(p.volume) || 0;
+    var days = profitDays(p);
+    var monthDrums = vol / 200;
+    $('dailySalesDays').textContent = days + '일 기준';
+    if (vol > 0) {
+      $('statDailyDrums').textContent = fmt1(monthDrums / days) + ' 드럼';
+      $('statDailySub').textContent = fmt(vol / days) + ' L · 월 ' + fmt1(monthDrums) + '드럼';
+    } else {
+      $('statDailyDrums').textContent = '—';
+      $('statDailySub').textContent = '순판매량 데이터 없음';
+    }
+
     $('pnlRows').innerHTML =
       row('유류 차익 합계', fmtSigned(base.margin) + '원', base.margin >= 0 ? 'pos' : 'neg') +
       row('판매장려금 (당월 발생)', fmtSigned(p.incentive) + '원', 'pos') +
@@ -761,7 +828,7 @@
       list.innerHTML = store.expenses.map(function (e, i) {
         return '<div class="expense-row" data-idx="' + i + '">' +
           '<input class="expense-name" type="text" value="' + esc(e.name) + '" aria-label="지출 항목 이름" maxlength="30">' +
-          '<input class="expense-amount" type="number" inputmode="numeric" min="0" step="10000" value="' + (Number(e.amount) || 0) + '" aria-label="' + esc(e.name) + ' 금액 (원)">' +
+          '<input class="expense-amount" type="text" inputmode="numeric" autocomplete="off" value="' + esc(withCommas(Number(e.amount) || 0)) + '" aria-label="' + esc(e.name) + ' 금액 (원)">' +
           '<button class="expense-del" type="button" aria-label="' + esc(e.name) + ' 삭제">✕</button>' +
         '</div>';
       }).join('');
@@ -1032,6 +1099,11 @@
     toast('탱크 재고를 저장했어요');
   });
 
+  // 금액 입력칸 천 단위 콤마 포맷 바인딩 (공급단가·입금액 계산기·고정지출)
+  ['priceDiesel', 'priceGasoline', 'pricePremium', 'priceKerosene',
+    'depCreditLimit', 'depAr', 'depWait'
+  ].forEach(function (id) { bindCommaInput($(id)); });
+
   // 주문 시뮬레이터
   var dateInput = $('simDate');
   dateInput.value = toYMD(new Date());
@@ -1087,7 +1159,7 @@
     $(pair[0]).addEventListener('input', function () {
       var store = activeStore();
       var raw = $(pair[0]).value.trim();
-      store.unitPrices[pair[1]] = raw === '' ? null : Math.max(0, Number(raw) || 0);
+      store.unitPrices[pair[1]] = raw === '' ? null : Math.max(0, parseNumber(raw));
       saveState();
       renderSimResult(store);
     });
@@ -1117,7 +1189,10 @@
     var idx = Number(row.dataset.idx);
     if (!store.expenses[idx]) return;
     if (e.target.classList.contains('expense-name')) store.expenses[idx].name = e.target.value;
-    if (e.target.classList.contains('expense-amount')) store.expenses[idx].amount = Math.max(0, Number(e.target.value) || 0);
+    if (e.target.classList.contains('expense-amount')) {
+      formatCommaInput(e.target);
+      store.expenses[idx].amount = Math.max(0, parseNumber(e.target.value));
+    }
     saveState();
     $('expenseTotal').textContent = fmt(totalExpenses(store)) + '원';
     renderProfit(store);
