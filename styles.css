@@ -95,15 +95,23 @@ h1, h2, h3, p { margin: 0; }
 }
 .skip-link:focus { left: 0; }
 
-/* ---------- 상단 헤더 (세이프 에어리어) ---------- */
+/* ---------- 상단 헤더 (세이프 에어리어) ----------
+   불투명 단색 헤더를 상단에 고정(sticky)해 상태바·노치 영역까지 단색으로 덮는다.
+   스크롤해도 아래 콘텐츠가 상단으로 비쳐 보이거나 블러·그라데이션처럼 뿌옇게 겹치지 않는다. */
 .app-header {
-  background: #006B3F;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background-color: #006B3F;
+  background-image: none;
   color: #FFFFFF;
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-:root[data-theme="dark"] .app-header { background: #064D30; }
+:root[data-theme="dark"] .app-header { background-color: #064D30; }
 
 .app-header-inner {
   max-width: 720px;
@@ -927,12 +935,10 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(8, 16, 12, .5);
+  background: rgba(8, 16, 12, .55);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
 }
 .sheet {
   width: 100%;
