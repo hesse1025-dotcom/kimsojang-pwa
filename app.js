@@ -8,7 +8,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.8';
+  var APP_VERSION = 'v0.1.9';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
   var FUELS = {
@@ -489,19 +489,6 @@
   /* ------------------------------------------------------------------ */
   /* TAB 2: 주문·입금                                                    */
   /* ------------------------------------------------------------------ */
-  function populateRules(store) {
-    var r = store.rules;
-    $('ruleMainMin').value = r.mainMin;
-    $('ruleBaseDiesel').value = r.baseDiesel;
-    $('ruleBaseGasoline').value = r.baseGasoline;
-    $('rulePremiumMin').value = r.premiumMin;
-    $('rulePremiumDrums').value = String(r.premiumDrums);
-    $('ruleKeroseneMin').value = r.keroseneMin;
-    $('ruleKeroseneSet').value = r.keroseneSet === 'set' ? 'set' : 'report';
-    $('ruleWeekendPre').checked = !!r.weekendPre;
-    $('ruleDropMode').value = r.dropMode === 'base' ? 'base' : 'min';
-  }
-
   function populateDeposit(store) {
     var d = store.deposit || { creditLimit: 0, arBalance: 0, waitAmount: 0 };
     setCommaValue($('depCreditLimit'), d.creditLimit);
@@ -631,6 +618,19 @@
   /* ------------------------------------------------------------------ */
   /* TAB 4: 규칙·시간                                                    */
   /* ------------------------------------------------------------------ */
+  function populateRules(store) {
+    var r = store.rules;
+    $('ruleMainMin').value = r.mainMin;
+    $('ruleBaseDiesel').value = r.baseDiesel;
+    $('ruleBaseGasoline').value = r.baseGasoline;
+    $('rulePremiumMin').value = r.premiumMin;
+    $('rulePremiumDrums').value = String(r.premiumDrums);
+    $('ruleKeroseneMin').value = r.keroseneMin;
+    $('ruleKeroseneSet').value = r.keroseneSet === 'set' ? 'set' : 'report';
+    $('ruleWeekendPre').checked = !!r.weekendPre;
+    $('ruleDropMode').value = r.dropMode === 'base' ? 'base' : 'min';
+  }
+
   function populateSettings(store) {
     var s = store.settings;
     $('setCutoff').value = s.cutoff;
