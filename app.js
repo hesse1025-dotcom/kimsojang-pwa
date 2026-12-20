@@ -8,7 +8,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.7';
+  var APP_VERSION = 'v0.1.8';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
   var FUELS = {
@@ -18,7 +18,6 @@
     kerosene: { label: '등유', className: 'fuel-kerosene' }
   };
   var FUEL_KEYS = ['diesel', 'gasoline', 'premium', 'kerosene'];
-  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
   /* ------------------------------------------------------------------ */
   /* 유틸                                                                */
@@ -104,15 +103,6 @@
   function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
-  function toYMD(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
-  function parseYMD(str) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str || '');
-    if (!m) return null;
-    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    return isNaN(d.getTime()) ? null : d;
-  }
-  function fmtDateKR(d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WEEKDAYS[d.getDay()] + ')'; }
-
   function toMinutes(hhmm) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
     if (!m) return 0;
@@ -169,7 +159,6 @@
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 28000, baseGasoline: 28000, premiumMin: 3000, premiumDrums: 80, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
-      unitPrices: { diesel: 1713, gasoline: 1724, premium: null, kerosene: 1320 },
       deposit: { creditLimit: 150000000, arBalance: 68335015, waitAmount: 142000000 },
       expenses: [
         { name: '임대료', amount: 10000000 },
@@ -238,7 +227,6 @@
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 20000, baseGasoline: 20000, premiumMin: 3000, premiumDrums: 40, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
-      unitPrices: { diesel: 1713, gasoline: 1724, premium: null, kerosene: 1320 },
       deposit: { creditLimit: 100000000, arBalance: 0, waitAmount: 0 },
       expenses: [
         { name: '임대료', amount: 0 },
@@ -501,17 +489,6 @@
   /* ------------------------------------------------------------------ */
   /* TAB 2: 주문·입금                                                    */
   /* ------------------------------------------------------------------ */
-  function syncSimInputs(store) {
-    var d = roleTank(store, 'dieselMain');
-    var g = roleTank(store, 'gasMain');
-    var p = roleTank(store, 'premium');
-    var k = roleTank(store, 'kerosene');
-    $('simDiesel').value = d ? d.vol : 0;
-    $('simGasoline').value = g ? g.vol : 0;
-    $('simPremium').value = p ? p.vol : 0;
-    $('simKerosene').value = k ? k.vol : 0;
-  }
-
   function populateRules(store) {
     var r = store.rules;
     $('ruleMainMin').value = r.mainMin;
@@ -525,196 +502,11 @@
     $('ruleDropMode').value = r.dropMode === 'base' ? 'base' : 'min';
   }
 
-  function populateUnitPrices(store) {
-    var u = store.unitPrices || {};
-    setCommaValue($('priceDiesel'), u.diesel == null ? '' : u.diesel);
-    setCommaValue($('priceGasoline'), u.gasoline == null ? '' : u.gasoline);
-    setCommaValue($('pricePremium'), u.premium == null ? '' : u.premium);
-    setCommaValue($('priceKerosene'), u.kerosene == null ? '' : u.kerosene);
-  }
-
   function populateDeposit(store) {
     var d = store.deposit || { creditLimit: 0, arBalance: 0, waitAmount: 0 };
     setCommaValue($('depCreditLimit'), d.creditLimit);
     setCommaValue($('depAr'), d.arBalance);
     setCommaValue($('depWait'), d.waitAmount);
-  }
-
-  function simDateValue() {
-    var input = $('simDate');
-    if (!input.value) input.value = toYMD(new Date());
-    return input.value;
-  }
-
-  function computeOrder(store, sim) {
-    var r = store.rules;
-    var dieselLow = sim.diesel <= r.mainMin;
-    var gasLow = sim.gasoline <= r.mainMin;
-    var premLow = sim.premium <= r.premiumMin;
-    var kerLow = sim.kerosene <= r.keroseneMin;
-
-    var dieselQty = dieselLow ? Number(r.baseDiesel) || 0 : 0;
-    var gasQty = gasLow ? Number(r.baseGasoline) || 0 : 0;
-    var premQty = premLow ? (Number(r.premiumDrums) || 0) * 200 : 0;
-    var kerQty = 0;
-    var kerReportOnly = false;
-    var kerSetRides = false;
-
-    if (kerLow) {
-      if (r.keroseneSet === 'set') {
-        kerQty = 8000;
-        if (dieselLow) {
-          kerSetRides = true; // 경유 1차 주문에 합차
-        } else {
-          dieselQty = 20000; // 경유 20,000L + 등유 8,000L 세트
-        }
-      } else {
-        kerReportOnly = true;
-      }
-    }
-
-    var lines = [];
-    if (dieselQty > 0) {
-      lines.push({ fuel: 'diesel', name: '경유_초저유황', qty: dieselQty, unit: store.unitPrices.diesel,
-        note: (!dieselLow && kerLow) ? '등유 세트(경유 20,000L + 등유 8,000L)로 함께 주문' : (kerSetRides ? '등유 8,000L가 이 주문에 합차돼요' : '기본 주문량') });
-    }
-    if (gasQty > 0) lines.push({ fuel: 'gasoline', name: '휘발유', qty: gasQty, unit: store.unitPrices.gasoline, note: '기본 주문량' });
-    if (premQty > 0) lines.push({ fuel: 'premium', name: '고급휘발유', qty: premQty, unit: store.unitPrices.premium, note: r.premiumDrums + '드럼 × 200L · 하한 ' + fmt(r.premiumMin) + 'L' });
-    if (kerQty > 0) lines.push({ fuel: 'kerosene', name: '등유', qty: kerQty, unit: store.unitPrices.kerosene, note: '경유 20,000L + 등유 8,000L 세트 규칙' });
-
-    return {
-      dieselLow: dieselLow, gasLow: gasLow, premLow: premLow, kerLow: kerLow,
-      kerReportOnly: kerReportOnly, lines: lines,
-      sim: sim, rules: r
-    };
-  }
-
-  function currentSim(store) {
-    return {
-      diesel: numFrom('simDiesel'),
-      gasoline: numFrom('simGasoline'),
-      premium: numFrom('simPremium'),
-      kerosene: numFrom('simKerosene')
-    };
-  }
-
-  function renderSimResult(store) {
-    store = store || activeStore();
-    var sim = currentSim(store);
-    var result = computeOrder(store, sim);
-    var r = result.rules;
-
-    // 주문 기준일 안내
-    var dateStr = simDateValue();
-    var dateObj = parseYMD(dateStr);
-    var notice = $('simDayNotice');
-    var noticeText = '';
-    var arrivalText = '다음 영업일 ' + (store.settings ? store.settings.arrival : '06:00') + ' 입고';
-    if (dateObj) {
-      var dow = dateObj.getDay();
-      if (dow === 0 || dow === 6) {
-        noticeText = (dow === 0 ? '일요일' : '토요일') + '은 e-Biz 주문을 넣을 수 없어요. 주말 입고분은 금요일에 미리 주문해요.';
-        arrivalText = '주말 · 주문 불가';
-      } else if (dow === 5) {
-        var sat = new Date(dateObj.getTime()); sat.setDate(sat.getDate() + 1);
-        var mon = new Date(dateObj.getTime()); mon.setDate(mon.getDate() + 3);
-        noticeText = '금요일이에요. 토요일 ' + store.settings.arrival + '(경유 1차 + 휘발유 1차)과 월요일 ' + store.settings.arrival + ' 입고분을 함께 주문해요.';
-        arrivalText = fmtDateKR(sat) + ' ' + store.settings.arrival + ' · ' + fmtDateKR(mon) + ' ' + store.settings.arrival + ' 입고';
-      } else {
-        var next = new Date(dateObj.getTime()); next.setDate(next.getDate() + 1);
-        arrivalText = fmtDateKR(next) + ' ' + store.settings.arrival + ' 입고';
-      }
-    }
-    if (noticeText) { notice.textContent = noticeText; notice.hidden = false; } else { notice.hidden = true; }
-
-    var judge = [
-      { label: '경유 (T1)', sim: sim.diesel, min: r.mainMin, need: result.dieselLow },
-      { label: '휘발유 (T2)', sim: sim.gasoline, min: r.mainMin, need: result.gasLow },
-      { label: '고급 (T3)', sim: sim.premium, min: r.premiumMin, need: result.premLow },
-      { label: '등유 (T7)', sim: sim.kerosene, min: r.keroseneMin, need: result.kerLow }
-    ];
-    var html = '<div class="judge-grid">' + judge.map(function (j) {
-      return '<div class="judge-item">' +
-        '<div><div class="judge-name">' + j.label + '</div><div class="judge-sub">' + fmt(j.sim) + 'L / 하한 ' + fmt(j.min) + 'L</div></div>' +
-        '<span class="sim-judge ' + (j.need ? 'need' : 'ok') + '">' + (j.need ? '주문 필요' : '여유') + '</span>' +
-      '</div>';
-    }).join('') + '</div>';
-
-    if (!result.lines.length) {
-      html += '<div class="sim-empty"><strong>오늘은 주문할 유종이 없어요</strong>' +
-        (result.kerReportOnly ? '등유는 하한 미달이지만 "보고만" 설정이라 주문하지 않아요.' : '주유 탱크가 모두 하한 위에 있어요. 다음 재고 확인 때 다시 판단해요.') +
-      '</div>';
-    } else {
-      var total = 0;
-      var missingPrice = false;
-      var rows = result.lines.map(function (line) {
-        var amount = null;
-        if (line.unit != null && line.unit !== '' && Number(line.unit) > 0) {
-          amount = line.qty * Number(line.unit);
-          total += amount;
-        } else {
-          missingPrice = true;
-        }
-        return '<div class="sim-line">' +
-          '<div class="sim-line-info">' +
-            '<div class="sim-line-name"><span class="fuel-dot ' + FUELS[line.fuel].className + '"></span>' + esc(line.name) +
-              '<span class="sim-judge need">주문 필요</span></div>' +
-            '<div class="sim-line-note">' + esc(line.note) + '</div>' +
-          '</div>' +
-          '<div>' +
-            '<div class="sim-line-qty">' + fmt(line.qty) + ' L</div>' +
-            '<div class="sim-line-amt">' + (amount != null ? fmt(amount) + '원' : '단가 입력 필요') + '</div>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-      html += rows +
-        '<div class="sim-total"><span class="sim-total-label">예상 주문 금액 · ' + esc(arrivalText) + '</span>' +
-        '<span class="sim-total-num">' + fmt(total) + '원</span></div>' +
-        '<div class="sim-basis">단가: 경유 ' + (store.unitPrices.diesel != null ? fmt(store.unitPrices.diesel) : '—') +
-        ' · 휘발유 ' + (store.unitPrices.gasoline != null ? fmt(store.unitPrices.gasoline) : '—') +
-        ' · 고급 ' + (store.unitPrices.premium != null ? fmt(store.unitPrices.premium) : '미입력') +
-        ' · 등유 ' + (store.unitPrices.kerosene != null ? fmt(store.unitPrices.kerosene) : '—') + '원/L' +
-        (missingPrice ? ' · 고급 단가를 입력하면 총액에 더해져요.' : '') + '</div>';
-    }
-    $('simResult').innerHTML = html;
-  }
-
-  function simSummaryText(store) {
-    var sim = currentSim(store);
-    var result = computeOrder(store, sim);
-    var dateObj = parseYMD(simDateValue());
-    var header = '[' + store.name + ' 주문안] ' + (dateObj ? fmtDateKR(dateObj) : '') + ' 기준';
-    if (!result.lines.length) return header + ' — 주문할 유종 없음';
-    var total = 0;
-    var lines = result.lines.map(function (line) {
-      var amount = null;
-      if (line.unit != null && line.unit !== '' && Number(line.unit) > 0) {
-        amount = line.qty * Number(line.unit);
-        total += amount;
-      }
-      return '- ' + line.name + ' ' + fmt(line.qty) + 'L' + (amount != null ? ' (' + fmt(amount) + '원)' : '');
-    });
-    return header + '\n' + lines.join('\n') + '\n예상 주문 금액: ' + fmt(total) + '원\n※ 사장님 승인 후 e-Biz에 주문해요.';
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve, reject) {
-      try {
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        var ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        ok ? resolve() : reject(new Error('copy failed'));
-      } catch (err) { reject(err); }
-    });
   }
 
   function updateDeposit() {
@@ -957,7 +749,6 @@
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 28000, baseGasoline: 28000, premiumMin: 3000, premiumDrums: 80, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
-      unitPrices: { diesel: null, gasoline: null, premium: null, kerosene: null },
       deposit: { creditLimit: 0, arBalance: 0, waitAmount: 0 },
       expenses: [{ name: '임대료', amount: 0 }, { name: '인건비', amount: 0 }],
       profitMode: 'pos',
@@ -973,9 +764,7 @@
     var store = activeStore();
     document.title = '김소장 · ' + store.name;
     renderStoreBanner(store);
-    syncSimInputs(store);
     populateRules(store);
-    populateUnitPrices(store);
     populateDeposit(store);
     populateSettings(store);
     applyTheme();
@@ -986,7 +775,6 @@
     renderRecentOrders(store);
     renderProfit(store);
     renderExpenses(store);
-    renderSimResult(store);
     updateDeposit();
     renderTimeline(store);
     renderStoreList();
@@ -1093,39 +881,13 @@
     closeModal('tankModal');
     renderTanks(store);
     renderFuelSummary(store);
-    syncSimInputs(store);
-    renderSimResult(store);
     renderStoreBanner(store);
     toast('탱크 재고를 저장했어요');
   });
 
-  // 금액 입력칸 천 단위 콤마 포맷 바인딩 (공급단가·입금액 계산기·고정지출)
-  ['priceDiesel', 'priceGasoline', 'pricePremium', 'priceKerosene',
-    'depCreditLimit', 'depAr', 'depWait'
+  // 금액 입력칸 천 단위 콤마 포맷 바인딩 (입금액 계산기·고정지출)
+  ['depCreditLimit', 'depAr', 'depWait'
   ].forEach(function (id) { bindCommaInput($(id)); });
-
-  // 주문 시뮬레이터
-  var dateInput = $('simDate');
-  dateInput.value = toYMD(new Date());
-  dateInput.addEventListener('change', function () { renderSimResult(); });
-
-  ['simDiesel', 'simGasoline', 'simPremium', 'simKerosene'].forEach(function (id) {
-    $(id).addEventListener('input', function () { renderSimResult(); });
-  });
-  $('simResetBtn').addEventListener('click', function () {
-    var store = activeStore();
-    syncSimInputs(store);
-    renderSimResult(store);
-    toast('실측값으로 되돌렸어요');
-  });
-  $('simCopyBtn').addEventListener('click', function () {
-    var store = activeStore();
-    copyText(simSummaryText(store)).then(function () {
-      toast('주문안 요약을 복사했어요');
-    }).catch(function () {
-      toast('복사에 실패했어요. 직접 선택해 복사해 주세요');
-    });
-  });
 
   // 자동주문 규칙
   function bindRule(id, key, isNumber, isSelect) {
@@ -1136,7 +898,6 @@
       store.rules[key] = isNumber ? Math.max(0, Number(el.value) || 0) : el.value;
       saveState();
       renderTanks(store);
-      renderSimResult(store);
     });
   }
   bindRule('ruleMainMin', 'mainMin', true, false);
@@ -1151,18 +912,6 @@
     var store = activeStore();
     store.rules.weekendPre = $('ruleWeekendPre').checked;
     saveState();
-    renderSimResult(store);
-  });
-
-  // 예상 단가
-  [['priceDiesel', 'diesel'], ['priceGasoline', 'gasoline'], ['pricePremium', 'premium'], ['priceKerosene', 'kerosene']].forEach(function (pair) {
-    $(pair[0]).addEventListener('input', function () {
-      var store = activeStore();
-      var raw = $(pair[0]).value.trim();
-      store.unitPrices[pair[1]] = raw === '' ? null : Math.max(0, parseNumber(raw));
-      saveState();
-      renderSimResult(store);
-    });
   });
 
   // 입금액 계산기
@@ -1244,7 +993,6 @@
       store.settings[key] = value;
       saveState();
       renderTimeline(store);
-      renderSimResult(store);
       toast('업장 시간을 저장했어요');
     });
   }

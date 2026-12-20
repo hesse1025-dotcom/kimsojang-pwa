@@ -99,50 +99,6 @@
       <section id="tab-order" class="tab-panel" role="tabpanel" aria-label="주문·입금">
         <div class="card">
           <div class="card-head">
-            <div>
-              <h2 class="card-title">e-Biz 일일 주문 시뮬레이터</h2>
-              <p class="quiet">매일 11:00 재고 확인 → 다음 영업일 06:00 입고분 판단 · 마감 18:00</p>
-            </div>
-            <span class="tag tag-ok">승인 후 실행</span>
-          </div>
-
-          <div class="sim-date-row">
-            <label class="field-label" for="simDate">주문 기준일</label>
-            <input class="inp inp-date" type="date" id="simDate">
-          </div>
-          <p class="notice" id="simDayNotice" hidden></p>
-
-          <h3 class="sub-title">지금 재고로 시뮬레이션 <span class="quiet">(숫자를 바꿔 하한 미달 상황을 테스트해 보세요)</span></h3>
-          <div class="sim-grid">
-            <label class="sim-field">
-              <span>T1 경유주 (L)</span>
-              <input class="inp" type="number" inputmode="numeric" step="100" id="simDiesel" min="0">
-            </label>
-            <label class="sim-field">
-              <span>T2 휘발주 (L)</span>
-              <input class="inp" type="number" inputmode="numeric" step="100" id="simGasoline" min="0">
-            </label>
-            <label class="sim-field">
-              <span>T3 고급 (L)</span>
-              <input class="inp" type="number" inputmode="numeric" step="100" id="simPremium" min="0">
-            </label>
-            <label class="sim-field">
-              <span>T7 등유 (L)</span>
-              <input class="inp" type="number" inputmode="numeric" step="100" id="simKerosene" min="0">
-            </label>
-          </div>
-
-          <div class="sim-result" id="simResult" aria-live="polite"></div>
-
-          <div class="btn-row">
-            <button class="btn btn-secondary" type="button" id="simResetBtn">실측값으로 되돌리기</button>
-            <button class="btn btn-primary" type="button" id="simCopyBtn">주문안 요약 복사</button>
-          </div>
-          <p class="footnote">주문은 피클이 만든 주문안을 사장님이 최종 승인한 뒤에만 실행돼요. 승인 없는 자동 주문은 없어요.</p>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
             <h2 class="card-title">자동주문 규칙</h2>
             <span class="quiet">업장별 저장</span>
           </div>
@@ -194,31 +150,6 @@
                 <option value="base">항상 기본 주문량 유지</option>
               </select>
             </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-title">예상 단가 (원/L)</h2>
-            <span class="quiet">주문 금액 계산용 · 수정 가능</span>
-          </div>
-          <div class="sim-grid">
-            <label class="sim-field">
-              <span>경유</span>
-              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="priceDiesel">
-            </label>
-            <label class="sim-field">
-              <span>휘발유</span>
-              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="priceGasoline">
-            </label>
-            <label class="sim-field">
-              <span>고급 (미입력 시 제외)</span>
-              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="pricePremium" placeholder="단가 입력">
-            </label>
-            <label class="sim-field">
-              <span>등유</span>
-              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="priceKerosene">
-            </label>
           </div>
         </div>
 
@@ -405,7 +336,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.7</span>
+            <span class="quiet" id="appVersion">v0.1.8</span>
           </div>
           <div class="field-list">
             <div class="field-row">
