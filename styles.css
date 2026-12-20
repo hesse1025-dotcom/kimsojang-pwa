@@ -96,12 +96,18 @@ h1, h2, h3, p { margin: 0; }
 .skip-link:focus { left: 0; }
 
 /* ---------- 상단 헤더 (세이프 에어리어) ----------
-   불투명 단색 헤더를 상단에 고정(sticky)해 상태바·노치 영역까지 단색으로 덮는다.
-   스크롤해도 아래 콘텐츠가 상단으로 비쳐 보이거나 블러·그라데이션처럼 뿌옇게 겹치지 않는다. */
+   iOS 26~27 홈 화면 PWA의 상단 시스템 블러(스크롤 엣지 이펙트)를 없애기 위한 조건:
+   페이지 최상단(top: 0)에 고정(fixed/sticky)된, 화면 폭의 90% 이상을 차지하고,
+   10px보다 높으며, 완전히 불투명한(background-color 불투명, backdrop-filter 없음) 막대.
+   이 헤더(.app-header)가 그 역할을 한다. WebKit은 이 막대의 background-color를
+   상태바 뒤 영역의 색으로 이어 그려 블러 띠를 감춘다. (상단 상태바 스타일 메타는 넣지 않는다.)
+   - position: sticky/fixed, top: 0, 전체 폭, 불투명 #006B3F, backdrop-filter: none 을 유지할 것.
+   - 상태바 스타일 메타(black-translucent)를 넣으면 이 판정이 무력화되어 블러가 다시 생긴다. */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 50;
+  width: 100%;
   background-color: #006B3F;
   background-image: none;
   color: #FFFFFF;
