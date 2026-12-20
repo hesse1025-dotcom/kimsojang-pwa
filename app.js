@@ -1,14 +1,17 @@
 /* ==========================================================================
    김소장 — S-OIL 주유소 범용 관리 PWA
    - 멀티 업장(돌고래주유소 실측 스냅샷 + 곤지암 셀프 샘플 템플릿 + 새 업장 추가)
-   - 모든 상태는 이 기기의 localStorage 에만 저장됩니다. (서버 전송 없음)
-   - 공개 저장소 배포용: 연락처·계좌번호·사업자번호·비밀번호 등 민감 정보 없음
+   - 돌고래주유소의 실시간 운영 데이터(하이레벨 재고·오피넷 유가·e-Biz 여신·주문)는
+     data/live.json 에서 자동 동기화하고, 기기 설정(규칙·시간·지출·업장 추가)은
+     이 기기의 localStorage 에만 저장됩니다.
+   - 공개 저장소 배포용: 연락처·계좌번호·사업자번호·비밀번호·주문/배차번호 등 민감 정보 없음
    ========================================================================== */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.10';
+  var APP_VERSION = 'v0.1.11';
+  var LIVE_URL = './data/live.json';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
   var FUELS = {
@@ -131,25 +134,27 @@
       region: '경기 광주',
       kind: '일반',
       mode: 'live',
-      updated: '12/19 14:07',
+      updated: '12/20 11:07',
+      syncedAt: '2026-12-20T11:07:00+09:00',
+      ebizUpdated: '12/18 11:22',
       tanks: [
-        { id: 'T1', label: '경유주', fuel: 'diesel', role: 'dieselMain', vol: 39718, cap: 50000 },
-        { id: 'T2', label: '휘발주', fuel: 'gasoline', role: 'gasMain', vol: 17971, cap: 50000 },
-        { id: 'T3', label: '고급', fuel: 'premium', role: 'premium', vol: 17754, cap: 50000 },
+        { id: 'T1', label: '경유주', fuel: 'diesel', role: 'dieselMain', vol: 28282, cap: 50000 },
+        { id: 'T2', label: '휘발주', fuel: 'gasoline', role: 'gasMain', vol: 7243, cap: 50000 },
+        { id: 'T3', label: '고급', fuel: 'premium', role: 'premium', vol: 16530, cap: 50000 },
         { id: 'T4', label: '경유보', fuel: 'diesel', role: 'aux', vol: 1583, cap: 50000 },
-        { id: 'T5', label: '휘발', fuel: 'gasoline', role: 'aux', vol: 9138, cap: 50000 },
-        { id: 'T6', label: '경유', fuel: 'diesel', role: 'aux', vol: 15753, cap: 50000 },
-        { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 2216, cap: 50000 }
+        { id: 'T5', label: '휘발', fuel: 'gasoline', role: 'aux', vol: 5744, cap: 50000 },
+        { id: 'T6', label: '경유', fuel: 'diesel', role: 'aux', vol: 13066, cap: 50000 },
+        { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1987, cap: 50000 }
       ],
       dailyAvg: { diesel: 20017, gasoline: 15484, premium: 1476, kerosene: 360 },
       prices: {
-        updated: '12/19 18:22',
+        updated: '12/20 09:24',
         rows: [
           { name: '돌고래주유소', mine: true, gasoline: 1755, diesel: 1745, premium: 2240 },
           { name: '행정타운주유소', gasoline: 1755, diesel: 1745, premium: null },
           { name: '탄벌주유소', gasoline: 1773, diesel: 1763, premium: 2240 },
           { name: '광주제일주유소', gasoline: 1773, diesel: 1763, premium: null },
-          { name: '청정에너지주유소', gasoline: 1775, diesel: 1775, premium: 2135 }
+          { name: '청정에너지주유소', gasoline: 1765, diesel: 1765, premium: 2115 }
         ]
       },
       connections: [
@@ -159,7 +164,7 @@
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 28000, baseGasoline: 28000, premiumMin: 3000, premiumDrums: 80, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
-      deposit: { creditLimit: 150000000, arBalance: 68335015, waitAmount: 142000000 },
+      deposit: { creditLimit: 150000000, arBalance: 48151015, waitAmount: 170184000 },
       expenses: [
         { name: '임대료', amount: 10000000 },
         { name: '인건비 (직원 4명)', amount: 12000000 }
@@ -294,6 +299,175 @@
     if (tank.role === 'premium') return Number(r.premiumMin) || 0;
     if (tank.role === 'kerosene') return Number(r.keroseneMin) || 0;
     return 0;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 실시간 데이터 동기화 (data/live.json)                                */
+  /* 돌고래주유소의 운영 데이터만 반영하고, 기기 설정(settings·rules·      */
+  /* expenses·profit·업장 추가/곤지암 등)은 localStorage 값을 그대로 둔다. */
+  /* ------------------------------------------------------------------ */
+  var liveSync = { loading: false, ok: false, at: null, error: null };
+
+  function fmtClock(d) {
+    d = d || new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function applyLiveDolgorae(live) {
+    if (!live || typeof live !== 'object') return false;
+    var store = state.stores.filter(function (s) { return s.id === 'dolgorae'; })[0];
+    if (!store) return false;
+    var applied = false;
+
+    if (typeof live.updated === 'string' && live.updated) {
+      store.updated = live.updated;
+      applied = true;
+    }
+
+    if (Array.isArray(live.tanks) && live.tanks.length) {
+      var prev = {};
+      (store.tanks || []).forEach(function (t) { prev[t.id] = t; });
+      var tanks = live.tanks.filter(function (t) {
+        return t && t.id != null && t.vol != null && isFinite(Number(t.vol));
+      }).map(function (t) {
+        var base = prev[t.id] || {};
+        return {
+          id: String(t.id),
+          label: t.label != null ? String(t.label) : (base.label || String(t.id)),
+          fuel: t.fuel || base.fuel || 'diesel',
+          role: t.role || base.role || 'aux',
+          vol: Math.max(0, Number(t.vol) || 0),
+          cap: Number(t.cap) || base.cap || 50000
+        };
+      });
+      if (tanks.length) { store.tanks = tanks; applied = true; }
+    }
+
+    if (live.dailyAvg && typeof live.dailyAvg === 'object') {
+      store.dailyAvg = {
+        diesel: Number(live.dailyAvg.diesel) || 0,
+        gasoline: Number(live.dailyAvg.gasoline) || 0,
+        premium: Number(live.dailyAvg.premium) || 0,
+        kerosene: Number(live.dailyAvg.kerosene) || 0
+      };
+      applied = true;
+    }
+
+    if (live.prices && Array.isArray(live.prices.rows)) {
+      var rows = live.prices.rows.filter(function (r) { return r && r.name; }).map(function (r) {
+        return {
+          name: String(r.name),
+          mine: !!r.mine,
+          gasoline: (typeof r.gasoline === 'number' && isFinite(r.gasoline)) ? r.gasoline : null,
+          diesel: (typeof r.diesel === 'number' && isFinite(r.diesel)) ? r.diesel : null,
+          premium: (typeof r.premium === 'number' && isFinite(r.premium)) ? r.premium : null
+        };
+      });
+      if (rows.length) {
+        store.prices = { updated: live.prices.updated || (store.prices && store.prices.updated) || '', rows: rows };
+        applied = true;
+      }
+    }
+
+    // e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
+    if (live.ebiz && typeof live.ebiz === 'object') {
+      var eb = live.ebiz;
+      var touched = false;
+      if (!store.deposit) store.deposit = { creditLimit: 0, arBalance: 0, waitAmount: 0 };
+      ['creditLimit', 'arBalance', 'waitAmount'].forEach(function (k) {
+        if (eb[k] != null && isFinite(Number(eb[k]))) { store.deposit[k] = Number(eb[k]); touched = true; }
+      });
+      if (eb.updated) store.ebizUpdated = String(eb.updated);
+      if (touched) applied = true;
+    }
+
+    if (Array.isArray(live.orders)) {
+      store.recentOrders = live.orders.filter(function (o) { return o && o.title; }).map(function (o) {
+        return {
+          title: String(o.title),
+          desc: o.desc != null ? String(o.desc) : '',
+          status: o.status != null ? String(o.status) : '',
+          cls: o.cls || 'tag-neutral'
+        };
+      });
+      applied = true;
+    }
+
+    if (Array.isArray(live.connections)) {
+      store.connections = live.connections.filter(function (c) { return c && c.name; }).map(function (c) {
+        return {
+          icon: c.icon || '',
+          name: String(c.name),
+          desc: c.desc != null ? String(c.desc) : '',
+          status: c.status || (c.ok ? '연결됨' : '미연결'),
+          ok: !!c.ok
+        };
+      });
+      applied = true;
+    }
+
+    if (live.syncedAt) store.syncedAt = String(live.syncedAt);
+    store.mode = 'live';
+    return applied;
+  }
+
+  function renderSyncStatus() {
+    var el = $('liveSyncState');
+    var btn = $('liveRefreshBtn');
+    if (el) {
+      el.classList.toggle('is-loading', liveSync.loading);
+      el.classList.toggle('is-error', !liveSync.loading && !liveSync.ok && liveSync.at != null);
+      if (liveSync.loading) el.textContent = '동기화 중…';
+      else if (liveSync.ok) el.textContent = '실시간 연동됨';
+      else if (liveSync.at != null) el.textContent = '오프라인 · 마지막 값';
+      else el.textContent = '실시간 연동 확인 중';
+    }
+    if (btn) {
+      btn.classList.toggle('is-spinning', liveSync.loading);
+      btn.disabled = liveSync.loading;
+      btn.setAttribute('aria-busy', liveSync.loading ? 'true' : 'false');
+    }
+  }
+
+  function syncTimeLabel(store) {
+    if (store.mode !== 'live') return '샘플 템플릿 · 계정 미연결';
+    if (store.id !== 'dolgorae') return '마지막 동기화 ' + store.updated;
+    if (liveSync.loading) return '실시간 동기화 중…';
+    if (liveSync.ok) return '실시간 연동됨 · ' + fmtClock(liveSync.at) + ' 동기화';
+    if (liveSync.at != null) return '오프라인 · 마지막 값 ' + store.updated;
+    return '실시간 연동 대기 · ' + store.updated;
+  }
+
+  function syncLive(manual) {
+    if (liveSync.loading) return Promise.resolve(false);
+    liveSync.loading = true;
+    renderSyncStatus();
+    var url = LIVE_URL + '?t=' + Date.now();
+    return fetch(url, { cache: 'no-store' }).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
+      return res.json();
+    }).then(function (data) {
+      var ok = applyLiveDolgorae(data && data.dolgorae);
+      if (!ok) throw new Error('live.json 형식 오류');
+      liveSync.loading = false;
+      liveSync.ok = true;
+      liveSync.error = null;
+      liveSync.at = new Date();
+      saveState();
+      renderStore();
+      if (manual) toast('실시간 데이터를 불러왔어요');
+      return true;
+    }).catch(function (err) {
+      liveSync.loading = false;
+      liveSync.ok = false;
+      liveSync.error = (err && err.message) ? err.message : String(err);
+      if (liveSync.at == null) liveSync.at = new Date();
+      renderSyncStatus();
+      renderConnections(activeStore());
+      saveState();
+      if (manual) toast('실시간 데이터를 불러오지 못했어요');
+      return false;
+    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -483,7 +657,7 @@
         '<span class="tag ' + (c.ok ? 'tag-ok' : 'tag-neutral') + '">' + esc(c.status) + '</span>' +
       '</div>';
     }).join('');
-    $('syncTime').textContent = store.mode === 'live' ? '마지막 동기화 ' + store.updated : '샘플 템플릿 · 계정 미연결';
+    $('syncTime').textContent = syncTimeLabel(store);
   }
 
   /* ------------------------------------------------------------------ */
@@ -778,6 +952,7 @@
     updateDeposit();
     renderTimeline(store);
     renderStoreList();
+    renderSyncStatus();
     $('appVersion').textContent = APP_VERSION;
   }
 
@@ -1024,6 +1199,14 @@
   applyTheme();
   updateNet();
   renderStore();
+
+  // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
+  syncLive(false);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') syncLive(false);
+  });
+  window.addEventListener('online', function () { syncLive(false); });
+  $('liveRefreshBtn').addEventListener('click', function () { syncLive(true); });
 
   // 마지막으로 보던 탭 복원
   try {

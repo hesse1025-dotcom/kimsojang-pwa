@@ -2,12 +2,12 @@
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다. */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.10';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.11';
 var APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=10',
-  './app.js?v=10',
+  './styles.css?v=11',
+  './app.js?v=11',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',
@@ -55,6 +55,13 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
+
+  // 실시간 데이터(data/live.json): 절대 캐시하지 않고 항상 네트워크에서 직접 가져온다.
+  // (network-only · 오프라인이면 실패를 그대로 돌려줘 앱이 마지막 동기화 값을 유지하게 한다)
+  if (/\/data\/live\.json$/.test(url.pathname)) {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
 
   // 페이지 이동: 네트워크 우선 → 오프라인이면 캐시된 셸
   if (req.mode === 'navigate') {

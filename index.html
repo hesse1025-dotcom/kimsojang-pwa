@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -56,7 +56,7 @@
       <span class="store-info">
         <span class="store-eyebrow">현재 업장 <em class="store-tag" id="storeTag">실측 데이터</em></span>
         <span class="store-name" id="storeName">돌고래주유소</span>
-        <span class="store-meta" id="storeMeta">탱크 7개 · 12/19 14:07 기준</span>
+        <span class="store-meta" id="storeMeta">탱크 7개 · 12/20 11:07 기준</span>
       </span>
       <span class="store-switch">업장 전환 <span aria-hidden="true">›</span></span>
     </button>
@@ -68,9 +68,13 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">탱크별 재고</h2>
-              <p class="quiet" id="tankUpdated">12/19 14:07 기준 · 단위 L</p>
             </div>
             <button class="chip-btn" id="openTankEditBtn" type="button">재고 입력</button>
+          </div>
+          <div class="tank-meta-line">
+            <span class="quiet" id="tankUpdated">12/20 11:07 기준 · 단위 L</span>
+            <button class="sync-btn" id="liveRefreshBtn" type="button" aria-label="실시간 데이터 새로고침" title="실시간 데이터 새로고침">↻</button>
+            <span class="sync-state" id="liveSyncState" role="status" aria-live="polite">실시간 연동 확인 중</span>
           </div>
           <div class="tank-grid" id="tankGrid" aria-live="polite"></div>
           <div class="fuel-summary" id="fuelSummary"></div>
@@ -80,7 +84,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">오피넷 주변 유가</h2>
-            <span class="quiet" id="priceUpdated">12/19 18:22 · 원/L</span>
+            <span class="quiet" id="priceUpdated">12/20 09:24 · 원/L</span>
           </div>
           <div class="price-table" id="priceTable">
             <div class="price-row price-head" aria-hidden="true">
@@ -94,7 +98,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">계정 연결 상태</h2>
-            <span class="quiet" id="syncTime">마지막 동기화 12/19 14:07</span>
+            <span class="quiet" id="syncTime">실시간 연동 대기</span>
           </div>
           <div class="conn-list" id="connList"></div>
         </div>
@@ -341,7 +345,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.10</span>
+            <span class="quiet" id="appVersion">v0.1.11</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -488,6 +492,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=10" defer></script>
+  <script src="app.js?v=11" defer></script>
 </body>
 </html>

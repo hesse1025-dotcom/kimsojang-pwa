@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "description": "김소장 PWA 실시간 동기화 데이터 — 하이레벨 재고·오피넷 유가·e-Biz 여신·주문·입고. 공개 저장소이므로 계좌번호·사업자번호·전화번호·비밀번호·실제 주문/배차번호는 포함하지 않는다.",
+  "dolgorae": {
+    "updated": "12/20 11:07",
+    "syncedAt": "2026-12-20T11:07:00+09:00",
+    "tanks": [
+      { "id": "T1", "label": "경유주", "fuel": "diesel", "role": "dieselMain", "vol": 28282, "cap": 50000 },
+      { "id": "T2", "label": "휘발주", "fuel": "gasoline", "role": "gasMain", "vol": 7243, "cap": 50000 },
+      { "id": "T3", "label": "고급", "fuel": "premium", "role": "premium", "vol": 16530, "cap": 50000 },
+      { "id": "T4", "label": "경유보", "fuel": "diesel", "role": "aux", "vol": 1583, "cap": 50000 },
+      { "id": "T5", "label": "휘발", "fuel": "gasoline", "role": "aux", "vol": 5744, "cap": 50000 },
+      { "id": "T6", "label": "경유", "fuel": "diesel", "role": "aux", "vol": 13066, "cap": 50000 },
+      { "id": "T7", "label": "등유", "fuel": "kerosene", "role": "kerosene", "vol": 1987, "cap": 50000 }
+    ],
+    "dailyAvg": { "diesel": 20017, "gasoline": 15484, "premium": 1476, "kerosene": 360 },
+    "prices": {
+      "updated": "12/20 09:24",
+      "source": "opinet.co.kr",
+      "rows": [
+        { "name": "돌고래주유소", "mine": true, "gasoline": 1755, "diesel": 1745, "premium": 2240 },
+        { "name": "행정타운주유소", "gasoline": 1755, "diesel": 1745, "premium": null },
+        { "name": "탄벌주유소", "gasoline": 1773, "diesel": 1763, "premium": 2240 },
+        { "name": "광주제일주유소", "gasoline": 1773, "diesel": 1763, "premium": null },
+        { "name": "청정에너지주유소", "gasoline": 1765, "diesel": 1765, "premium": 2115 }
+      ]
+    },
+    "ebiz": {
+      "updated": "12/18 11:22",
+      "creditLimit": 150000000,
+      "arBalance": 48151015,
+      "waitAmount": 170184000
+    },
+    "orders": [
+      { "title": "12/21(월) 06:00 예정 · 경유 20,000L + 등유 8,000L", "desc": "등유 세트 주문 · 출하대기", "status": "출하대기", "cls": "tag-warn" },
+      { "title": "12/19(토) 06:00 입고 · 경유 56,185L + 휘발유 28,196L", "desc": "실출하량 · 탱크 실측 대조 완료", "status": "입고완료", "cls": "tag-ok" },
+      { "title": "12/18(금) 06:00 입고 · 고급휘발유 16,000L (80드럼)", "desc": "온산 출하 · 실측 확인", "status": "입고완료", "cls": "tag-ok" }
+    ],
+    "connections": [
+      { "icon": "🛢️", "name": "탱크몬 (하이레벨)", "desc": "7개 탱크 재고 스냅샷", "status": "연결됨", "ok": true },
+      { "icon": "🧾", "name": "S-OIL e-Biz", "desc": "여신 한도 · 주문 · 입고 대조", "status": "연결됨", "ok": true },
+      { "icon": "📋", "name": "oilreport 수급보고", "desc": "매주 월요일 자동 제출", "status": "연결됨", "ok": true }
+    ]
+  }
+}
