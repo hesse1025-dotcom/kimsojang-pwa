@@ -22,7 +22,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C110E" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -97,62 +97,6 @@
 
       <!-- ================= TAB 2: 주문·입금 ================= -->
       <section id="tab-order" class="tab-panel" role="tabpanel" aria-label="주문·입금">
-        <div class="card">
-          <div class="card-head">
-            <h2 class="card-title">자동주문 규칙</h2>
-            <span class="quiet">업장별 저장</span>
-          </div>
-          <div class="field-list">
-            <div class="field-row">
-              <label class="field-label" for="ruleMainMin">주 탱크 하한 (T1·T2, L)</label>
-              <input class="inp" type="number" inputmode="numeric" step="500" id="ruleMainMin" min="0">
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="ruleBaseDiesel">기본 주문량 · 경유 (L)</label>
-              <input class="inp" type="number" inputmode="numeric" step="1000" id="ruleBaseDiesel" min="0">
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="ruleBaseGasoline">기본 주문량 · 휘발유 (L)</label>
-              <input class="inp" type="number" inputmode="numeric" step="1000" id="ruleBaseGasoline" min="0">
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="rulePremiumMin">고급휘발유 하한 (T3, L)</label>
-              <input class="inp" type="number" inputmode="numeric" step="500" id="rulePremiumMin" min="0">
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="rulePremiumDrums">고급 주문량 (1드럼 = 200L)</label>
-              <select class="inp" id="rulePremiumDrums">
-                <option value="40">40드럼 · 8,000L</option>
-                <option value="60">60드럼 · 12,000L</option>
-                <option value="80">80드럼 · 16,000L</option>
-                <option value="100">100드럼 · 20,000L</option>
-              </select>
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="ruleKeroseneMin">등유 하한 (T7, L)</label>
-              <input class="inp" type="number" inputmode="numeric" step="500" id="ruleKeroseneMin" min="0">
-            </div>
-            <div class="field-row stack">
-              <label class="field-label" for="ruleKeroseneSet">등유 주문 방식 (하한 이하일 때)</label>
-              <select class="inp" id="ruleKeroseneSet">
-                <option value="set">경유 20,000L + 등유 8,000L 세트로 주문</option>
-                <option value="report">주문하지 않고 보고만</option>
-              </select>
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="ruleWeekendPre">주말분 금요일 미리 주문</label>
-              <input class="switch" type="checkbox" id="ruleWeekendPre">
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="ruleDropMode">최고가격제 인하 국면</label>
-              <select class="inp" id="ruleDropMode">
-                <option value="min">인하 국면만 최소 주문</option>
-                <option value="base">항상 기본 주문량 유지</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
         <div class="card">
           <div class="card-head">
             <div>
@@ -317,6 +261,62 @@
 
         <div class="card">
           <div class="card-head">
+            <h2 class="card-title">자동주문 규칙</h2>
+            <span class="quiet">업장별 저장</span>
+          </div>
+          <div class="field-list">
+            <div class="field-row">
+              <label class="field-label" for="ruleMainMin">주 탱크 하한 (T1·T2, L)</label>
+              <input class="inp" type="number" inputmode="numeric" step="500" id="ruleMainMin" min="0">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="ruleBaseDiesel">기본 주문량 · 경유 (L)</label>
+              <input class="inp" type="number" inputmode="numeric" step="1000" id="ruleBaseDiesel" min="0">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="ruleBaseGasoline">기본 주문량 · 휘발유 (L)</label>
+              <input class="inp" type="number" inputmode="numeric" step="1000" id="ruleBaseGasoline" min="0">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="rulePremiumMin">고급휘발유 하한 (T3, L)</label>
+              <input class="inp" type="number" inputmode="numeric" step="500" id="rulePremiumMin" min="0">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="rulePremiumDrums">고급 주문량 (1드럼 = 200L)</label>
+              <select class="inp" id="rulePremiumDrums">
+                <option value="40">40드럼 · 8,000L</option>
+                <option value="60">60드럼 · 12,000L</option>
+                <option value="80">80드럼 · 16,000L</option>
+                <option value="100">100드럼 · 20,000L</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="ruleKeroseneMin">등유 하한 (T7, L)</label>
+              <input class="inp" type="number" inputmode="numeric" step="500" id="ruleKeroseneMin" min="0">
+            </div>
+            <div class="field-row stack">
+              <label class="field-label" for="ruleKeroseneSet">등유 주문 방식 (하한 이하일 때)</label>
+              <select class="inp" id="ruleKeroseneSet">
+                <option value="set">경유 20,000L + 등유 8,000L 세트로 주문</option>
+                <option value="report">주문하지 않고 보고만</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="ruleWeekendPre">주말분 금요일 미리 주문</label>
+              <input class="switch" type="checkbox" id="ruleWeekendPre">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="ruleDropMode">최고가격제 인하 국면</label>
+              <select class="inp" id="ruleDropMode">
+                <option value="min">인하 국면만 최소 주문</option>
+                <option value="base">항상 기본 주문량 유지</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
             <h2 class="card-title">자동화 연동 안내</h2>
             <span class="tag tag-ok">승인 후 실행</span>
           </div>
@@ -336,7 +336,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.8</span>
+            <span class="quiet" id="appVersion">v0.1.9</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -483,6 +483,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>
