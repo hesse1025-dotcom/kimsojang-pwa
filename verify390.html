@@ -11,7 +11,7 @@ button{font:12px sans-serif;padding:6px 10px}
 <div class="row">
   <div class="col"><b>390×844 · 라이브 URL iframe</b><iframe id="f1" src="./?v=11&verify=390"></iframe></div>
   <div class="col">
-    <div><button id="visBtn" type="button">visibilitychange 재현</button><button id="clkBtn" type="button">↻ 버튼 클릭(iframe 내부)</button></div>
+    <div><button id="visBtn" type="button">visibilitychange 재현</button><button id="clkBtn" type="button">↻ 버튼 클릭(iframe 내부)</button><button id="scrollBtn" type="button">아래로 스크롤(유가 카드)</button></div>
     <pre id="out">loading…</pre>
   </div>
 </div>
@@ -88,6 +88,13 @@ button{font:12px sans-serif;padding:6px 10px}
     }, null, 1);
   };
 
+  document.getElementById('scrollBtn').addEventListener('click', function () {
+    var d = f1.contentDocument;
+    var h = d.querySelector('#tab-status .card:nth-of-type(2)');
+    var top = h ? h.getBoundingClientRect().top + f1.contentWindow.scrollY - 56 : 520;
+    f1.contentWindow.scrollTo(0, Math.max(0, top));
+    log('scrolled f1 to y=' + Math.round(top));
+  });
   document.getElementById('visBtn').addEventListener('click', function () {
     var d = f1.contentDocument;
     var before = resCount(f1);
