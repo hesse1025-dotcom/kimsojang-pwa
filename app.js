@@ -134,17 +134,17 @@
       region: '경기 광주',
       kind: '일반',
       mode: 'live',
-      updated: '12/20 11:07',
-      syncedAt: '2026-12-20T11:07:00+09:00',
+      updated: '12/20 14:06',
+      syncedAt: '2026-12-20T14:06:00+09:00',
       ebizUpdated: '12/18 11:22',
       tanks: [
-        { id: 'T1', label: '경유주', fuel: 'diesel', role: 'dieselMain', vol: 28282, cap: 50000 },
-        { id: 'T2', label: '휘발주', fuel: 'gasoline', role: 'gasMain', vol: 7243, cap: 50000 },
-        { id: 'T3', label: '고급', fuel: 'premium', role: 'premium', vol: 16530, cap: 50000 },
+        { id: 'T1', label: '경유주', fuel: 'diesel', role: 'dieselMain', vol: 25934, cap: 50000 },
+        { id: 'T2', label: '휘발주', fuel: 'gasoline', role: 'gasMain', vol: 5581, cap: 50000 },
+        { id: 'T3', label: '고급', fuel: 'premium', role: 'premium', vol: 16214, cap: 50000 },
         { id: 'T4', label: '경유보', fuel: 'diesel', role: 'aux', vol: 1583, cap: 50000 },
-        { id: 'T5', label: '휘발', fuel: 'gasoline', role: 'aux', vol: 5744, cap: 50000 },
-        { id: 'T6', label: '경유', fuel: 'diesel', role: 'aux', vol: 13066, cap: 50000 },
-        { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1987, cap: 50000 }
+        { id: 'T5', label: '휘발', fuel: 'gasoline', role: 'aux', vol: 5164, cap: 50000 },
+        { id: 'T6', label: '경유', fuel: 'diesel', role: 'aux', vol: 12412, cap: 50000 },
+        { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1900, cap: 50000 }
       ],
       dailyAvg: { diesel: 20017, gasoline: 15484, premium: 1476, kerosene: 360 },
       prices: {

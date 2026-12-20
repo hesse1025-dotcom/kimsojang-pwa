@@ -1,5 +1,7 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
-   GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다. */
+   GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
+   정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
+   캐시 v0.1.11 (2026-12-20 14:06 KST 실측 스냅샷 기준) */
 'use strict';
 
 var CACHE_NAME = 'kimsojang-pwa-v0.1.11';
