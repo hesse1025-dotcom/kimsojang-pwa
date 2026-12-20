@@ -2,12 +2,12 @@
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다. */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.9';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.10';
 var APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=9',
-  './app.js?v=9',
+  './styles.css?v=10',
+  './app.js?v=10',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',

@@ -8,7 +8,7 @@
 
 | 파일 | 설명 |
 | --- | --- |
-| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style=black-translucent`, `viewport-fit=cover`, `apple-touch-icon`), 4개 탭 화면, 업장 선택/추가/사전예약/재고 입력 모달 |
+| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 4개 탭 화면, 업장 선택/추가/사전예약/재고 입력 모달 |
 | `styles.css` | 세이프 에어리어 대응, 상단 업장 선택 배너, 하단 고정 4탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실측 스냅샷 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 4개 탭 로직, `localStorage` 저장 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
@@ -80,6 +80,8 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 1. 사파리로 배포 주소를 엽니다(`https://...`).
 2. 하단 **공유** 버튼 → **홈 화면에 추가** → **추가**.
 3. 홈 화면에 생긴 **김소장** 아이콘을 눌러 독립 앱처럼 실행합니다(상태 표시줄까지 꽉 찬 전체 화면).
+
+> **iOS 26 이상 상단 뿌연 띠 주의:** 아이폰은 홈 화면 추가 시점의 상태바 스타일 설정을 저장합니다. `black-translucent` 시절(구버전)에 추가한 아이콘은 iOS가 상단에 블러 띠를 씌우므로, 홈 화면에서 기존 **김소장** 아이콘을 삭제하고 위 방법으로 다시 추가해야 깔끔한 단색 상태바로 바뀝니다. (아이콘 삭제 시 이 기기에 저장된 테스트 설정값이 함께 지워질 수 있습니다.)
 
 ## 데이터 · 보안
 
