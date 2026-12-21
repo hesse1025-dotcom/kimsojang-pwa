@@ -109,9 +109,14 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">입금액 계산기</h2>
+              <h2 class="card-title">필요 입금액 · 계산기</h2>
               <p class="quiet">보류주문 총계가 아니라 초과분 공식으로 계산해요</p>
             </div>
+          </div>
+          <div class="result-box" style="margin-top:0;margin-bottom:13px;">
+            <div class="result-label">필요 입금액</div>
+            <div class="result-num" id="depOut">0<span class="unit">원</span></div>
+            <div class="result-formula" id="depFormula"></div>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -126,11 +131,6 @@
               <label class="field-label" for="depWait">출하대기주문 (원)</label>
               <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="depWait">
             </div>
-          </div>
-          <div class="result-box">
-            <div class="result-label">필요 입금액</div>
-            <div class="result-num" id="depOut">0<span class="unit">원</span></div>
-            <div class="result-formula" id="depFormula"></div>
           </div>
           <p class="footnote">필요 입금액 = 채권잔액 + max(0, 출하대기주문 − 여신 한도). 실제 입금 실행은 사장님이 직접 하며, 입금 마감은 18:00예요. 계좌번호는 이 공개 테스트 앱에 저장하지 않아요.</p>
         </div>
