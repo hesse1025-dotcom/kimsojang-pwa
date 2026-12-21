@@ -13,7 +13,7 @@
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 4개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`). 서비스 워커가 캐시하지 않는 network-only 파일 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
-| `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴 |
+| `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
 | `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `icons/favicon-32.png`, `icons/icon-maskable-512.png` | '김소장' 3D 캐릭터 마스코트 앱 아이콘 (Lanczos 리사이즈·언샤프 보정) |
 | `scripts/generate_icons.py` | 아이콘 재생성 스크립트 (`python3 scripts/generate_icons.py [원본 마스코트 PNG]`) |
 
@@ -75,6 +75,25 @@ curl -I https://<계정>.github.io/kimsojang-pwa/
 3. Deploy를 누르면 `https://<프로젝트>.vercel.app` 주소가 나옵니다.
 
 CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
+
+## 푸시 알림 · 주문 확인 팝업 · 미입금 경고 (v0.1.14)
+
+- **백엔드**: Cloudflare Worker `https://kimsojang-api.hesse1025.workers.dev` (KV `KIMSOJANG_KV`). 이 저장소에는 Worker URL과 VAPID **공개키**만 들어 있고, 관리자 시크릿·VAPID 개인키는 Worker Secret에만 보관합니다.
+- **아이폰 푸시 알림**: 현황 탭 최하단 `아이폰 푸시 알림` 카드에서 `알림 켜기` → iOS 권한 허용 → `pushManager.subscribe` → `POST /api/subscribe`. 홈 화면에 추가한 PWA에서 열어야 하며, 일반 사파리 탭에서는 `공유 → 홈 화면에 추가 후 열어 주세요` 안내가 표시됩니다. `테스트 알림 보내기`로 로컬 알림을 확인할 수 있습니다.
+- **미입금 경고 배너**: 돌고래주유소 필요 입금액(`채권잔액 + max(0, 출하대기 − 여신한도)`)이 0원보다 크거나 서버 `unpaidAlert`가 활성이면 상단에 빨간 배너 `입금 필요: XX,XXX,XXX원 · 18:00 전`을 표시하고, 누르면 주문·입금 탭 요금 계산기로 이동합니다.
+- **주문 확인·수정 팝업**: `?action=order-confirm` 파라미터나 상단 `오늘 주문 확인 대기` 배너를 누르면 열립니다. 입고 예정일·현재 재고 요약·유종별 체크박스와 수량(28,000L / 20,000L / 직접 입력)·예상 입금액을 보여주고, 하단 좌우 2칸 버튼 **`보류`** / **`주문하기`**(아이콘 없음)로 `POST /api/order-decision`에 결정을 보냅니다.
+
+### Worker API 요약
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | `/api/health` | 상태 확인 |
+| GET | `/api/state` | `pendingOrder`·`unpaidAlert` |
+| POST | `/api/subscribe` / `/api/unsubscribe` | Web Push 구독 등록·해제 |
+| POST | `/api/order-decision` | `approved`(주문하기) / `held`(보류) 저장 |
+| POST | `/api/admin/set-order`, `/api/admin/set-alert` | 관리자: 주문안·미입금 경고 설정 (`Authorization: Bearer <ADMIN_SECRET>`) |
+| GET | `/api/admin/decision` | 관리자: 사용자 결정 조회 |
+| POST | `/api/admin/push` | 관리자: Web Push 발송 (VAPID ES256 + RFC 8291 aes128gcm) |
 
 ## 아이폰 설치 방법 (사파리)
 
