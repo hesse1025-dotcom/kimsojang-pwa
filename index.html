@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -50,6 +50,10 @@
   </header>
 
   <div class="wrap">
+    <!-- 서버 알림 배너: 미입금 경고 / 주문 확인 대기 -->
+    <button class="alert-banner" id="unpaidAlertBanner" type="button" hidden></button>
+    <button class="order-banner" id="pendingOrderBanner" type="button" hidden></button>
+
     <!-- 상단 업장 선택 배너 -->
     <button class="store-banner" id="storeBanner" type="button" aria-haspopup="dialog" aria-controls="storeSheet">
       <span class="store-badge" aria-hidden="true">⛽</span>
@@ -101,6 +105,21 @@
             <span class="quiet" id="syncTime">실시간 연동 대기</span>
           </div>
           <div class="conn-list" id="connList"></div>
+        </div>
+
+        <div class="card" id="pushCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">아이폰 푸시 알림</h2>
+              <p class="quiet" id="pushStatus">알림 상태를 확인하는 중…</p>
+            </div>
+            <span class="tag tag-neutral" id="pushTag">확인 중</span>
+          </div>
+          <div class="push-actions">
+            <button class="btn btn-primary" type="button" id="pushEnableBtn" disabled>알림 켜기</button>
+            <button class="btn btn-secondary" type="button" id="pushTestBtn" disabled>테스트 알림 보내기</button>
+          </div>
+          <p class="footnote" id="pushHint">홈 화면에 추가한 김소장 앱에서 <strong>알림 켜기</strong>를 누르면 주문 확인·입금 경고를 알림으로 받을 수 있어요.</p>
         </div>
       </section>
 
@@ -345,7 +364,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.13</span>
+            <span class="quiet" id="appVersion">v0.1.14</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -490,8 +509,45 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 오늘 주문 확인 · 수정 ===== -->
+  <div class="modal-backdrop" id="orderConfirmModal" role="dialog" aria-modal="true" aria-labelledby="ocTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="ocTitle">오늘 주문 확인</h2>
+        <button class="icon-btn" type="button" data-close="orderConfirmModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="sheet-desc">입고 예정일과 수량을 확인·수정한 뒤 <strong>주문하기</strong> 또는 <strong>보류</strong>를 선택해 주세요.</p>
+
+      <div class="oc-meta">
+        <div class="oc-meta-row"><span>입고 예정일</span><strong id="ocArrival">—</strong></div>
+        <div class="oc-meta-row"><span>현재 재고</span><strong id="ocStock">—</strong></div>
+        <div class="oc-meta-row"><span>주문 번호</span><strong id="ocOrderId">—</strong></div>
+      </div>
+
+      <h3 class="sub-title">유종별 주문 수량</h3>
+      <div class="oc-items" id="ocItems"></div>
+
+      <div class="oc-total">
+        <span>예상 입금액</span>
+        <strong id="ocDeposit">—</strong>
+      </div>
+
+      <label class="form-field oc-note-field">
+        <span>메모 (선택)</span>
+        <textarea class="inp oc-note" id="ocNote" rows="2" maxlength="300" placeholder="예: 휘발유 20,000L로 줄여서 주문"></textarea>
+      </label>
+
+      <div class="oc-actions">
+        <button class="btn btn-secondary" type="button" id="ocHoldBtn">보류</button>
+        <button class="btn btn-primary" type="button" id="ocApproveBtn">주문하기</button>
+      </div>
+      <p class="footnote" id="ocHint">선택한 내용은 주문 결정으로 전달돼요. 실제 주문·입금은 피클이 확인한 뒤 사장님 승인으로 진행해요.</p>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=13" defer></script>
+  <script src="app.js?v=14" defer></script>
 </body>
 </html>
