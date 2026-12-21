@@ -66,29 +66,34 @@
 
   /* 천 단위 콤마 포맷 (금액 입력 공통: 공급단가·입금액 계산기·고정지출) */
   function digitsOnly(value) { return String(value == null ? '' : value).replace(/[^0-9]/g, ''); }
-  function withCommas(value) {
-    var d = digitsOnly(value).replace(/^0+(?=\d)/, '');
-    if (!d) return '';
-    return d.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  function withCommas(value, allowNegative) {
+    var s = String(value == null ? '' : value).trim();
+    var neg = allowNegative && s.charAt(0) === '-';
+    var d = digitsOnly(s).replace(/^0+(?=\d)/, '');
+    if (!d) return neg ? '-' : '';
+    return (neg ? '-' : '') + d.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
   function parseNumber(value) {
     var d = digitsOnly(value);
     return d ? Number(d) : 0;
   }
-  function setCommaValue(el, value) {
+  function setCommaValue(el, value, allowNegative) {
     if (!el) return;
     if (value == null || value === '') { el.value = ''; return; }
-    el.value = withCommas(String(value));
+    el.value = withCommas(String(value), allowNegative);
   }
   function formatCommaInput(el) {
     var raw = el.value;
+    var allowNegative = el.dataset.allowNegative === '1';
     var caret = (typeof el.selectionStart === 'number') ? el.selectionStart : raw.length;
     var digitsBefore = digitsOnly(raw.slice(0, caret)).length;
-    var formatted = withCommas(raw);
+    var hasMinusBefore = allowNegative && raw.charAt(0) === '-' && caret > 0;
+    var formatted = withCommas(raw, allowNegative);
     if (formatted === raw) return;
     el.value = formatted;
     if (document.activeElement === el && typeof el.setSelectionRange === 'function') {
       var pos = 0, seen = 0;
+      if (hasMinusBefore && formatted.charAt(0) === '-') pos = 1;
       while (pos < formatted.length && seen < digitsBefore) {
         if (formatted.charAt(pos) >= '0' && formatted.charAt(pos) <= '9') seen++;
         pos++;
@@ -666,7 +671,7 @@
   function populateDeposit(store) {
     var d = store.deposit || { creditLimit: 0, arBalance: 0, waitAmount: 0 };
     setCommaValue($('depCreditLimit'), d.creditLimit);
-    setCommaValue($('depAr'), d.arBalance);
+    setCommaValue($('depAr'), d.arBalance, true);
     setCommaValue($('depWait'), d.waitAmount);
   }
 
@@ -1061,6 +1066,7 @@
   });
 
   // 금액 입력칸 천 단위 콤마 포맷 바인딩 (입금액 계산기·고정지출)
+  $('depAr').dataset.allowNegative = '1';
   ['depCreditLimit', 'depAr', 'depWait'
   ].forEach(function (id) { bindCommaInput($(id)); });
 
