@@ -10,8 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.11';
+  var APP_VERSION = 'v0.1.14';
   var LIVE_URL = './data/live.json';
+  /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
+  var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
+  var VAPID_PUBLIC_KEY = 'BF5zCHG_Qw463cW3hkJwEXqe_ORT6TE5Mxva7_BiRkul4qaDsrS6c6Vbu-dL34alOuJ2UfodAq0oaXbxH5bRug0';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
   var FUELS = {
@@ -686,6 +689,7 @@
     $('depFormula').textContent = '채권잔액 ' + fmt(ar) + '원 + 초과분 max(0, 출하대기 ' + fmt(wait) + ' − 여신한도 ' + fmt(lim) + ') = ' + fmt(excess) + '원';
     store.deposit = { creditLimit: lim, arBalance: ar, waitAmount: wait };
     saveState();
+    renderServerBanners();
   }
 
   function renderRecentOrders(store) {
@@ -959,6 +963,7 @@
     renderStoreList();
     renderSyncStatus();
     $('appVersion').textContent = APP_VERSION;
+    renderServerBanners();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1200,6 +1205,456 @@
   });
 
   /* ------------------------------------------------------------------ */
+  /* 김소장 API Worker 연동                                               */
+  /* 미입금 경고 배너 · 주문 확인·수정 팝업 · iOS Web Push 알림            */
+  /* ------------------------------------------------------------------ */
+  var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, at: null, error: null };
+  var OC_FUELS = ['diesel', 'gasoline', 'premium', 'kerosene'];
+  var OC_PRESETS = [28000, 20000];
+  var ocSubmitting = false;
+
+  function apiFetch(path, options) {
+    return fetch(API_BASE + path, options).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var e = new Error('HTTP ' + res.status);
+          e.data = data;
+          e.status = res.status;
+          throw e;
+        }
+        return data;
+      });
+    });
+  }
+
+  function requiredDepositFor(store) {
+    var d = (store && store.deposit) || {};
+    var lim = Number(d.creditLimit) || 0;
+    var ar = Number(d.arBalance) || 0;
+    var wait = Number(d.waitAmount) || 0;
+    return ar + Math.max(0, wait - lim);
+  }
+
+  function fetchServerState() {
+    return apiFetch('/api/state', { cache: 'no-store' }).then(function (data) {
+      serverState.loaded = true;
+      serverState.ok = true;
+      serverState.error = null;
+      serverState.at = new Date();
+      serverState.pendingOrder = data && data.pendingOrder ? data.pendingOrder : null;
+      serverState.unpaidAlert = data && data.unpaidAlert ? data.unpaidAlert : null;
+      renderServerBanners();
+      return true;
+    }).catch(function (err) {
+      serverState.loaded = true;
+      serverState.ok = false;
+      serverState.error = (err && err.message) ? err.message : 'error';
+      renderServerBanners();
+      return false;
+    });
+  }
+
+  function renderServerBanners() {
+    var store = activeStore();
+    // 1) 미입금 경고 배너: 돌고래주유소 필요 입금액 > 0 (계산기 값 또는 서버 알림 중 큰 값)
+    var banner = $('unpaidAlertBanner');
+    if (banner) {
+      var computed = store.id === 'dolgorae' ? requiredDepositFor(store) : 0;
+      var alert = (serverState.unpaidAlert && serverState.unpaidAlert.active !== false) ? serverState.unpaidAlert : null;
+      var alertAmount = alert ? (Number(alert.amount) || 0) : 0;
+      var amount = Math.max(computed, alertAmount);
+      if (amount > 0) {
+        var due = (alert && alert.dueTime) ? alert.dueTime : '18:00';
+        banner.innerHTML = '<span class="banner-icon" aria-hidden="true">⚠️</span><span class="banner-text">입금 필요: <strong>' + fmt(amount) + '원</strong> · ' + esc(due) + ' 전</span>';
+        banner.hidden = false;
+      } else {
+        banner.hidden = true;
+      }
+    }
+    // 2) 주문 확인 대기 배너
+    var ob = $('pendingOrderBanner');
+    if (ob) {
+      var p = serverState.pendingOrder;
+      if (p && p.status === 'pending') {
+        var sub = p.arrivalDate || p.title || '';
+        ob.innerHTML = '<span class="banner-icon" aria-hidden="true">🧾</span><span class="banner-text">오늘 주문 확인 대기' + (sub ? ' · ' + esc(sub) : '') + '</span><span class="banner-go">확인 ›</span>';
+        ob.hidden = false;
+      } else {
+        ob.hidden = true;
+      }
+    }
+  }
+
+  function storeFuelVolumes(store) {
+    var totals = { diesel: 0, gasoline: 0, premium: 0, kerosene: 0 };
+    (store.tanks || []).forEach(function (t) {
+      if (totals.hasOwnProperty(t.fuel)) totals[t.fuel] += Number(t.vol) || 0;
+    });
+    return totals;
+  }
+
+  function stockSummaryText(store) {
+    var v = storeFuelVolumes(store);
+    return OC_FUELS.map(function (f) { return FUELS[f].label + ' ' + fmt(v[f]) + 'L'; }).join(' · ');
+  }
+
+  function findPendingItem(order, fuel) {
+    if (!order || !Array.isArray(order.items)) return null;
+    for (var i = 0; i < order.items.length; i++) {
+      if (order.items[i] && order.items[i].fuel === fuel) return order.items[i];
+    }
+    return null;
+  }
+
+  function buildOrderItemRows(order) {
+    var el = $('ocItems');
+    if (!el) return;
+    el.innerHTML = OC_FUELS.map(function (fuel) {
+      var it = findPendingItem(order, fuel);
+      var qty = it ? (Number(it.qty) || 0) : 0;
+      var checked = !!(it && qty > 0);
+      var preset;
+      if (qty > 0) preset = OC_PRESETS.indexOf(qty) >= 0 ? qty : 'custom';
+      else preset = (fuel === 'diesel' || fuel === 'gasoline') ? 28000 : 20000;
+      var isCustom = preset === 'custom';
+      return '<div class="oc-item" data-fuel="' + fuel + '">' +
+        '<label class="oc-item-main">' +
+          '<input type="checkbox" class="oc-check" id="ocChk_' + fuel + '"' + (checked ? ' checked' : '') + '>' +
+          '<span class="oc-dot ' + FUELS[fuel].className + '" aria-hidden="true"></span>' +
+          '<span class="oc-item-name">' + esc(FUELS[fuel].label) + '</span>' +
+        '</label>' +
+        '<select class="inp oc-qty" id="ocQty_' + fuel + '" aria-label="' + esc(FUELS[fuel].label) + ' 수량">' +
+          '<option value="28000"' + (preset === 28000 ? ' selected' : '') + '>28,000L</option>' +
+          '<option value="20000"' + (preset === 20000 ? ' selected' : '') + '>20,000L</option>' +
+          '<option value="custom"' + (isCustom ? ' selected' : '') + '>직접 입력</option>' +
+        '</select>' +
+        '<input class="inp oc-custom" id="ocCustom_' + fuel + '" type="number" inputmode="numeric" min="0" step="100" placeholder="직접 입력 (L)" value="' + (isCustom ? qty : '') + '"' + (isCustom ? '' : ' hidden') + ' aria-label="' + esc(FUELS[fuel].label) + ' 직접 입력(L)">' +
+      '</div>';
+    }).join('');
+  }
+
+  function updateOcCustomVisibility(fuel) {
+    var sel = $('ocQty_' + fuel);
+    var inp = $('ocCustom_' + fuel);
+    if (!sel || !inp) return;
+    inp.hidden = sel.value !== 'custom';
+  }
+
+  function collectOrderItems() {
+    var order = serverState.pendingOrder || {};
+    var items = [];
+    OC_FUELS.forEach(function (fuel) {
+      var chk = $('ocChk_' + fuel);
+      var sel = $('ocQty_' + fuel);
+      var inp = $('ocCustom_' + fuel);
+      if (!chk || !sel || !chk.checked) return;
+      var qty = sel.value === 'custom' ? Math.round(Number(inp && inp.value) || 0) : Number(sel.value);
+      if (!qty || qty <= 0) return;
+      var orig = findPendingItem(order, fuel);
+      var unitPrice = null;
+      if (orig && orig.unitPrice != null && isFinite(Number(orig.unitPrice))) unitPrice = Number(orig.unitPrice);
+      else if (order.unitPrices && order.unitPrices[fuel] != null && isFinite(Number(order.unitPrices[fuel]))) unitPrice = Number(order.unitPrices[fuel]);
+      var row = { fuel: fuel, qty: qty };
+      if (unitPrice != null && unitPrice > 0) row.unitPrice = unitPrice;
+      items.push(row);
+    });
+    return items;
+  }
+
+  function updateOcDeposit() {
+    var order = serverState.pendingOrder || {};
+    var items = collectOrderItems();
+    var el = $('ocDeposit');
+    if (!el) return;
+    var sum = 0;
+    var complete = items.length > 0;
+    items.forEach(function (it) {
+      if (it.unitPrice == null) { complete = false; return; }
+      sum += it.qty * it.unitPrice;
+    });
+    if (complete) {
+      el.textContent = fmt(sum) + '원';
+    } else if (order.expectedDeposit != null && isFinite(Number(order.expectedDeposit))) {
+      el.textContent = fmt(order.expectedDeposit) + '원';
+    } else {
+      el.textContent = '—';
+    }
+  }
+
+  function syncOcButtons() {
+    var hold = $('ocHoldBtn');
+    var app = $('ocApproveBtn');
+    if (hold) hold.disabled = ocSubmitting;
+    if (app) app.disabled = ocSubmitting;
+  }
+
+  function openOrderModal() {
+    var order = serverState.pendingOrder;
+    if (!order) { toast('대기 중인 주문안이 없어요'); return; }
+    var store = activeStore();
+    $('ocArrival').textContent = order.arrivalDate || order.title || '—';
+    $('ocStock').textContent = stockSummaryText(store);
+    $('ocOrderId').textContent = order.orderId || '—';
+    $('ocNote').value = order.note || '';
+    buildOrderItemRows(order);
+    OC_FUELS.forEach(updateOcCustomVisibility);
+    updateOcDeposit();
+    syncOcButtons();
+    openModal('orderConfirmModal');
+  }
+
+  function submitOrderDecision(decision) {
+    if (ocSubmitting) return;
+    var order = serverState.pendingOrder;
+    if (!order) { toast('대기 중인 주문안이 없어요'); return; }
+    var items = collectOrderItems();
+    if (decision === 'approved' && !items.length) { toast('주문할 유종과 수량을 선택해 주세요'); return; }
+    ocSubmitting = true;
+    syncOcButtons();
+    var payload = {
+      orderId: order.orderId || null,
+      decision: decision,
+      items: items,
+      note: ($('ocNote').value || '').trim(),
+      decidedAt: new Date().toISOString()
+    };
+    apiFetch('/api/order-decision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function () {
+      ocSubmitting = false;
+      syncOcButtons();
+      serverState.pendingOrder.status = decision;
+      renderServerBanners();
+      closeModal('orderConfirmModal');
+      toast(decision === 'approved' ? '주문하기로 전달했어요' : '보류로 전달했어요');
+    }).catch(function (err) {
+      ocSubmitting = false;
+      syncOcButtons();
+      if (err && err.status === 409) {
+        toast('주문안이 바뀌었어요. 새 주문안을 불러올게요');
+        fetchServerState().then(function () { if (serverState.pendingOrder && serverState.pendingOrder.status === 'pending') openOrderModal(); });
+      } else {
+        toast('전달하지 못했어요. 잠시 후 다시 시도해 주세요');
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* iOS Web Push 알림 UI                                                */
+  /* ------------------------------------------------------------------ */
+  var pushState = { supported: false, standalone: false, ios: false, subscribed: false, reg: null, permission: 'default' };
+
+  function isIOSDevice() {
+    var ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandalonePWA() {
+    return window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function updatePushUI() {
+    var status = $('pushStatus');
+    var tag = $('pushTag');
+    var btn = $('pushEnableBtn');
+    var testBtn = $('pushTestBtn');
+    var hint = $('pushHint');
+    if (!status || !tag || !btn || !testBtn) return;
+    btn.disabled = true;
+    testBtn.disabled = true;
+    if (!pushState.supported) {
+      status.textContent = '이 브라우저는 푸시 알림을 지원하지 않아요';
+      tag.textContent = '미지원';
+      tag.className = 'tag tag-neutral';
+      return;
+    }
+    if (pushState.ios && !pushState.standalone) {
+      status.textContent = '공유 → 홈 화면에 추가 후 열어 주세요';
+      tag.textContent = '홈 화면 필요';
+      tag.className = 'tag tag-warn';
+      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있어요. 사파리 공유 버튼 → 홈 화면에 추가 후 김소장 아이콘으로 열어 주세요.';
+      return;
+    }
+    if (!pushState.reg) {
+      status.textContent = '알림 상태를 확인하는 중…';
+      tag.textContent = '확인 중';
+      tag.className = 'tag tag-neutral';
+      return;
+    }
+    if (pushState.subscribed) {
+      status.textContent = '알림이 켜져 있어요 · 주문 확인과 입금 경고를 받아요';
+      tag.textContent = '켜짐';
+      tag.className = 'tag tag-ok';
+      btn.textContent = '알림 끄기';
+      btn.className = 'btn btn-secondary';
+      btn.disabled = false;
+    } else if (pushState.permission === 'denied') {
+      status.textContent = '알림 권한이 꺼져 있어요 · 아이폰 설정 → 김소장 → 알림에서 켜 주세요';
+      tag.textContent = '권한 꺼짐';
+      tag.className = 'tag tag-bad';
+      btn.textContent = '알림 켜기';
+      btn.className = 'btn btn-primary';
+    } else {
+      status.textContent = '알림을 켜면 주문 확인·입금 경고를 받아요';
+      tag.textContent = '꺼짐';
+      tag.className = 'tag tag-neutral';
+      btn.textContent = '알림 켜기';
+      btn.className = 'btn btn-primary';
+      btn.disabled = false;
+    }
+    testBtn.disabled = !(pushState.permission === 'granted');
+  }
+
+  function registerSubscription(sub) {
+    var body = sub && sub.toJSON ? sub.toJSON() : sub;
+    return apiFetch('/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: body })
+    });
+  }
+
+  function initPush() {
+    pushState.ios = isIOSDevice();
+    pushState.standalone = isStandalonePWA();
+    pushState.supported = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+    pushState.permission = pushState.supported && window.Notification ? Notification.permission : 'denied';
+    updatePushUI();
+    if (!pushState.supported) return;
+    if (pushState.ios && !pushState.standalone) return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      pushState.reg = reg;
+      return reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      if (sub) {
+        pushState.subscribed = true;
+        return registerSubscription(sub).catch(function () { /* 오프라인이면 나중에 다시 시도 */ });
+      }
+      return null;
+    }).then(function () {
+      updatePushUI();
+    }).catch(function () {
+      pushState.reg = null;
+      updatePushUI();
+    });
+  }
+
+  function onPushEnableClick() {
+    if (!pushState.reg) return;
+    var btn = $('pushEnableBtn');
+    btn.disabled = true;
+    if (pushState.subscribed) {
+      pushState.reg.pushManager.getSubscription().then(function (sub) {
+        if (!sub) return null;
+        var endpoint = sub.endpoint;
+        return sub.unsubscribe().then(function () {
+          return apiFetch('/api/unsubscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: endpoint })
+          }).catch(function () { /* 로컬 구독은 이미 해제 */ });
+        });
+      }).then(function () {
+        pushState.subscribed = false;
+        updatePushUI();
+        toast('알림을 껐어요');
+      }).catch(function () {
+        updatePushUI();
+        toast('알림을 끄지 못했어요');
+      });
+      return;
+    }
+    Notification.requestPermission().then(function (perm) {
+      pushState.permission = perm;
+      if (perm !== 'granted') {
+        updatePushUI();
+        toast('알림 권한이 허용되지 않았어요');
+        return null;
+      }
+      return pushState.reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      }).then(function (sub) {
+        return registerSubscription(sub).then(function () {
+          pushState.subscribed = true;
+          updatePushUI();
+          toast('알림을 켰어요');
+        });
+      });
+    }).catch(function () {
+      updatePushUI();
+      toast('알림 등록에 실패했어요');
+    });
+  }
+
+  function onPushTestClick() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      toast('먼저 알림을 켜 주세요');
+      return;
+    }
+    var opts = {
+      body: '알림이 정상적으로 도착해요. 주문 확인·입금 경고를 여기로 보내드릴게요.',
+      icon: new URL('icons/icon-192.png', location.href).href,
+      badge: new URL('icons/favicon-32.png', location.href).href,
+      tag: 'kimsojang-test',
+      data: { url: './?action=order-confirm' }
+    };
+    if (pushState.reg && pushState.reg.showNotification) {
+      pushState.reg.showNotification('김소장 테스트 알림', opts).then(function () {
+        toast('테스트 알림을 보냈어요');
+      }).catch(function () {
+        toast('테스트 알림을 보내지 못했어요');
+      });
+    } else {
+      new Notification('김소장 테스트 알림', opts);
+      toast('테스트 알림을 보냈어요');
+    }
+  }
+
+  // 배너 · 팝업 · 알림 버튼 이벤트
+  if ($('unpaidAlertBanner')) {
+    $('unpaidAlertBanner').addEventListener('click', function () {
+      activateTab('order');
+      var target = $('depOut');
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+  if ($('pendingOrderBanner')) {
+    $('pendingOrderBanner').addEventListener('click', function () { openOrderModal(); });
+  }
+  if ($('ocItems')) {
+    $('ocItems').addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.id && t.id.indexOf('ocQty_') === 0) updateOcCustomVisibility(t.id.slice(6));
+      updateOcDeposit();
+    });
+    $('ocItems').addEventListener('input', function (e) {
+      var t = e.target;
+      if (t && t.id && t.id.indexOf('ocCustom_') === 0) updateOcDeposit();
+    });
+  }
+  if ($('ocHoldBtn')) $('ocHoldBtn').addEventListener('click', function () { submitOrderDecision('held'); });
+  if ($('ocApproveBtn')) $('ocApproveBtn').addEventListener('click', function () { submitOrderDecision('approved'); });
+  if ($('pushEnableBtn')) $('pushEnableBtn').addEventListener('click', onPushEnableClick);
+  if ($('pushTestBtn')) $('pushTestBtn').addEventListener('click', onPushTestClick);
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      if (ev && ev.data && ev.data.type === 'kimsojang-push-resubscribe') initPush();
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   applyTheme();
@@ -1209,10 +1664,25 @@
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
   syncLive(false);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') syncLive(false);
+    if (document.visibilityState === 'visible') { syncLive(false); fetchServerState(); }
   });
-  window.addEventListener('online', function () { syncLive(false); });
+  window.addEventListener('online', function () { syncLive(false); fetchServerState(); });
   $('liveRefreshBtn').addEventListener('click', function () { syncLive(true); });
+
+  // 서버 상태(주문 확인 대기 · 미입금 경고) + 푸시 알림 초기화
+  fetchServerState().then(function () {
+    try {
+      var params = new URLSearchParams(location.search);
+      if (params.get('action') === 'order-confirm') {
+        activateTab('order');
+        if (serverState.pendingOrder) openOrderModal();
+      }
+    } catch (err) { /* ignore */ }
+  });
+  setInterval(function () {
+    if (document.visibilityState === 'visible') fetchServerState();
+  }, 60000);
+  initPush();
 
   // 마지막으로 보던 탭 복원
   try {

@@ -1,15 +1,15 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.13 (2026-12-21 채권잔액 음수 부호 유지 수정) */
+   캐시 v0.1.14 (2026-12-21 Web Push 알림·주문 확인 팝업·미입금 경고 배너) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.13';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.14';
 var APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=11',
-  './app.js?v=13',
+  './styles.css?v=12',
+  './app.js?v=14',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',
@@ -95,6 +95,70 @@ self.addEventListener('fetch', function (event) {
           }).catch(function () {});
         }
         return res;
+      });
+    })
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* Web Push 알림 (iOS 16.4+ 홈 화면 PWA)                                */
+/* ------------------------------------------------------------------ */
+self.addEventListener('push', function (event) {
+  var payload = {};
+  try {
+    if (event.data) {
+      try { payload = event.data.json(); } catch (err) { payload = { body: event.data.text() }; }
+    }
+  } catch (err) { payload = {}; }
+  if (!payload || typeof payload !== 'object') payload = {};
+
+  var scope = self.registration.scope;
+  var title = payload.title || '김소장 알림';
+  var url = payload.url || './?action=order-confirm';
+  var options = {
+    body: payload.body || '',
+    icon: new URL('./icons/icon-192.png', scope).href,
+    badge: new URL('./icons/favicon-32.png', scope).href,
+    tag: payload.tag || payload.data && payload.data.tag || 'kimsojang',
+    renotify: true,
+    data: { url: url, tag: payload.tag || '' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var scope = self.registration.scope;
+  var rawUrl = (event.notification.data && event.notification.data.url) || './?action=order-confirm';
+  var targetUrl;
+  try { targetUrl = new URL(rawUrl, scope).href; } catch (err) { targetUrl = scope; }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      for (var i = 0; i < clientList.length; i++) {
+        var client = clientList[i];
+        if (client.url && client.url.indexOf(scope) === 0 && 'focus' in client) {
+          // 열린 창으로 이동한 뒤 해당 URL로 보낸다 (같은 출처의 앱 창 안에서 처리)
+          return client.focus().then(function (focused) {
+            if (focused && 'navigate' in focused) {
+              return focused.navigate(targetUrl).catch(function () { return focused; });
+            }
+            return focused;
+          }).catch(function () { return client; });
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return null;
+    })
+  );
+});
+
+self.addEventListener('pushsubscriptionchange', function (event) {
+  // 구독이 교체되면 앱 창에 알려 새 구독을 다시 등록하도록 한다.
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      clientList.forEach(function (client) {
+        try { client.postMessage({ type: 'kimsojang-push-resubscribe' }); } catch (err) { /* ignore */ }
       });
     })
   );
