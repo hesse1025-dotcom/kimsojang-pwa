@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.14';
+  var APP_VERSION = 'v0.1.15';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -1209,9 +1209,13 @@
   /* 미입금 경고 배너 · 주문 확인·수정 팝업 · iOS Web Push 알림            */
   /* ------------------------------------------------------------------ */
   var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, at: null, error: null };
+  var serverStateFetching = false;
   var OC_FUELS = ['diesel', 'gasoline', 'premium', 'kerosene'];
   var OC_PRESETS = [28000, 20000];
   var ocSubmitting = false;
+  var ocModalOrderId = null;      // 지금 모달에 떠 있는 주문안 orderId
+  var ocDismissedOrderId = null;  // 사용자가 모달의 닫기(×)로 닫아 둔 주문안 orderId (세션 중)
+  var ocDecidedOrders = {};       // 이미 보류/주문하기를 전달한 orderId (재오픈 방지)
 
   function apiFetch(path, options) {
     return fetch(API_BASE + path, options).then(function (res) {
@@ -1236,7 +1240,10 @@
   }
 
   function fetchServerState() {
+    if (serverStateFetching) return Promise.resolve(false);
+    serverStateFetching = true;
     return apiFetch('/api/state', { cache: 'no-store' }).then(function (data) {
+      serverStateFetching = false;
       serverState.loaded = true;
       serverState.ok = true;
       serverState.error = null;
@@ -1244,8 +1251,10 @@
       serverState.pendingOrder = data && data.pendingOrder ? data.pendingOrder : null;
       serverState.unpaidAlert = data && data.unpaidAlert ? data.unpaidAlert : null;
       renderServerBanners();
+      syncOrderModalWithState();
       return true;
     }).catch(function (err) {
+      serverStateFetching = false;
       serverState.loaded = true;
       serverState.ok = false;
       serverState.error = (err && err.message) ? err.message : 'error';
@@ -1388,9 +1397,35 @@
     if (app) app.disabled = ocSubmitting;
   }
 
+  function ocOrderKey(order) {
+    return order && order.orderId != null ? String(order.orderId) : '';
+  }
+
+  // /api/state 결과에 맞춰 주문 확인 모달을 자동으로 열고 닫는다.
+  // - pendingOrder(status=pending)가 있으면: 이미 보류/주문하기를 전달했거나 ×로 닫아 둔 주문이 아닌 한 자동 오픈
+  // - pendingOrder가 없거나 completed/held 등으로 바뀌면: 열려 있던 모달을 자동으로 닫음 (배너는 renderServerBanners가 숨김)
+  function syncOrderModalWithState() {
+    var modal = $('orderConfirmModal');
+    if (!modal) return;
+    var order = serverState.pendingOrder;
+    var isPending = !!(order && order.status === 'pending');
+    if (!isPending) {
+      if (!modal.hidden) closeModal('orderConfirmModal');
+      ocModalOrderId = null;
+      ocDismissedOrderId = null;
+      return;
+    }
+    var id = ocOrderKey(order);
+    if (id && ocDecidedOrders[id]) return;
+    if (id && ocDismissedOrderId === id) return;
+    if (!modal.hidden && ocModalOrderId === id) return;
+    openOrderModal();
+  }
+
   function openOrderModal() {
     var order = serverState.pendingOrder;
     if (!order) { toast('대기 중인 주문안이 없어요'); return; }
+    ocModalOrderId = ocOrderKey(order);
     var store = activeStore();
     $('ocArrival').textContent = order.arrivalDate || order.title || '—';
     $('ocStock').textContent = stockSummaryText(store);
@@ -1425,7 +1460,10 @@
     }).then(function () {
       ocSubmitting = false;
       syncOcButtons();
+      var decidedId = ocOrderKey(order);
+      if (decidedId) ocDecidedOrders[decidedId] = decision;
       serverState.pendingOrder.status = decision;
+      ocModalOrderId = null;
       renderServerBanners();
       closeModal('orderConfirmModal');
       toast(decision === 'approved' ? '주문하기로 전달했어요' : '보류로 전달했어요');
@@ -1631,7 +1669,24 @@
     });
   }
   if ($('pendingOrderBanner')) {
-    $('pendingOrderBanner').addEventListener('click', function () { openOrderModal(); });
+    $('pendingOrderBanner').addEventListener('click', function () {
+      // 배너를 누르면 ×로 닫아 둔 주문도 언제든 다시 연다.
+      var p = serverState.pendingOrder;
+      if (p && ocOrderKey(p) === ocDismissedOrderId) ocDismissedOrderId = null;
+      openOrderModal();
+    });
+  }
+  if ($('orderConfirmModal')) {
+    var ocCloseBtn = $('orderConfirmModal').querySelector('[data-close="orderConfirmModal"]');
+    if (ocCloseBtn) {
+      // 닫기(×) 버튼을 눌렀을 때만 이 세션 동안 자동 재오픈을 막는다.
+      ocCloseBtn.addEventListener('click', function () {
+        var p = serverState.pendingOrder;
+        var id = ocOrderKey(p);
+        if (id) ocDismissedOrderId = id;
+        ocModalOrderId = null;
+      });
+    }
   }
   if ($('ocItems')) {
     $('ocItems').addEventListener('change', function (e) {
@@ -1667,7 +1722,8 @@
     if (document.visibilityState === 'visible') { syncLive(false); fetchServerState(); }
   });
   window.addEventListener('online', function () { syncLive(false); fetchServerState(); });
-  $('liveRefreshBtn').addEventListener('click', function () { syncLive(true); });
+  window.addEventListener('focus', function () { fetchServerState(); });
+  $('liveRefreshBtn').addEventListener('click', function () { syncLive(true); fetchServerState(); });
 
   // 서버 상태(주문 확인 대기 · 미입금 경고) + 푸시 알림 초기화
   fetchServerState().then(function () {
@@ -1675,13 +1731,17 @@
       var params = new URLSearchParams(location.search);
       if (params.get('action') === 'order-confirm') {
         activateTab('order');
-        if (serverState.pendingOrder) openOrderModal();
+        var po = serverState.pendingOrder;
+        if (po && po.status === 'pending') {
+          ocDismissedOrderId = null;
+          if ($('orderConfirmModal').hidden) openOrderModal();
+        }
       }
     } catch (err) { /* ignore */ }
   });
   setInterval(function () {
     if (document.visibilityState === 'visible') fetchServerState();
-  }, 60000);
+  }, 10000);
   initPush();
 
   // 마지막으로 보던 탭 복원
