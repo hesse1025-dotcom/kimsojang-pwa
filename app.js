@@ -796,7 +796,7 @@
     $('salesUpdated').textContent = latestDate.md + (latestEnd ? ' ' + latestEnd : '') + ' 기준';
     $('salesHeroLabel').textContent = '최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : '');
     $('salesHeroNum').innerHTML = fmt(latestVal) + '<span class="unit"> L</span>';
-    $('salesHeroSub').textContent = fmt1(latestVal / 200) + '드럼' + (latest.period ? ' · ' + latest.period : '');
+    $('salesHeroSub').innerHTML = esc(fmt1(latestVal / 200) + '드럼') + (latest.period ? ' · <span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
 
     var dparts = salesDeltaParts(latestVal, avgVal);
     var deltaBox = $('salesHeroDelta');
