@@ -1088,10 +1088,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .oc-item .oc-custom { background: var(--surface); width: 100%; max-width: none; text-align: right; min-height: 40px; padding: 7px 10px; font-size: 14px; }
 
 .oc-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  display: grid;
+  gap: 5px;
   margin-top: 12px;
   padding: 11px 13px;
   border-radius: 13px;
@@ -1100,7 +1098,12 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   font-weight: 700;
   color: var(--muted);
 }
-.oc-total strong { font-size: 21px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.oc-total-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.oc-total-row > span { flex-shrink: 0; }
+.oc-total-row small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.oc-order-total { font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.oc-total-main strong { font-size: 21px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; }
+.oc-total-detail { font-size: 11.5px; line-height: 1.45; font-weight: 600; color: var(--muted); word-break: keep-all; white-space: pre-line; font-variant-numeric: tabular-nums; }
 
 .oc-note-field { margin-top: 10px; }
 .oc-note { width: 100%; max-width: none; text-align: left; resize: vertical; min-height: 60px; font-weight: 600; line-height: 1.45; padding: 10px 12px; font-family: inherit; }

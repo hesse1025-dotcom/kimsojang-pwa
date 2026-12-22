@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -364,7 +364,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.15</span>
+            <span class="quiet" id="appVersion">v0.1.16</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -529,8 +529,15 @@
       <div class="oc-items" id="ocItems"></div>
 
       <div class="oc-total">
-        <span>예상 입금액</span>
-        <strong id="ocDeposit">—</strong>
+        <div class="oc-total-row">
+          <span>신규 주문 합계</span>
+          <span class="oc-order-total" id="ocOrderTotal">—</span>
+        </div>
+        <div class="oc-total-row oc-total-main">
+          <span>필요 입금액 <small>주문 후</small></span>
+          <strong id="ocDeposit">—</strong>
+        </div>
+        <div class="oc-total-detail" id="ocDepositDetail">—</div>
       </div>
 
       <label class="form-field oc-note-field">
@@ -548,6 +555,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=15" defer></script>
+  <script src="app.js?v=16" defer></script>
 </body>
 </html>

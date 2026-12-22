@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.15';
+  var APP_VERSION = 'v0.1.16';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -690,6 +690,8 @@
     store.deposit = { creditLimit: lim, arBalance: ar, waitAmount: wait };
     saveState();
     renderServerBanners();
+    // 주문 확인 팝업이 열려 있으면 입금액도 새 값으로 다시 계산
+    updateOcDeposit();
   }
 
   function renderRecentOrders(store) {
@@ -1231,12 +1233,20 @@
     });
   }
 
-  function requiredDepositFor(store) {
+  // 입금액 공식: 채권잔액 + max(0, (출하대기주문 + 신규 주문 합계) − 여신한도)
+  // newOrderSum = 0이면 주문 전 현재 필요 입금액, 신규 주문 합계를 넣으면 주문 후 필요 입금액.
+  function depositBreakdown(store, newOrderSum) {
     var d = (store && store.deposit) || {};
     var lim = Number(d.creditLimit) || 0;
     var ar = Number(d.arBalance) || 0;
     var wait = Number(d.waitAmount) || 0;
-    return ar + Math.max(0, wait - lim);
+    var add = Number(newOrderSum) || 0;
+    var excess = Math.max(0, wait + add - lim);
+    return { limit: lim, ar: ar, wait: wait, add: add, excess: excess, required: ar + excess, linked: lim > 0 };
+  }
+
+  function requiredDepositFor(store) {
+    return depositBreakdown(store, 0).required;
   }
 
   function fetchServerState() {
@@ -1376,17 +1386,34 @@
     var el = $('ocDeposit');
     if (!el) return;
     var sum = 0;
-    var complete = items.length > 0;
+    var priced = true; // 체크된 유종·수량 전부 단가가 있으면 true (아무것도 체크 안 했어도 합계 0으로 계산 가능)
     items.forEach(function (it) {
-      if (it.unitPrice == null) { complete = false; return; }
+      if (it.unitPrice == null) { priced = false; return; }
       sum += it.qty * it.unitPrice;
     });
-    if (complete) {
-      el.textContent = fmt(sum) + '원';
-    } else if (order.expectedDeposit != null && isFinite(Number(order.expectedDeposit))) {
-      el.textContent = fmt(order.expectedDeposit) + '원';
+    var b = depositBreakdown(activeStore(), priced ? sum : 0);
+    var hasServerExpected = order.expectedDeposit != null && isFinite(Number(order.expectedDeposit));
+    var fallback = hasServerExpected ? Number(order.expectedDeposit) : null;
+    var totalEl = $('ocOrderTotal');
+    var detailEl = $('ocDepositDetail');
+
+    if (priced && b.linked) {
+      // 주문 후 필요 입금액 = 채권잔액 + max(0, (출하대기주문 + 신규 주문 합계) − 여신한도)
+      el.textContent = fmt(b.required) + '원';
+      if (totalEl) totalEl.textContent = fmt(sum) + '원';
+      if (detailEl) {
+        detailEl.textContent = '채권잔액 ' + fmt(b.ar) + ' + max(0, 출하대기 ' + fmt(b.wait) + ' + 신규 주문 ' + fmt(sum) + ' − 여신한도 ' + fmt(b.limit) + ')' +
+          '\n= ' + fmt(b.ar) + ' + ' + fmt(b.excess) + ' = ' + fmt(b.required) + '원';
+      }
     } else {
-      el.textContent = '—';
+      // 여신 한도가 아직 0이거나 선택 유종의 단가가 없으면 서버가 계산한 expectedDeposit으로 폴백
+      el.textContent = fallback != null ? fmt(fallback) + '원' : '—';
+      if (totalEl) totalEl.textContent = priced ? fmt(sum) + '원' : '—';
+      if (detailEl) {
+        if (!priced) detailEl.textContent = '선택한 유종·수량의 단가가 없어 서버 계산값을 표시해요';
+        else if (!b.linked) detailEl.textContent = '여신 한도 미연동 — 입금액 계산기 탭에서 여신한도를 확인해 주세요';
+        else detailEl.textContent = fallback != null ? '서버가 계산한 예상 입금액' : '—';
+      }
     }
   }
 
