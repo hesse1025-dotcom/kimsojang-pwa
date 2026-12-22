@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "description": "김소장 PWA 실시간 동기화 데이터 — 하이레벨 재고·오피넷 유가·e-Biz 여신·주문·입고. 공개 저장소이므로 계좌번호·사업자번호·전화번호·비밀번호·실제 주문/배차번호는 포함하지 않는다.",
   "dolgorae": {
-    "updated": "12/22 07:05",
-    "syncedAt": "2026-12-22T09:24:00+09:00",
+    "updated": "12/22 10:14",
+    "syncedAt": "2026-12-22T10:23:00+09:00",
     "tanks": [
       {
         "id": "T1",
         "label": "경유주",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 40556,
+        "vol": 38060,
         "cap": 50000
       },
       {
@@ -18,7 +18,7 @@
         "label": "휘발주",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 36281,
+        "vol": 34710,
         "cap": 50000
       },
       {
@@ -26,7 +26,7 @@
         "label": "고급",
         "fuel": "premium",
         "role": "premium",
-        "vol": 13672,
+        "vol": 13431,
         "cap": 50000
       },
       {
@@ -42,7 +42,7 @@
         "label": "휘발",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 11449,
+        "vol": 11016,
         "cap": 50000
       },
       {
@@ -50,7 +50,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 11216,
+        "vol": 10521,
         "cap": 50000
       },
       {
@@ -58,7 +58,7 @@
         "label": "등유",
         "fuel": "kerosene",
         "role": "kerosene",
-        "vol": 9328,
+        "vol": 9269,
         "cap": 50000
       }
     ],
@@ -106,10 +106,10 @@
       ]
     },
     "ebiz": {
-      "updated": "12/21 15:10",
+      "updated": "12/22 10:23",
       "creditLimit": 150000000,
-      "arBalance": -42041176,
-      "waitAmount": 189818482
+      "arBalance": 51526306,
+      "waitAmount": 96810210
     },
     "orders": [
       {
