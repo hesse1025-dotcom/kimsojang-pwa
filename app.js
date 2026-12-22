@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.17';
+  var APP_VERSION = 'v0.1.18';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -46,9 +46,21 @@
     return (v < 0 ? '−' : '+') + Math.abs(v).toLocaleString('ko-KR');
   }
 
-  function round1(n) { return Math.round((Number(n) || 0) * 10 + 1e-7) / 10; }
+  function round1(n) {
+    var v = Number(n) || 0;
+    var r = Math.round(Math.abs(v) * 10 + 1e-7) / 10;
+    return v < 0 ? -r : r;
+  }
   function fmt1(n) {
     return round1(n).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  /* 1드럼 = 200L — 계산·저장(data/live.json)은 L 정수 그대로 두고 화면 표시만 드럼을 앞세운다 (v0.1.18) */
+  var LITERS_PER_DRUM = 200;
+  function toDrums(liters) { return (Number(liters) || 0) / LITERS_PER_DRUM; }
+  function fmtDrums(liters) { return fmt1(toDrums(liters)); }
+  function fmtDrumDelta(diffLiters) {
+    var d = round1(toDrums(diffLiters));
+    return (d > 0 ? '+' : d < 0 ? '−' : '') + fmt1(Math.abs(d)) + ' 드럼';
   }
   function profitDays(p) {
     if (p && Number(p.days) > 0) return Number(p.days);
@@ -674,7 +686,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* TAB 1: 일일 판매량 추이 (v0.1.17)                                     */
+  /* TAB 1: 일일 판매량 추이 (v0.1.17, 화면 표시는 드럼 기준 v0.1.18)     */
   /* ------------------------------------------------------------------ */
   var salesFilter = 'total';
   var SALES_FILTERS = [
@@ -709,15 +721,9 @@
     return parts.length ? parts[parts.length - 1] : '';
   }
 
-  function fmtShortVol(v) {
-    v = Math.round(Number(v) || 0);
-    if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
-    return fmt(v);
-  }
-
   function salesDeltaParts(val, base) {
     if (!(base > 0)) return null;
-    return { diff: Math.round(val - base), pct: (val - base) / base * 100 };
+    return { diff: val - base, pct: (val - base) / base * 100 };
   }
 
   function buildSalesChart(recent, flt, avgVal) {
@@ -747,7 +753,7 @@
         svg += '<rect class="sc-bar ' + flt.cls + (isLatest ? ' is-latest' : '') + '" x="' + (cx - barW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5"></rect>';
       }
       var labY = Math.max(11, top - 5.5);
-      svg += '<text class="sc-val" x="' + cx.toFixed(1) + '" y="' + labY.toFixed(1) + '" text-anchor="middle">' + esc(fmtShortVol(v)) + '</text>';
+      svg += '<text class="sc-val" x="' + cx.toFixed(1) + '" y="' + labY.toFixed(1) + '" text-anchor="middle">' + esc(fmtDrums(v)) + '</text>';
       svg += '<text class="sc-date' + (isLatest ? ' is-latest' : '') + '" x="' + cx.toFixed(1) + '" y="' + (plotB + 15) + '" text-anchor="middle">' + esc(dp.md) + '</text>';
       if (dp.wd) svg += '<text class="sc-wd" x="' + cx.toFixed(1) + '" y="' + (plotB + 26) + '" text-anchor="middle">' + esc(dp.wd) + '</text>';
     });
@@ -795,15 +801,15 @@
     var latestEnd = salesPeriodEnd(latest.period);
     $('salesUpdated').textContent = latestDate.md + (latestEnd ? ' ' + latestEnd : '') + ' 기준';
     $('salesHeroLabel').textContent = '최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : '');
-    $('salesHeroNum').innerHTML = fmt(latestVal) + '<span class="unit"> L</span>';
-    $('salesHeroSub').innerHTML = esc(fmt1(latestVal / 200) + '드럼') + (latest.period ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
+    $('salesHeroNum').innerHTML = fmtDrums(latestVal) + '<span class="unit"> 드럼</span>';
+    $('salesHeroSub').innerHTML = esc(fmt(latestVal) + ' L') + (latest.period ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
 
     var dparts = salesDeltaParts(latestVal, avgVal);
     var deltaBox = $('salesHeroDelta');
     deltaBox.classList.toggle('is-up', !!dparts && dparts.diff > 0);
     deltaBox.classList.toggle('is-down', !!dparts && dparts.diff < 0);
     if (dparts) {
-      $('salesHeroDeltaVal').textContent = (dparts.diff > 0 ? '+' : dparts.diff < 0 ? '−' : '') + fmt(Math.abs(dparts.diff)) + ' L';
+      $('salesHeroDeltaVal').textContent = fmtDrumDelta(dparts.diff);
       $('salesHeroDeltaPct').textContent = (dparts.pct > 0 ? '+' : dparts.pct < 0 ? '−' : '') + Math.abs(dparts.pct).toFixed(1) + '%';
     } else {
       $('salesHeroDeltaVal').textContent = '—';
@@ -814,23 +820,24 @@
     var peak = recent.reduce(function (best, e) {
       return salesEntryVal(e, flt.key) > salesEntryVal(best, flt.key) ? e : best;
     }, recent[0]);
+    var drumUnit = '<span class="stat-unit"> 드럼</span>';
     $('salesStatSumLabel').textContent = recent.length + '일 누적' + (flt.key === 'total' ? '' : ' · ' + flt.label);
-    $('salesStatSum').textContent = fmt(sum7) + ' L';
+    $('salesStatSum').innerHTML = fmtDrums(sum7) + drumUnit;
     $('salesStatAvgLabel').textContent = '7일 일평균' + (flt.key === 'total' ? '' : ' · ' + flt.label);
-    $('salesStatAvg').textContent = avgVal > 0 ? fmt(avgVal) + ' L' : '—';
-    $('salesStatPeak').textContent = fmt(salesEntryVal(peak, flt.key)) + ' L';
+    $('salesStatAvg').innerHTML = avgVal > 0 ? fmtDrums(avgVal) + drumUnit : '—';
+    $('salesStatPeak').innerHTML = fmtDrums(salesEntryVal(peak, flt.key)) + drumUnit;
     var peakDate = salesDateParts(peak.date);
     $('salesStatPeakDate').textContent = peakDate.md + (peakDate.wd ? ' (' + peakDate.wd + ')' : '');
 
     $('salesLegendBar').className = 'lg-bar ' + flt.cls;
     $('salesLegendBarTxt').textContent = flt.key === 'total' ? '전체 판매량' : flt.label + ' 판매량';
-    $('salesLegendAvg').textContent = avgVal > 0 ? fmt(avgVal) + ' L' : '—';
-    $('salesHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (L)';
+    $('salesLegendAvg').textContent = avgVal > 0 ? fmtDrums(avgVal) + ' 드럼' : '—';
+    $('salesHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (드럼)';
 
     $('salesChart').innerHTML = buildSalesChart(recent, flt, avgVal);
-    $('salesChart').setAttribute('aria-label', '일일 판매량 추이(' + flt.label + '): ' + recent.map(function (e) {
-      return salesDateParts(e.date).md + ' ' + fmt(salesEntryVal(e, flt.key)) + '리터';
-    }).join(', ') + (avgVal > 0 ? ', 7일 일평균 ' + fmt(avgVal) + '리터' : ''));
+    $('salesChart').setAttribute('aria-label', '일일 판매량 추이(' + flt.label + ', 드럼): ' + recent.map(function (e) {
+      return salesDateParts(e.date).md + ' ' + fmtDrums(salesEntryVal(e, flt.key)) + '드럼(' + fmt(salesEntryVal(e, flt.key)) + '리터)';
+    }).join(', ') + (avgVal > 0 ? ', 7일 일평균 ' + fmtDrums(avgVal) + '드럼' : ''));
 
     $('salesRows').innerHTML = hist.slice().reverse().map(function (e) {
       var dp = salesDateParts(e.date);
@@ -838,11 +845,11 @@
       var v = salesEntryVal(e, flt.key);
       var dd = salesDeltaParts(v, avgVal);
       var cls = dd ? (dd.diff > 0 ? 'is-up' : dd.diff < 0 ? 'is-down' : 'is-flat') : 'is-flat';
-      var dVal = dd ? (dd.diff > 0 ? '+' : dd.diff < 0 ? '−' : '') + fmt(Math.abs(dd.diff)) + ' L' : '—';
+      var dVal = dd ? fmtDrumDelta(dd.diff) : '—';
       var dPct = dd ? (dd.pct > 0 ? '+' : dd.pct < 0 ? '−' : '') + Math.abs(dd.pct).toFixed(1) + '%' : '일평균 없음';
       return '<div class="sales-row">' +
         '<div class="sales-row-date"><strong>' + esc(dp.md + (dp.wd ? ' (' + dp.wd + ')' : '')) + '</strong><span>' + esc(end ? '→ ' + end : e.date) + '</span></div>' +
-        '<div class="sales-row-qty"><strong>' + fmt(v) + ' L</strong><span>' + fmt1(v / 200) + '드럼</span></div>' +
+        '<div class="sales-row-qty"><strong>' + fmtDrums(v) + ' 드럼</strong><span>' + fmt(v) + ' L</span></div>' +
         '<div class="sales-row-delta ' + cls + '"><strong>' + dVal + '</strong><span>' + dPct + '</span></div>' +
       '</div>';
     }).join('');
