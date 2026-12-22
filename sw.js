@@ -9,7 +9,7 @@ var APP_SHELL = [
   './',
   './index.html',
   './styles.css?v=15',
-  './app.js?v=18',
+  './app.js?v=19',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',
