@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.16';
+  var APP_VERSION = 'v0.1.17';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -155,6 +155,15 @@
         { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1900, cap: 50000 }
       ],
       dailyAvg: { diesel: 20017, gasoline: 15484, premium: 1476, kerosene: 360 },
+      salesHistory: [
+        { date: '2026-12-16', period: '12/15 14:00 → 12/16 14:09', diesel: 23308, gasoline: 14643, premium: 666, kerosene: 200, total: 38817 },
+        { date: '2026-12-17', period: '12/16 14:09 → 12/17 14:10', diesel: 22324, gasoline: 14630, premium: 1157, kerosene: 309, total: 38420 },
+        { date: '2026-12-18', period: '12/17 14:10 → 12/18 14:04', diesel: 28716, gasoline: 20093, premium: 1642, kerosene: 626, total: 51077 },
+        { date: '2026-12-19', period: '12/18 14:04 → 12/19 14:07', diesel: 17636, gasoline: 21095, premium: 1499, kerosene: 406, total: 40636 },
+        { date: '2026-12-20', period: '12/19 14:07 → 12/20 14:06', diesel: 17125, gasoline: 16364, premium: 1540, kerosene: 316, total: 35345 },
+        { date: '2026-12-21', period: '12/20 14:06 → 12/21 14:03', diesel: 19917, gasoline: 11984, premium: 1738, kerosene: 351, total: 33990 },
+        { date: '2026-12-22', period: '12/21 14:03 → 12/22 14:08', diesel: 21852, gasoline: 12723, premium: 1279, kerosene: 474, total: 36328 }
+      ],
       prices: {
         updated: '12/20 09:24',
         rows: [
@@ -272,6 +281,12 @@
       if (!parsed.stores.some(function (s) { return s.id === parsed.activeStoreId; })) {
         parsed.activeStoreId = parsed.stores[0].id;
       }
+      // v0.1.17: 기존 기기 저장본에 일일 판매량 추이 기본 기록이 없으면 채워 둔다 (이후 live.json 동기화로 갱신).
+      parsed.stores.forEach(function (s) {
+        if (s && s.id === 'dolgorae' && !Array.isArray(s.salesHistory)) {
+          s.salesHistory = clone(defaultDolgorae().salesHistory);
+        }
+      });
       return parsed;
     } catch (err) {
       return freshState();
@@ -358,6 +373,30 @@
         premium: Number(live.dailyAvg.premium) || 0,
         kerosene: Number(live.dailyAvg.kerosene) || 0
       };
+      applied = true;
+    }
+
+    // 일일 판매량 추이 (24시간 순출고 기록, 날짜 오름차순)
+    if (Array.isArray(live.dailySalesHistory)) {
+      store.salesHistory = live.dailySalesHistory.filter(function (e) {
+        return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+      }).map(function (e) {
+        var d = Math.max(0, Number(e.diesel) || 0);
+        var g = Math.max(0, Number(e.gasoline) || 0);
+        var p = Math.max(0, Number(e.premium) || 0);
+        var k = Math.max(0, Number(e.kerosene) || 0);
+        var sum = d + g + p + k;
+        var total = (e.total != null && isFinite(Number(e.total)) && Number(e.total) > 0) ? Math.round(Number(e.total)) : sum;
+        return {
+          date: String(e.date),
+          period: e.period != null ? String(e.period) : '',
+          diesel: Math.round(d),
+          gasoline: Math.round(g),
+          premium: Math.round(p),
+          kerosene: Math.round(k),
+          total: total
+        };
+      }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
       applied = true;
     }
 
@@ -630,6 +669,181 @@
         '<div class="fuel-chip-head"><span class="fuel-dot ' + FUELS[f].className + '"></span>' + FUELS[f].label + '</div>' +
         '<div class="fuel-chip-total">' + fmt(totals[f]) + ' L</div>' +
         '<div class="fuel-chip-days">' + (days != null ? '약 ' + days.toFixed(1) + '일분' : '일평균 미입력') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* TAB 1: 일일 판매량 추이 (v0.1.17)                                     */
+  /* ------------------------------------------------------------------ */
+  var salesFilter = 'total';
+  var SALES_FILTERS = [
+    { key: 'total', label: '전체', cls: 'c-total' },
+    { key: 'diesel', label: '경유', cls: 'c-diesel' },
+    { key: 'gasoline', label: '휘발유', cls: 'c-gasoline' },
+    { key: 'premium', label: '고급', cls: 'c-premium' },
+    { key: 'kerosene', label: '등유', cls: 'c-kerosene' }
+  ];
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+  function salesEntryVal(e, key) {
+    if (!e) return 0;
+    if (key === 'total') {
+      if (e.total != null && isFinite(Number(e.total))) return Number(e.total);
+      return (Number(e.diesel) || 0) + (Number(e.gasoline) || 0) + (Number(e.premium) || 0) + (Number(e.kerosene) || 0);
+    }
+    return Number(e[key]) || 0;
+  }
+
+  function salesDateParts(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return { md: String(dateStr || ''), wd: '' };
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return { md: Number(m[2]) + '/' + Number(m[3]), wd: WEEKDAYS[d.getDay()] || '' };
+  }
+
+  function salesPeriodEnd(period) {
+    var s = String(period || '');
+    var tail = s.split('→').pop().trim();
+    var parts = tail.split(/\s+/);
+    return parts.length ? parts[parts.length - 1] : '';
+  }
+
+  function fmtShortVol(v) {
+    v = Math.round(Number(v) || 0);
+    if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
+    return fmt(v);
+  }
+
+  function salesDeltaParts(val, base) {
+    if (!(base > 0)) return null;
+    return { diff: Math.round(val - base), pct: (val - base) / base * 100 };
+  }
+
+  function buildSalesChart(recent, flt, avgVal) {
+    var W = 330, H = 212;
+    var plotL = 4, plotR = 326, plotT = 24, plotB = 176;
+    var n = recent.length || 1;
+    var vals = recent.map(function (e) { return salesEntryVal(e, flt.key); });
+    var maxVal = Math.max.apply(null, vals.concat([avgVal || 0, 1]));
+    var yMax = maxVal * 1.18;
+    var yOf = function (v) { return plotB - (Math.max(0, v) / yMax) * (plotB - plotT); };
+    var slot = (plotR - plotL) / n;
+    var barW = Math.min(26, slot * 0.56);
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="presentation" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<line class="sc-axis" x1="' + plotL + '" y1="' + plotB + '" x2="' + plotR + '" y2="' + plotB + '"></line>';
+    if (avgVal > 0) {
+      var ya = yOf(avgVal).toFixed(1);
+      svg += '<line class="sc-avg" x1="' + plotL + '" y1="' + ya + '" x2="' + plotR + '" y2="' + ya + '"></line>';
+    }
+    recent.forEach(function (e, i) {
+      var v = vals[i];
+      var cx = plotL + slot * (i + 0.5);
+      var top = yOf(v);
+      var h = Math.max(0, plotB - top);
+      var isLatest = i === recent.length - 1;
+      var dp = salesDateParts(e.date);
+      if (h > 0) {
+        svg += '<rect class="sc-bar ' + flt.cls + (isLatest ? ' is-latest' : '') + '" x="' + (cx - barW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5"></rect>';
+      }
+      var labY = Math.max(11, top - 5.5);
+      svg += '<text class="sc-val" x="' + cx.toFixed(1) + '" y="' + labY.toFixed(1) + '" text-anchor="middle">' + esc(fmtShortVol(v)) + '</text>';
+      svg += '<text class="sc-date' + (isLatest ? ' is-latest' : '') + '" x="' + cx.toFixed(1) + '" y="' + (plotB + 15) + '" text-anchor="middle">' + esc(dp.md) + '</text>';
+      if (dp.wd) svg += '<text class="sc-wd" x="' + cx.toFixed(1) + '" y="' + (plotB + 26) + '" text-anchor="middle">' + esc(dp.wd) + '</text>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  function renderSales(store) {
+    var card = $('salesCard');
+    if (!card) return;
+    var body = $('salesBody');
+    var empty = $('salesEmpty');
+    var note = $('salesFootnote');
+    var hist = (store && Array.isArray(store.salesHistory) ? store.salesHistory : []).filter(function (e) {
+      return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+    }).slice().sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0; });
+
+    if (!hist.length) {
+      body.hidden = true;
+      empty.hidden = false;
+      note.hidden = true;
+      $('salesUpdated').textContent = '기록 없음';
+      return;
+    }
+    body.hidden = false;
+    empty.hidden = true;
+    note.hidden = false;
+
+    var recent = hist.slice(-7);
+    var latest = recent[recent.length - 1];
+    var flt = SALES_FILTERS.filter(function (f) { return f.key === salesFilter; })[0] || SALES_FILTERS[0];
+    salesFilter = flt.key;
+    var avgObj = store.dailyAvg || {};
+    var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
+    var avgVal = flt.key === 'total' ? avgTotal : (Number(avgObj[flt.key]) || 0);
+
+    $('salesFilter').querySelectorAll('button[data-fuel]').forEach(function (b) {
+      var on = b.getAttribute('data-fuel') === flt.key;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    var latestVal = salesEntryVal(latest, flt.key);
+    var latestDate = salesDateParts(latest.date);
+    var latestEnd = salesPeriodEnd(latest.period);
+    $('salesUpdated').textContent = latestDate.md + (latestEnd ? ' ' + latestEnd : '') + ' 기준';
+    $('salesHeroLabel').textContent = '최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : '');
+    $('salesHeroNum').innerHTML = fmt(latestVal) + '<span class="unit"> L</span>';
+    $('salesHeroSub').textContent = fmt1(latestVal / 200) + '드럼' + (latest.period ? ' · ' + latest.period : '');
+
+    var dparts = salesDeltaParts(latestVal, avgVal);
+    var deltaBox = $('salesHeroDelta');
+    deltaBox.classList.toggle('is-up', !!dparts && dparts.diff > 0);
+    deltaBox.classList.toggle('is-down', !!dparts && dparts.diff < 0);
+    if (dparts) {
+      $('salesHeroDeltaVal').textContent = (dparts.diff > 0 ? '+' : dparts.diff < 0 ? '−' : '') + fmt(Math.abs(dparts.diff)) + ' L';
+      $('salesHeroDeltaPct').textContent = (dparts.pct > 0 ? '+' : dparts.pct < 0 ? '−' : '') + Math.abs(dparts.pct).toFixed(1) + '%';
+    } else {
+      $('salesHeroDeltaVal').textContent = '—';
+      $('salesHeroDeltaPct').textContent = '일평균 없음';
+    }
+
+    var sum7 = recent.reduce(function (s, e) { return s + salesEntryVal(e, flt.key); }, 0);
+    var peak = recent.reduce(function (best, e) {
+      return salesEntryVal(e, flt.key) > salesEntryVal(best, flt.key) ? e : best;
+    }, recent[0]);
+    $('salesStatSumLabel').textContent = recent.length + '일 누적' + (flt.key === 'total' ? '' : ' · ' + flt.label);
+    $('salesStatSum').textContent = fmt(sum7) + ' L';
+    $('salesStatAvgLabel').textContent = '7일 일평균' + (flt.key === 'total' ? '' : ' · ' + flt.label);
+    $('salesStatAvg').textContent = avgVal > 0 ? fmt(avgVal) + ' L' : '—';
+    $('salesStatPeak').textContent = fmt(salesEntryVal(peak, flt.key)) + ' L';
+    var peakDate = salesDateParts(peak.date);
+    $('salesStatPeakDate').textContent = peakDate.md + (peakDate.wd ? ' (' + peakDate.wd + ')' : '');
+
+    $('salesLegendBar').className = 'lg-bar ' + flt.cls;
+    $('salesLegendBarTxt').textContent = flt.key === 'total' ? '전체 판매량' : flt.label + ' 판매량';
+    $('salesLegendAvg').textContent = avgVal > 0 ? fmt(avgVal) + ' L' : '—';
+    $('salesHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (L)';
+
+    $('salesChart').innerHTML = buildSalesChart(recent, flt, avgVal);
+    $('salesChart').setAttribute('aria-label', '일일 판매량 추이(' + flt.label + '): ' + recent.map(function (e) {
+      return salesDateParts(e.date).md + ' ' + fmt(salesEntryVal(e, flt.key)) + '리터';
+    }).join(', ') + (avgVal > 0 ? ', 7일 일평균 ' + fmt(avgVal) + '리터' : ''));
+
+    $('salesRows').innerHTML = hist.slice().reverse().map(function (e) {
+      var dp = salesDateParts(e.date);
+      var end = salesPeriodEnd(e.period);
+      var v = salesEntryVal(e, flt.key);
+      var dd = salesDeltaParts(v, avgVal);
+      var cls = dd ? (dd.diff > 0 ? 'is-up' : dd.diff < 0 ? 'is-down' : 'is-flat') : 'is-flat';
+      var dVal = dd ? (dd.diff > 0 ? '+' : dd.diff < 0 ? '−' : '') + fmt(Math.abs(dd.diff)) + ' L' : '—';
+      var dPct = dd ? (dd.pct > 0 ? '+' : dd.pct < 0 ? '−' : '') + Math.abs(dd.pct).toFixed(1) + '%' : '일평균 없음';
+      return '<div class="sales-row">' +
+        '<div class="sales-row-date"><strong>' + esc(dp.md + (dp.wd ? ' (' + dp.wd + ')' : '')) + '</strong><span>' + esc(end ? '→ ' + end : e.date) + '</span></div>' +
+        '<div class="sales-row-qty"><strong>' + fmt(v) + ' L</strong><span>' + fmt1(v / 200) + '드럼</span></div>' +
+        '<div class="sales-row-delta ' + cls + '"><strong>' + dVal + '</strong><span>' + dPct + '</span></div>' +
       '</div>';
     }).join('');
   }
@@ -955,6 +1169,7 @@
     applyTheme();
     renderTanks(store);
     renderFuelSummary(store);
+    renderSales(store);
     renderPrices(store);
     renderConnections(store);
     renderRecentOrders(store);
@@ -1106,6 +1321,17 @@
   ['depCreditLimit', 'depAr', 'depWait'].forEach(function (id) {
     $(id).addEventListener('input', updateDeposit);
   });
+
+  // 일일 판매량 추이 유종 필터
+  var salesFilterEl = $('salesFilter');
+  if (salesFilterEl) {
+    salesFilterEl.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-fuel]');
+      if (!b) return;
+      salesFilter = b.getAttribute('data-fuel') || 'total';
+      renderSales(activeStore());
+    });
+  }
 
   // 손익 모드 전환
   $('profitModeSeg').addEventListener('click', function (e) {

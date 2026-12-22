@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -83,6 +83,76 @@
           <div class="tank-grid" id="tankGrid" aria-live="polite"></div>
           <div class="fuel-summary" id="fuelSummary"></div>
           <p class="footnote" id="tankFootnote">T1·T2 하한 6,000L · T3 고급 3,000L · T7 등유 2,000L. 하한 이하가 되면 빨간색으로 표시돼요.</p>
+        </div>
+
+        <div class="card sales-card" id="salesCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">일일 판매량 추이</h2>
+              <p class="quiet">14:00 → 14:00 24시간 순출고 · 입고 보정</p>
+            </div>
+            <span class="quiet sales-updated" id="salesUpdated">—</span>
+          </div>
+
+          <div id="salesBody">
+            <div class="sales-hero">
+              <div class="sales-hero-main">
+                <span class="sales-hero-label" id="salesHeroLabel">최근 일일 판매량 · 전체</span>
+                <strong class="sales-hero-num" id="salesHeroNum">—</strong>
+                <span class="sales-hero-sub" id="salesHeroSub">—</span>
+              </div>
+              <div class="sales-hero-delta" id="salesHeroDelta">
+                <span class="sales-delta-label">7일 평균 대비</span>
+                <strong class="sales-delta-val" id="salesHeroDeltaVal">—</strong>
+                <span class="sales-delta-pct" id="salesHeroDeltaPct">—</span>
+              </div>
+            </div>
+
+            <div class="stat-grid sales-stats">
+              <div class="stat">
+                <span class="stat-label" id="salesStatSumLabel">7일 누적</span>
+                <strong id="salesStatSum">—</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label" id="salesStatAvgLabel">7일 일평균</span>
+                <strong id="salesStatAvg">—</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">최고 판매일</span>
+                <strong id="salesStatPeak">—</strong>
+                <span class="stat-sub" id="salesStatPeakDate">—</span>
+              </div>
+            </div>
+
+            <div class="sales-filter" id="salesFilter" role="group" aria-label="유종 선택">
+              <button type="button" class="active" data-fuel="total">전체</button>
+              <button type="button" data-fuel="diesel"><span class="fuel-dot fuel-diesel" aria-hidden="true"></span>경유</button>
+              <button type="button" data-fuel="gasoline"><span class="fuel-dot fuel-gasoline" aria-hidden="true"></span>휘발유</button>
+              <button type="button" data-fuel="premium"><span class="fuel-dot fuel-premium" aria-hidden="true"></span>고급</button>
+              <button type="button" data-fuel="kerosene"><span class="fuel-dot fuel-kerosene" aria-hidden="true"></span>등유</button>
+            </div>
+
+            <div class="sales-legend">
+              <span class="sales-legend-item"><i class="lg-bar" id="salesLegendBar" aria-hidden="true"></i><span id="salesLegendBarTxt">판매량</span></span>
+              <span class="sales-legend-item"><i class="lg-dash" aria-hidden="true"></i>7일 일평균 <strong id="salesLegendAvg">—</strong></span>
+            </div>
+            <div class="sales-chart" id="salesChart" role="img" aria-label="일일 판매량 추이 막대 차트"></div>
+
+            <h3 class="sub-title">일자별 판매량 <span class="quiet">최신순 · 1드럼 = 200L</span></h3>
+            <div class="sales-list">
+              <div class="sales-list-head" aria-hidden="true">
+                <span>날짜</span><span id="salesHeadQty">판매량 (L)</span><span>7일 평균 대비</span>
+              </div>
+              <div id="salesRows"></div>
+            </div>
+          </div>
+
+          <div id="salesEmpty" class="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">📉</div>
+            <strong>아직 일일 판매량 기록이 없어요</strong>
+            <p>매일 14:00 재고 실측이 쌓이면 이 업장의 24시간 순출고 추이가 여기에 표시돼요.</p>
+          </div>
+          <p class="footnote" id="salesFootnote">14:00 KST 전일 스냅샷 대비 24시간 순출고(구간 입고 실출하량 보정) · 최근 7일 일평균은 실시간 연동값 기준이에요.</p>
         </div>
 
         <div class="card">
@@ -364,7 +434,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.16</span>
+            <span class="quiet" id="appVersion">v0.1.17</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -555,6 +625,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=16" defer></script>
+  <script src="app.js?v=17" defer></script>
 </body>
 </html>
