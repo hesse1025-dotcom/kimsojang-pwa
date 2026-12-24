@@ -1,10 +1,10 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.23 (2026-12-24 하단 탭 현황·주문·입금·손익·지출·보관증·설정 — 설정 탭에 알림·계정·PIN·규칙 통합) */
+   캐시 v0.1.24 (2026-12-24 직원 화면 상단 모드 탭 문구를 '발급' / '사용'으로 축약) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.23';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.24';
 var APP_SHELL = [
   './',
   './index.html',
