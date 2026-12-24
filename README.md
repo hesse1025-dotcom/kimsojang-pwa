@@ -106,6 +106,11 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.29 업데이트 (2026-12-24) — 헤더 좌측 상단 원형 아바타 + 골드 테두리
+
+- **헤더 아바타 (`index.html` · `styles.css`)**: 좌측 상단 `.brand-icon`을 `icons/header-avatar.png?v=1`로 교체. `downloads/kimsojang_char_l_both.png`에서 얼굴·모자 중심 정사각 크롭(`left=18% · top=6% · right=82% · bottom=70%`, 192×192 LANCZOS)으로 생성한 이미지를 **원형(42×42px, `border-radius: 50%`, `object-fit: cover`)** + **골드 테두리(`border: 2px solid #e6c460`, `box-shadow: 0 2px 8px rgba(0,0,0,.22)`)**로 표시한다. 옆 `김소장`/`돌고래주유소` 텍스트와의 간격은 `gap: 12px`. 기존 앱 아이콘 9종(`icons/icon-*.png`, `apple-touch-icon.png` 등)은 변경 없음.
+- **캐시**: `APP_VERSION = 'v0.1.29'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.29'`, 쿼리 버전 `styles.css?v=27` · `app.js?v=30`, `APP_SHELL`에 `icons/header-avatar.png?v=1` 추가.
+
 ### v0.1.28 업데이트 (2026-12-24) — 안소현님 전용 보기(`?mode=s`) · 월별 손익 넘겨보기 · 장수(매수)/손님 번호 · 묶음 지갑 · 새 앱 아이콘
 
 - **안소현님 전용 보기 `?mode=s`**: `https://hesse1025-dotcom.github.io/kimsojang-pwa/?mode=s`로 한 번 열면 `localStorage['ksj_view_mode'] = 's'`로 저장돼 **홈 화면 아이콘(기본 URL)으로 다시 열어도 유지**된다(대표님은 `?mode=full`로 해제, 기본값 전체 표시). `mode=s`에서는 `손익·지출` 탭에서 **전쟁지원금·장려금 관련 DOM(통계 카드 `#statWarCard`·`#warRefBox`·판매장려금 행·각주 문구·예정액)을 아예 렌더링하지 않는다**(어느 달을 골라도 동일, 화면·URL에 `숨김`/`전쟁지원금`/`제외` 같은 단어 없음). 순이익 숫자는 그대로이고, 장려금 줄 대신 `유류 차익 · 기타 수익 합계` 한 줄로 합쳐 보여 준다. 다른 탭(현황·주문·입금·보관증·설정)은 동일.
