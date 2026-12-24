@@ -1,13 +1,16 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.25 (2026-12-24 직원 화면 보관증 `공유` 버튼이 쿠폰 PNG 이미지 파일을 바로 공유) */
+   캐시 v0.1.26 (2026-12-24 손님 전용 coupon.html/coupon.js 추가 · 링크·이미지 공유 개선) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.25';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.26';
 var APP_SHELL = [
   './',
   './index.html',
+  './coupon.html',
+  './coupon.js?v=1',
+  './qrcode.js?v=1',
   './styles.css?v=24',
   './app.js?v=27',
   './manifest.json',
@@ -81,8 +84,10 @@ self.addEventListener('fetch', function (event) {
         } catch (err) { /* ignore */ }
         return res;
       }).catch(function () {
-        return caches.match('./index.html').then(function (cached) {
-          return cached || caches.match('./');
+        // 오프라인: 손님 쿠폰 페이지는 쿠폰 셸로, 나머지는 앱 셸로 폴백
+        var fallback = /\/coupon\.html$/.test(url.pathname) ? './coupon.html' : './index.html';
+        return caches.match(fallback).then(function (cached) {
+          return cached || caches.match('./index.html') || caches.match('./');
         });
       })
     );
