@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=1">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=2">
+  <link rel="stylesheet" href="staff.css?v=3">
 </head>
 <body>
   <header class="app-header">
@@ -83,6 +83,7 @@
       <div class="seg seg-block mode-seg" id="modeSeg" role="group" aria-label="기능 선택">
         <button type="button" class="active" data-mode="issue" aria-pressed="true">보관증 발급</button>
         <button type="button" data-mode="use" aria-pressed="false">사용완료 처리</button>
+        <button type="button" data-mode="closing" id="closingModeBtn" aria-pressed="false" hidden>관리자 마감</button>
       </div>
 
       <!-- ---------- 1) 보관증 발급 ---------- -->
@@ -214,6 +215,49 @@
         </div>
       </div>
 
+      <!-- ---------- 3) 관리자 마감 (주민호·안소현 공동 관리자 전용 — 일반 직원에겐 숨김) ---------- -->
+      <div id="closingPanel" class="panel" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">마감 정산</h2>
+              <p class="quiet" id="closingLast">—</p>
+            </div>
+            <button class="sync-btn" id="closingRefreshBtn" type="button" aria-label="마감 정보 새로고침" title="새로고침">↻</button>
+          </div>
+          <div class="closing-grid">
+            <div class="closing-cell">
+              <span class="closing-label">기간 발행</span>
+              <strong id="closingIssued">—</strong>
+              <span class="closing-sub" id="closingIssuedCount">—</span>
+            </div>
+            <div class="closing-cell">
+              <span class="closing-label">기간 사용</span>
+              <strong id="closingUsed">—</strong>
+              <span class="closing-sub" id="closingUsedCount">—</span>
+            </div>
+            <div class="closing-cell">
+              <span class="closing-label">순증감</span>
+              <strong id="closingNet">—</strong>
+              <span class="closing-sub" id="closingCancelled">—</span>
+            </div>
+          </div>
+          <p class="closing-period" id="closingPeriod">—</p>
+          <p class="closing-active" id="closingActive">—</p>
+          <button class="btn btn-primary btn-block big-btn closing-btn" id="closingBtn" type="button" disabled>마감하기</button>
+          <p class="footnote center-foot">마감하면 지금까지의 발행·사용·취소를 확정 기록하고, 다음 마감은 이 시각 이후부터 집계해요.</p>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">최근 마감 이력</h2>
+              <p class="quiet" id="closingHistoryCount">—</p>
+            </div>
+          </div>
+          <div class="closing-history" id="closingHistory"><p class="empty-line">불러오는 중…</p></div>
+        </div>
+      </div>
+
       <!-- ---------- 오늘 내 내역 ---------- -->
       <div class="card" id="historyCard">
         <div class="card-head">
@@ -270,7 +314,33 @@
     </div>
   </div>
 
+  <!-- 보관증 마감 확인 (관리자 전용 v0.1.21) -->
+  <div class="modal-backdrop" id="closingModal" role="dialog" aria-modal="true" aria-labelledby="closingModalTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="closingModalTitle">보관증 마감 확인</h2>
+        <button class="icon-btn" id="closingModalCloseBtn" type="button" aria-label="닫기">✕</button>
+      </div>
+      <p class="sheet-desc closing-modal-desc" id="closingModalDesc"></p>
+      <div class="closing-modal-summary" id="closingModalSummary"></div>
+      <div class="closing-modal-issued-wrap">
+        <h3 class="closing-modal-subtitle">기간 발행 승인번호 <span id="closingModalIssuedCount">0</span>건</h3>
+        <div class="closing-modal-issued" id="closingModalIssued"></div>
+      </div>
+      <label class="form-field" for="closingNote">
+        <span>마감 메모 (선택)</span>
+        <input class="inp" type="text" id="closingNote" maxlength="120" autocomplete="off" placeholder="예: 오전 마감, 인수인계 전">
+      </label>
+      <p class="msg-msg" id="closingMsg" role="alert" hidden></p>
+      <div class="share-row closing-modal-actions">
+        <button class="btn btn-secondary" id="closingModalCancelBtn" type="button">취소</button>
+        <button class="btn btn-primary" id="closingModalConfirmBtn" type="button">마감 확정</button>
+      </div>
+    </div>
+  </div>
+
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=5" defer></script>
+  <script src="staff.js?v=6" defer></script>
 </body>
 </html>

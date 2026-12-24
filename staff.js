@@ -11,6 +11,8 @@
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
   var SESSION_KEY = 'kimsojang.staff.session';
   var DEFAULT_STAFF = ['주민호', '안소현', '박재선', '김동기', '천봉진', '박진석'];
+  // v0.1.21: 관리자 마감 권한 — 주민호·안소현 두 명만 (일반 직원 4명은 서버 403 + 버튼 미표시)
+  var MANAGER_NAMES = ['주민호', '안소현'];
   var FUEL_KEYS = ['diesel', 'gasoline', 'gift'];
   var FUEL_LABEL = { diesel: '경유', gasoline: '휘발유', gift: '금액권' };
   var MIN_AMOUNT = 1000;
@@ -37,7 +39,14 @@
     useReceiptUrl: null,
     cancelTarget: null, // 취소 요청 대상 voucher
     busy: false,
-    pendingCode: null
+    pendingCode: null,
+    // v0.1.21: 관리자 마감 (주민호·안소현 전용)
+    isManager: false,
+    closingPreview: null,
+    closingHistory: [],
+    closingLoading: false,
+    closingError: null,
+    closingSubmitting: false
   };
 
   /* ------------------------------------------------------------------ */
@@ -149,6 +158,21 @@
     state.useVoucher = null;
     state.selectedName = null;
     state.loginMode = null;
+    state.isManager = false;
+    state.closingPreview = null;
+    state.closingHistory = [];
+    state.closingLoading = false;
+    state.closingError = null;
+    state.closingSubmitting = false;
+    if (state.mode === 'closing') state.mode = 'issue';
+    var modal = $('closingModal');
+    if (modal) modal.hidden = true;
+    var cpanel = $('closingPanel');
+    if (cpanel) cpanel.hidden = true;
+    var cbtn = $('closingModeBtn');
+    if (cbtn) cbtn.hidden = true;
+    var seg = $('modeSeg');
+    if (seg) seg.classList.remove('has-closing');
     try { localStorage.removeItem(SESSION_KEY); } catch (err) { /* ignore */ }
     showLogin(message || '');
   }
@@ -231,6 +255,7 @@
       .then(function (data) {
         state.busy = false;
         $('loginBtn').disabled = false;
+        state.isManager = typeof data.isManager === 'boolean' ? data.isManager : isManagerName(data.name || name);
         saveSession(data.token, data.name || name, data.expiresAt);
         enterApp();
       })
@@ -266,6 +291,7 @@
       .then(function (data) {
         state.busy = false;
         $('setupBtn').disabled = false;
+        state.isManager = typeof data.isManager === 'boolean' ? data.isManager : isManagerName(data.name || name);
         saveSession(data.token, data.name || name, data.expiresAt);
         toast('PIN을 설정했어요. 다음부터는 PIN으로 로그인해요');
         enterApp();
@@ -315,6 +341,7 @@
     $('loginView').hidden = true;
     $('appView').hidden = false;
     $('whoName').textContent = state.name || '';
+    applyManagerUI();
     resetIssueForm();
     setMode('issue');
     loadMyHistory();
@@ -327,8 +354,27 @@
     }
   }
 
+  function isManagerName(name) {
+    return MANAGER_NAMES.indexOf(name) >= 0;
+  }
+
+  // 관리자 마감 탭 버튼은 주민호·안소현에게만 표시한다. 일반 직원 4명은 숨김 상태 그대로 둔다.
+  function applyManagerUI() {
+    var mgr = !!state.isManager;
+    var btn = $('closingModeBtn');
+    if (btn) btn.hidden = !mgr;
+    var seg = $('modeSeg');
+    if (seg) seg.classList.toggle('has-closing', mgr);
+    if (!mgr) {
+      var cpanel = $('closingPanel');
+      if (cpanel) cpanel.hidden = true;
+      if (state.mode === 'closing') state.mode = 'issue';
+    }
+  }
+
   function setMode(mode) {
-    state.mode = mode === 'use' ? 'use' : 'issue';
+    if (mode === 'closing' && !state.isManager) mode = 'issue';
+    state.mode = mode === 'use' ? 'use' : mode === 'closing' ? 'closing' : 'issue';
     document.querySelectorAll('#modeSeg button').forEach(function (b) {
       var on = b.dataset.mode === state.mode;
       b.classList.toggle('active', on);
@@ -337,6 +383,8 @@
     $('issuePanel').hidden = state.mode !== 'issue' || !!state.issued;
     $('issuedPanel').hidden = state.mode !== 'issue' || !state.issued;
     $('usePanel').hidden = state.mode !== 'use';
+    $('closingPanel').hidden = state.mode !== 'closing';
+    if (state.mode === 'closing') loadClosing();
     window.scrollTo(0, 0);
   }
 
@@ -1224,6 +1272,164 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* 3) 관리자 마감 (주민호·안소현 전용, v0.1.21)                        */
+  /* ------------------------------------------------------------------ */
+  function fmtSigned(n) {
+    var v = Math.round(Number(n) || 0);
+    if (!v) return '±0원';
+    return (v > 0 ? '+' : '-') + fmt(Math.abs(v)) + '원';
+  }
+
+  function loadClosing() {
+    if (!state.token || !state.isManager) return;
+    if (state.closingLoading) return;
+    state.closingLoading = true;
+    state.closingError = null;
+    renderClosing();
+    api('/api/voucher/closing/preview').then(function (data) {
+      state.closingPreview = data || null;
+      state.closingLoading = false;
+      renderClosing();
+      return api('/api/voucher/closing/history').then(function (h) {
+        state.closingHistory = Array.isArray(h.closings) ? h.closings : [];
+        renderClosingHistory();
+      }).catch(function () { renderClosingHistory(); });
+    }).catch(function (err) {
+      state.closingLoading = false;
+      if (onAuthFailure(err)) return;
+      state.closingError = (err && err.status) ? ('HTTP ' + err.status) : 'network';
+      renderClosing();
+      if (err && err.status === 403) {
+        // 서버가 관리자 마감을 거부하면 화면에서도 즉시 숨김 (일반 직원에게는 버튼 자체가 없음)
+        state.isManager = false;
+        applyManagerUI();
+        if (state.mode === 'closing') setMode('issue');
+      }
+    });
+  }
+
+  function renderClosing() {
+    var lastEl = $('closingLast');
+    if (!lastEl) return;
+    var p = state.closingPreview;
+    if (state.closingLoading && !p) lastEl.textContent = '불러오는 중…';
+    else if (state.closingError && !p) lastEl.textContent = '마감 정보를 불러오지 못했어요 · ↻를 눌러 주세요';
+    else if (p) {
+      if (p.lastClosedAt) {
+        lastEl.textContent = '직전 마감: ' + fmtDateTime(p.lastClosedAt) + (p.lastClosedBy ? ' (' + p.lastClosedBy + ')' : '');
+      } else {
+        lastEl.textContent = '아직 마감 기록 없음 · 처음부터 전체 집계';
+      }
+    }
+    if (p) {
+      $('closingIssued').textContent = '+' + fmt(p.issuedAmount) + '원';
+      $('closingIssuedCount').textContent = fmt(p.issuedCount) + '건';
+      $('closingUsed').textContent = '-' + fmt(p.usedAmount) + '원';
+      $('closingUsedCount').textContent = fmt(p.usedCount) + '건';
+      var net = Number(p.netChange) || 0;
+      var netEl = $('closingNet');
+      netEl.textContent = fmtSigned(net);
+      netEl.classList.toggle('is-plus', net > 0);
+      netEl.classList.toggle('is-minus', net < 0);
+      $('closingCancelled').textContent = '취소 ' + fmt(p.cancelledCount) + '건 · ' + fmt(p.cancelledAmount) + '원';
+      $('closingPeriod').textContent = '집계 구간 · ' + (p.periodStart ? fmtDateTime(p.periodStart) : '처음') + ' → ' + fmtDateTime(p.periodEnd);
+      $('closingActive').textContent = '현재 미사용 잔액 ' + fmt(p.currentActiveAmount) + '원 (' + fmt(p.currentActiveCount) + '건)';
+    } else {
+      $('closingIssued').textContent = '—';
+      $('closingIssuedCount').textContent = '—';
+      $('closingUsed').textContent = '—';
+      $('closingUsedCount').textContent = '—';
+      $('closingNet').textContent = '—';
+      $('closingNet').classList.remove('is-plus', 'is-minus');
+      $('closingCancelled').textContent = '—';
+      $('closingPeriod').textContent = '—';
+      $('closingActive').textContent = '—';
+    }
+    $('closingBtn').disabled = !p || state.closingSubmitting || state.closingLoading;
+  }
+
+  function renderClosingHistory() {
+    var host = $('closingHistory');
+    if (!host) return;
+    var list = state.closingHistory || [];
+    $('closingHistoryCount').textContent = list.length ? ('최근 ' + list.length + '건 · 최신순') : '마감 기록 없음';
+    if (!list.length) {
+      host.innerHTML = '<p class="empty-line">아직 마감한 기록이 없어요.</p>';
+      return;
+    }
+    host.innerHTML = list.map(function (c) {
+      return '<div class="closing-history-item" data-closing-id="' + esc(c.id) + '">' +
+        '<div class="closing-history-top"><strong>' + esc(fmtDateTime(c.periodEnd)) + ' 마감</strong><span class="closing-history-by">' + esc(c.closedBy || '대표') + '</span></div>' +
+        '<div class="closing-history-meta">구간 ' + esc(c.periodStart ? fmtDateTime(c.periodStart) : '처음') + ' → ' + esc(fmtDateTime(c.periodEnd)) + '</div>' +
+        '<div class="closing-history-nums">발행 +' + esc(fmt(c.issuedAmount)) + '원 (' + esc(fmt(c.issuedCount)) + '건) · 사용 -' + esc(fmt(c.usedAmount)) + '원 (' + esc(fmt(c.usedCount)) + '건) · 순증감 ' + esc(fmtSigned(c.netChange)) + '</div>' +
+        '<div class="closing-history-meta">마감 후 미사용 잔액 ' + esc(fmt(c.activeBalanceAfter)) + '원 (' + esc(fmt(c.activeCountAfter)) + '건)' + (c.note ? ' · 메모 ' + esc(c.note) : '') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function openClosingModal() {
+    var p = state.closingPreview;
+    if (!p || state.closingSubmitting) return;
+    $('closingModalDesc').textContent = '집계 구간 ' + (p.periodStart ? fmtDateTime(p.periodStart) : '처음') + ' → ' + fmtDateTime(p.periodEnd) + ' 내용으로 마감을 확정할까요? 마감 뒤에는 같은 내역이 다음 구간에 다시 잡히지 않아요.';
+    $('closingModalSummary').innerHTML =
+      '<div class="closing-modal-row"><span>기간 발행</span><span>+' + esc(fmt(p.issuedAmount)) + '원 (' + esc(fmt(p.issuedCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>기간 사용</span><span>-' + esc(fmt(p.usedAmount)) + '원 (' + esc(fmt(p.usedCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>기간 취소</span><span>-' + esc(fmt(p.cancelledAmount)) + '원 (' + esc(fmt(p.cancelledCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>순증감</span><span>' + esc(fmtSigned(p.netChange)) + '</span></div>' +
+      '<div class="closing-modal-row"><span>마감 후 미사용 잔액</span><span>' + esc(fmt(p.currentActiveAmount)) + '원 (' + esc(fmt(p.currentActiveCount)) + '건)</span></div>';
+    var issued = (p.issued && p.issued.items) || [];
+    $('closingModalIssuedCount').textContent = String(issued.length);
+    if (!issued.length) {
+      $('closingModalIssued').innerHTML = '<p class="closing-modal-empty">이 구간에 발행된 보관증이 없어요.</p>';
+    } else {
+      $('closingModalIssued').innerHTML = issued.map(function (it) {
+        var st = it.status === 'used' ? '사용완료' : it.status === 'cancelled' ? '취소' : '미사용';
+        var appr = it.approvalLast4 ? '****' + esc(digitsOnly(it.approvalLast4)) : '정보 없음';
+        return '<div class="closing-issued-row">' +
+          '<div class="closing-issued-main"><strong>' + esc(fmtCodeSpaced(it.code)) + '</strong><span class="closing-issued-amt">' + esc(fmt(it.amount)) + '원</span></div>' +
+          '<div class="closing-issued-meta">' + esc(fuelLabel(it.fuel)) + ' · 승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+    $('closingNote').value = '';
+    $('closingMsg').hidden = true;
+    $('closingModalConfirmBtn').disabled = false;
+    $('closingModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeClosingModal() {
+    var m = $('closingModal');
+    if (m) m.hidden = true;
+    if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
+  }
+
+  function confirmClosing() {
+    if (state.closingSubmitting || !state.token || !state.isManager) return;
+    var note = ($('closingNote').value || '').trim();
+    var btn = $('closingModalConfirmBtn');
+    state.closingSubmitting = true;
+    btn.disabled = true;
+    $('closingMsg').hidden = true;
+    api('/api/voucher/closing/commit', { method: 'POST', body: { note: note } }).then(function (data) {
+      state.closingSubmitting = false;
+      btn.disabled = false;
+      closeClosingModal();
+      var c = data && data.closing;
+      toast(c ? (fmtTime(c.periodEnd) + ' 마감 확정 · ' + (c.closedBy || '') + ' · 순증감 ' + fmtSigned(c.netChange)) : '마감을 확정했어요');
+      loadClosing();
+      loadMyHistory();
+    }).catch(function (err) {
+      state.closingSubmitting = false;
+      btn.disabled = false;
+      if (onAuthFailure(err)) { closeClosingModal(); return; }
+      var m = $('closingMsg');
+      m.textContent = (err && err.status === 403) ? '관리자만 마감할 수 있어요.' : '마감을 확정하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      m.hidden = false;
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 이벤트 연결                                                         */
   /* ------------------------------------------------------------------ */
   function bindEvents() {
@@ -1249,6 +1455,7 @@
     $('modeSeg').addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('button[data-mode]') : null;
       if (!btn) return;
+      if (btn.dataset.mode === 'closing') { setMode('closing'); return; }
       setMode(btn.dataset.mode);
       loadMyHistory();
     });
@@ -1349,14 +1556,26 @@
     $('receiptModal').addEventListener('click', function (e) { if (e.target === $('receiptModal')) closeReceiptModal(); });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      if (!$('closingModal').hidden) { closeClosingModal(); return; }
       if (!$('cancelReqModal').hidden) { closeCancelReq(); return; }
       if (!$('receiptModal').hidden) closeReceiptModal();
     });
 
     $('historyRefreshBtn').addEventListener('click', function () { loadMyHistory(); });
 
+    // v0.1.21: 관리자 마감 (주민호·안소현 전용)
+    $('closingRefreshBtn').addEventListener('click', function () { loadClosing(); });
+    $('closingBtn').addEventListener('click', openClosingModal);
+    $('closingModalCloseBtn').addEventListener('click', closeClosingModal);
+    $('closingModalCancelBtn').addEventListener('click', closeClosingModal);
+    $('closingModalConfirmBtn').addEventListener('click', confirmClosing);
+    $('closingModal').addEventListener('click', function (e) { if (e.target === $('closingModal')) closeClosingModal(); });
+
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && state.token) loadMyHistory();
+      if (document.visibilityState === 'visible' && state.token) {
+        loadMyHistory();
+        if (state.mode === 'closing' && state.isManager) loadClosing();
+      }
     });
     window.addEventListener('online', updateNet);
     window.addEventListener('offline', updateNet);
@@ -1388,12 +1607,17 @@
       state.token = sess.token;
       state.name = sess.name;
       state.exp = sess.exp;
+      state.isManager = isManagerName(sess.name);
       enterApp();
       // 저장된 세션 검증 (PIN 초기화·만료 시 즉시 로그아웃)
       api('/api/voucher/me').then(function (data) {
         if (data && data.role === 'staff' && data.name && data.name !== state.name) {
           state.name = data.name;
           $('whoName').textContent = state.name;
+        }
+        if (data && typeof data.isManager === 'boolean' && data.isManager !== state.isManager) {
+          state.isManager = data.isManager;
+          applyManagerUI();
         }
       }).catch(function (err) {
         if (err && err.status === 401) {
