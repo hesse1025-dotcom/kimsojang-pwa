@@ -739,10 +739,16 @@ h1, h2, h3, p { margin: 0; }
 .closing-modal-actions { margin-top: 14px; }
 .closing-modal-actions .btn { flex: 1; }
 
+/* ---------- v0.1.25: 발급 완료 — 쿠폰 이미지 공유 1순위 + 보조 3버튼 ---------- */
+.issued-actions { display: grid; gap: 8px; margin-top: 4px; }
+.issued-sub-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.issued-sub-row .btn { min-height: 44px; padding: 8px 4px; font-size: 13.5px; white-space: nowrap; }
+
 @media (max-width: 350px) {
   .ticket-amount-num { font-size: 36px; }
   .ticket-code { font-size: 27px; }
   .name-btn { font-size: 15px; }
+  .issued-sub-row .btn { font-size: 12.5px; padding: 8px 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

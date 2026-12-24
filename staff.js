@@ -463,6 +463,7 @@
 
   function resetIssueForm() {
     state.issued = null;
+    clearTicketPng();
     state.photoDataUrl = null;
     state.photoBytes = 0;
     state.approvalLast4 = '';
@@ -658,6 +659,8 @@
     $('issuedTicket').innerHTML = ticketHtml(v);
     $('issuedMeta').textContent = '직원 확인용 · ' + approvalLabel(v) + ' · ' + (v.hasReceipt ? '영수증 있음' : '영수증 없음');
     $('savePngBtn').disabled = false;
+    // v0.1.25: 발급 완료 화면이 열리는 순간 쿠폰 PNG를 미리 만들어 둔다 (iPhone Safari user-activation 대비)
+    prepareTicketPng(v);
   }
 
   function shareText(v) {
@@ -934,37 +937,139 @@
     return /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
 
+  /* ---------- v0.1.25: 쿠폰 PNG 미리 생성·캐시 (이미지 공유용) ----------
+     iPhone Safari는 탭 순간의 user-activation(제스처) 안에서 navigator.share()를 바로 호출해야 한다.
+     canvas.toBlob은 비동기라 버튼을 누른 뒤 기다리면 제스처가 만료될 수 있으므로,
+     발급 완료 화면이 열릴 때 미리 PNG Blob/File을 만들어 캐시해 두고,
+     공유 버튼을 누르는 순간 캐시된 File로 곧장 navigator.share({ files: [file], title, text })를 호출한다. */
+  var pngCache = { key: null, blob: null, file: null, promise: null };
+
+  function pngCacheKey(v) {
+    return digitsOnly(v && v.code).slice(0, 6) + '|' + (v && v.issuedAt ? v.issuedAt : '');
+  }
+
+  function clearTicketPng() {
+    pngCache = { key: null, blob: null, file: null, promise: null };
+  }
+
+  function makeTicketPng(v) {
+    return new Promise(function (resolve) {
+      var code = digitsOnly(v.code).slice(0, 6);
+      function finish(blob) {
+        if (!blob) { resolve(null); return; }
+        var file = null;
+        try { file = new File([blob], '보관증_' + code + '.png', { type: 'image/png' }); } catch (err) { file = null; }
+        resolve({ blob: blob, file: file, code: code });
+      }
+      var canvas;
+      try { canvas = drawTicketCanvas(v); } catch (err) { resolve(null); return; }
+      try {
+        if (typeof canvas.toBlob === 'function') { canvas.toBlob(finish, 'image/png'); return; }
+      } catch (err) { /* 아래 dataURL 폴백 */ }
+      try {
+        var dataUrl = canvas.toDataURL('image/png');
+        var bin = atob(dataUrl.split(',')[1] || '');
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        finish(new Blob([arr], { type: 'image/png' }));
+      } catch (err2) { resolve(null); }
+    });
+  }
+
+  function prepareTicketPng(v) {
+    if (!v) return Promise.resolve(null);
+    var key = pngCacheKey(v);
+    if (pngCache.key === key && pngCache.promise) return pngCache.promise;
+    pngCache = { key: key, blob: null, file: null, promise: null };
+    var p = makeTicketPng(v).then(function (out) {
+      if (pngCache.key === key) {
+        pngCache.blob = out ? out.blob : null;
+        pngCache.file = out ? out.file : null;
+      }
+      return out;
+    });
+    pngCache.promise = p;
+    return p;
+  }
+
+  function cachedTicketPng(v) {
+    if (!v) return null;
+    if (pngCache.key === pngCacheKey(v) && pngCache.blob) {
+      return { blob: pngCache.blob, file: pngCache.file, code: digitsOnly(v.code).slice(0, 6) };
+    }
+    return null;
+  }
+
+  function canShareFiles(file) {
+    try {
+      return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+    } catch (err) { return false; }
+  }
+
+  function shareTicketText(text) {
+    if (navigator.share) {
+      navigator.share({ title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
+        .then(function () { toast('보관증을 공유했어요'); })
+        .catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요' : '공유하지 못했어요'); });
+        });
+    } else {
+      copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요. 카톡·문자에 붙여넣어 주세요' : '공유하지 못했어요'); });
+    }
+  }
+
+  function shareTicketFiles(out, text) {
+    navigator.share({ files: [out.file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
+      .then(function () { toast('보관증 이미지를 공유했어요'); })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        shareTicketText(text);
+      });
+  }
+
+  // 발급 완료 `쿠폰 이미지 공유` 버튼: 실제 쿠폰 PNG 파일 + 안내 문구를 함께 공유
+  function shareTicketPng() {
+    var v = state.issued;
+    if (!v) return;
+    var text = shareText(v);
+    var ready = cachedTicketPng(v);
+    // 1) 미리 만들어 둔 PNG 파일이 있으면 탭 순간 바로 공유 (iOS 제스처 유지)
+    if (ready && canShareFiles(ready.file)) { shareTicketFiles(ready, text); return; }
+    // 2) 아직 준비 중이면 완료를 기다렸다가 파일 공유 시도
+    if (navigator.share && navigator.canShare) {
+      prepareTicketPng(v).then(function (out) {
+        if (out && canShareFiles(out.file)) shareTicketFiles(out, text);
+        else shareTicketText(text);
+      });
+      return;
+    }
+    // 3) 파일 공유 미지원 → 텍스트 공유 → 실패 시 복사 폴백
+    shareTicketText(text);
+  }
+
   function saveTicketPng() {
     var v = state.issued;
     if (!v) return;
     var btn = $('savePngBtn');
     btn.disabled = true;
-    try {
-      var canvas = drawTicketCanvas(v);
-      canvas.toBlob(function (blob) {
-        btn.disabled = false;
-        if (!blob) { toast('이미지를 만들지 못했어요'); return; }
-        var code = digitsOnly(v.code);
-        var file = null;
-        try { file = new File([blob], '보관증_' + code + '.png', { type: 'image/png' }); } catch (err) { file = null; }
-        // 휴대폰(아이폰·안드로이드)에서는 PNG 파일을 공유 시트로 바로 보내고, PC/태블릿은 파일로 저장한다.
-        if (isMobileDevice() && file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-          navigator.share({ files: [file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: shareText(v) })
-            .then(function () { toast('보관증 이미지를 공유했어요'); })
-            .catch(function (err) {
-              if (err && err.name === 'AbortError') return;
-              downloadBlob(blob, code);
-              toast('보관증 이미지를 저장했어요');
-            });
-        } else {
-          downloadBlob(blob, code);
-          toast('보관증 이미지를 저장했어요');
-        }
-      }, 'image/png');
-    } catch (err) {
+    prepareTicketPng(v).then(function (out) {
       btn.disabled = false;
-      toast('이미지를 만들지 못했어요');
-    }
+      if (!out || !out.blob) { toast('이미지를 만들지 못했어요'); return; }
+      // 휴대폰(아이폰·안드로이드)에서는 PNG 파일을 공유 시트로 보내 '이미지 저장'으로 저장하게 하고, PC/태블릿은 파일로 저장한다.
+      if (isMobileDevice() && canShareFiles(out.file)) {
+        navigator.share({ files: [out.file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: shareText(v) })
+          .then(function () { toast('보관증 이미지를 공유했어요'); })
+          .catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            downloadBlob(out.blob, out.code);
+            toast('보관증 이미지를 저장했어요');
+          });
+      } else {
+        downloadBlob(out.blob, out.code);
+        toast('보관증 이미지를 저장했어요');
+      }
+    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -1500,19 +1605,12 @@
       var sep = /Android/i.test(navigator.userAgent || '') ? '?body=' : '&body=';
       location.href = 'sms:' + sep + encodeURIComponent(shareText(state.issued));
     });
-    $('shareBtn').addEventListener('click', function () {
+    $('shareBtn').addEventListener('click', shareTicketPng);
+    $('copyBtn').addEventListener('click', function () {
       if (!state.issued) return;
-      var text = shareText(state.issued);
-      if (navigator.share) {
-        navigator.share({ title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
-          .then(function () { toast('보관증을 공유했어요'); })
-          .catch(function (err) {
-            if (err && err.name === 'AbortError') return;
-            copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요' : '공유하지 못했어요'); });
-          });
-      } else {
-        copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요. 카톡·문자에 붙여넣어 주세요' : '공유하지 못했어요'); });
-      }
+      copyText(shareText(state.issued)).then(function (ok) {
+        toast(ok ? '보관증 내용을 복사했어요. 카톡·문자에 붙여넣어 주세요' : '복사하지 못했어요');
+      });
     });
     $('savePngBtn').addEventListener('click', saveTicketPng);
     $('newIssueBtn').addEventListener('click', function () {
