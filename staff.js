@@ -824,6 +824,11 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
   }
 
+  function isMobileDevice() {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
   function saveTicketPng() {
     var v = state.issued;
     if (!v) return;
@@ -837,12 +842,14 @@
         var code = digitsOnly(v.code);
         var file = null;
         try { file = new File([blob], '보관증_' + code + '.png', { type: 'image/png' }); } catch (err) { file = null; }
-        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        // 휴대폰(아이폰·안드로이드)에서는 PNG 파일을 공유 시트로 바로 보내고, PC/태블릿은 파일로 저장한다.
+        if (isMobileDevice() && file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
           navigator.share({ files: [file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: shareText(v) })
             .then(function () { toast('보관증 이미지를 공유했어요'); })
             .catch(function (err) {
               if (err && err.name === 'AbortError') return;
               downloadBlob(blob, code);
+              toast('보관증 이미지를 저장했어요');
             });
         } else {
           downloadBlob(blob, code);
