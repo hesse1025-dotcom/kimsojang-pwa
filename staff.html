@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>김소장 보관증 — 직원용</title>
+  <meta name="description" content="S-OIL 돌고래주유소 선결제 디지털 보관증 발급·사용완료 처리 (직원 전용)">
+  <meta name="robots" content="noindex">
+
+  <!-- iOS PWA (직원용 홈 화면 추가) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="보관증">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/staff-apple-touch-icon.png?v=1">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/staff-favicon-32.png?v=1">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/staff-icon-192.png?v=1">
+
+  <link rel="manifest" href="staff-manifest.json?v=1">
+  <meta name="theme-color" content="#006F37">
+  <link rel="stylesheet" href="staff.css?v=1">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand">
+        <span class="soil-badge" aria-hidden="true">S-OIL</span>
+        <div class="brand-text">
+          <h1>김소장 보관증</h1>
+          <p>직원 전용 · 돌고래주유소</p>
+        </div>
+      </div>
+      <div class="net-pill" id="netPill" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="netText">온라인</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ================= 로그인 ================= -->
+    <section id="loginView" class="view" aria-label="직원 로그인">
+      <div class="card">
+        <h2 class="card-title">직원 로그인</h2>
+        <p class="quiet">본인 이름을 고르세요. 처음이면 본인만의 PIN을 직접 정하고, 그다음부터는 PIN으로 로그인해요.</p>
+        <p class="msg-msg" id="loginNotice" role="status" hidden></p>
+        <div class="name-grid" id="nameGrid" role="group" aria-label="직원 이름 선택"></div>
+
+        <div id="pinLoginBlock" hidden>
+          <label class="form-field pin-field" for="loginPin">
+            <span>4자리 PIN</span>
+            <input class="inp pin-inp" type="password" id="loginPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" aria-label="개인 PIN 4자리">
+          </label>
+          <p class="msg-msg" id="loginMsg" role="alert" hidden></p>
+          <button class="btn btn-primary btn-block" id="loginBtn" type="button">로그인</button>
+        </div>
+
+        <div id="pinSetupBlock" hidden>
+          <p class="setup-hint" id="setupHint">본인만 사용할 <strong>4자리 PIN</strong>을 정해 주세요.</p>
+          <label class="form-field" for="setupPin">
+            <span>새 PIN (숫자 4자리)</span>
+            <input class="inp pin-inp" type="password" id="setupPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" aria-label="새 PIN 4자리">
+          </label>
+          <label class="form-field" for="setupPin2">
+            <span>한 번 더 입력</span>
+            <input class="inp pin-inp" type="password" id="setupPin2" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" aria-label="새 PIN 한 번 더 입력">
+          </label>
+          <p class="msg-msg" id="setupMsg" role="alert" hidden></p>
+          <button class="btn btn-primary btn-block" id="setupBtn" type="button">PIN 설정하고 시작</button>
+        </div>
+
+        <p class="footnote" id="loginFoot">PIN은 본인만 사용해요. PIN을 잊으셨거나 바꿔야 하면 대표님께 PIN 초기화를 요청한 뒤 다시 설정하면 돼요.</p>
+      </div>
+    </section>
+
+    <!-- ================= 로그인 후 ================= -->
+    <section id="appView" class="view" hidden aria-label="보관증 업무">
+      <div class="who-bar">
+        <span class="who-text"><strong id="whoName">—</strong> 님</span>
+        <button class="chip-btn" id="logoutBtn" type="button">로그아웃</button>
+      </div>
+
+      <div class="seg seg-block mode-seg" id="modeSeg" role="group" aria-label="기능 선택">
+        <button type="button" class="active" data-mode="issue" aria-pressed="true">보관증 발급</button>
+        <button type="button" data-mode="use" aria-pressed="false">사용완료 처리</button>
+      </div>
+
+      <!-- ---------- 1) 보관증 발급 ---------- -->
+      <div id="issuePanel" class="panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">1. 결제 금액</h2>
+              <p class="quiet">카드 결제를 먼저 받고 영수증을 촬영해 주세요.</p>
+            </div>
+          </div>
+          <div class="amount-grid" id="amountGrid" role="group" aria-label="금액 선택">
+            <button type="button" data-amount="50000" class="active">5만</button>
+            <button type="button" data-amount="60000">6만</button>
+            <button type="button" data-amount="100000">10만</button>
+            <button type="button" data-amount="custom">직접입력</button>
+          </div>
+          <div class="custom-amount" id="customAmountWrap" hidden>
+            <input class="inp custom-amount-inp" type="text" id="customAmount" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="금액 입력 (원)" aria-label="직접입력 금액">
+          </div>
+          <div class="selected-amount" id="selectedAmount" aria-live="polite">50,000원</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h2 class="card-title">2. 유종</h2></div>
+          </div>
+          <div class="fuel-seg" id="fuelSeg" role="group" aria-label="유종 선택">
+            <button type="button" class="active" data-fuel="diesel" aria-pressed="true">경유</button>
+            <button type="button" data-fuel="gasoline" aria-pressed="false">휘발유</button>
+            <button type="button" data-fuel="gift" aria-pressed="false">금액권</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">3. 결제 영수증 사진</h2>
+              <p class="quiet">1장만 촬영하면 자동으로 줄여서 저장해요.</p>
+            </div>
+          </div>
+          <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+          <div class="photo-area" id="photoArea">
+            <button class="btn btn-secondary btn-block photo-btn" id="photoPickBtn" type="button">📷 영수증 사진 촬영</button>
+            <div class="photo-preview" id="photoPreview" hidden>
+              <img id="photoImg" alt="결제 영수증 사진 미리보기">
+              <button class="btn btn-secondary" id="photoRetakeBtn" type="button">다시 찍기</button>
+            </div>
+            <p class="photo-status quiet" id="photoStatus"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <details class="memo-details" id="memoDetails">
+            <summary>메모 추가 (선택)</summary>
+            <input class="inp memo-inp" type="text" id="memoInput" maxlength="80" autocomplete="off" placeholder="예: 법인카드, 고객 요청 사항 (없으면 비워 두세요)">
+          </details>
+        </div>
+
+        <button class="btn btn-primary btn-block big-btn" id="issueBtn" type="button" disabled>보관증 발급</button>
+        <p class="footnote center-foot">발급 즉시 1회용 6자리 번호와 QR이 만들어져요.</p>
+      </div>
+
+      <!-- ---------- 1-결과) 발급 완료 — 손님 전달용 쿠폰 ---------- -->
+      <div id="issuedPanel" class="panel" hidden>
+        <div id="issuedTicket" class="ticket-host"></div>
+        <div class="share-row">
+          <button class="btn btn-secondary" id="smsBtn" type="button">문자 보내기</button>
+          <button class="btn btn-primary" id="shareBtn" type="button">공유하기</button>
+        </div>
+        <button class="btn btn-gold btn-block" id="savePngBtn" type="button">🖼 이미지 저장 (PNG)</button>
+        <p class="footnote center-foot">손님이 화면을 캡처하거나 문자·이미지를 받아 가시면 돼요. 사용할 때는 「사용완료 처리」에서 번호를 입력해 주세요.</p>
+        <button class="btn btn-secondary btn-block" id="newIssueBtn" type="button">＋ 새 보관증 발급</button>
+      </div>
+
+      <!-- ---------- 2) 사용완료 처리 ---------- -->
+      <div id="usePanel" class="panel" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">보관증 번호 입력</h2>
+              <p class="quiet">손님이 보여 주는 6자리 번호를 입력해 주세요.</p>
+            </div>
+          </div>
+          <div class="code-row">
+            <input class="inp code-inp" type="text" id="useCodeInput" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000-000" aria-label="보관증 6자리 번호">
+            <button class="btn btn-primary code-btn" id="lookupBtn" type="button">조회</button>
+          </div>
+          <p class="msg-msg" id="useMsg" role="alert" hidden></p>
+        </div>
+
+        <div id="useResultWrap" hidden>
+          <div id="useTicket" class="ticket-host"></div>
+          <div class="card use-extra">
+            <div class="use-memo" id="useMemo" hidden></div>
+            <div class="use-extra-row">
+              <span class="use-extra-label">결제 영수증</span>
+              <button class="chip-btn" id="useReceiptBtn" type="button">영수증 보기</button>
+            </div>
+            <button class="btn btn-primary btn-block big-btn use-done-btn" id="useBtn" type="button">사용완료 처리</button>
+            <p class="footnote" id="useHint"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- 오늘 내 내역 ---------- -->
+      <div class="card" id="historyCard">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">오늘 내 내역</h2>
+            <p class="quiet" id="historySummary">오늘 발행·사용 기록</p>
+          </div>
+          <button class="sync-btn" id="historyRefreshBtn" type="button" aria-label="내역 새로고침" title="새로고침">↻</button>
+        </div>
+        <div class="history-list" id="historyList"><p class="empty-line">불러오는 중…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 영수증 크게 보기 -->
+  <div class="modal-backdrop" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="receiptModalTitle">결제 영수증</h2>
+        <button class="icon-btn" id="receiptCloseBtn" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="receipt-modal-body">
+        <p class="quiet" id="receiptModalState">사진을 불러오는 중…</p>
+        <img id="receiptModalImg" alt="결제 영수증 사진" hidden>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="qrcode.js?v=1" defer></script>
+  <script src="staff.js?v=1" defer></script>
+</body>
+</html>

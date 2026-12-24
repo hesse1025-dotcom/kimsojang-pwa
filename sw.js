@@ -1,15 +1,15 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.18 (2026-12-22 일일 판매량 추이 카드 — 드럼(1드럼=200L) 우선 표시, 리터 보조) */
+   캐시 v0.1.19 (2026-12-24 보관증 탭 추가 — 대표님 PIN 잠금·발급 내역·영수증·직원 PIN 관리) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.18';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.19';
 var APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=16',
-  './app.js?v=20',
+  './styles.css?v=17',
+  './app.js?v=21',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',
@@ -66,13 +66,19 @@ self.addEventListener('fetch', function (event) {
   }
 
   // 페이지 이동: 네트워크 우선 → 오프라인이면 캐시된 셸
+  // (index.html 응답만 셸 캐시에 저장하고, staff.html 같은 다른 페이지는 캐시 셸을 덮어쓰지 않는다.)
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE_NAME).then(function (cache) {
-          cache.put('./index.html', copy).catch(function () {});
-        }).catch(function () {});
+        try {
+          var isIndex = /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname);
+          if (isIndex) {
+            var copy = res.clone();
+            caches.open(CACHE_NAME).then(function (cache) {
+              cache.put('./index.html', copy).catch(function () {});
+            }).catch(function () {});
+          }
+        } catch (err) { /* ignore */ }
         return res;
       }).catch(function () {
         return caches.match('./index.html').then(function (cached) {

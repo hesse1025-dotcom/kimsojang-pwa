@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -434,7 +434,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.18</span>
+            <span class="quiet" id="appVersion">v0.1.19</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -450,6 +450,93 @@
           <div class="btn-row">
             <button class="btn btn-danger" type="button" id="resetDataBtn">테스트 데이터 초기화</button>
           </div>
+        </div>
+      </section>
+      <!-- ================= TAB 5: 보관증 ================= -->
+      <section id="tab-voucher" class="tab-panel" role="tabpanel" aria-label="보관증">
+        <div class="card voucher-lock-card" id="voucherLockCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">보관증 관리 잠금</h2>
+              <p class="quiet">대표님 PIN을 입력하면 발급 내역·영수증·취소·직원 PIN 관리를 할 수 있어요.</p>
+            </div>
+            <span class="tag tag-neutral">대표님 전용</span>
+          </div>
+          <div class="voucher-pin-row">
+            <input class="inp voucher-pin-inp" type="password" id="voucherPinInput" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="대표님 PIN" aria-label="대표님 PIN">
+            <button class="btn btn-primary voucher-unlock-btn" type="button" id="voucherUnlockBtn">잠금 해제</button>
+          </div>
+          <p class="voucher-pin-msg" id="voucherPinMsg" role="alert" hidden></p>
+          <p class="footnote">PIN은 Worker에만 해시로 저장되고 이 앱에는 남지 않아요. 이 기기에서는 7일 동안 다시 입력하지 않아요.</p>
+        </div>
+
+        <div class="card" id="voucherSummaryCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">보관증 현황</h2>
+              <p class="quiet" id="voucherUpdated">—</p>
+            </div>
+            <div class="voucher-head-actions">
+              <button class="sync-btn" id="voucherRefreshBtn" type="button" aria-label="보관증 새로고침" title="새로고침">↻</button>
+              <button class="chip-btn" id="voucherLockBtn" type="button">잠금</button>
+            </div>
+          </div>
+          <div class="stat-grid voucher-stats">
+            <div class="stat stat-hl">
+              <span class="stat-label">미사용 총잔액</span>
+              <strong id="voucherStatActive">—</strong>
+              <span class="stat-sub" id="voucherStatActiveCount">—</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">오늘 발행액</span>
+              <strong id="voucherStatIssued">—</strong>
+              <span class="stat-sub" id="voucherStatIssuedCount">—</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">오늘 사용액</span>
+              <strong id="voucherStatUsed">—</strong>
+              <span class="stat-sub" id="voucherStatUsedCount">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="voucherListCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">보관증 발급 내역</h2>
+              <p class="quiet" id="voucherListCount">—</p>
+            </div>
+          </div>
+          <div class="voucher-filter-group">
+            <div class="voucher-filter-row" id="voucherStaffFilter" role="group" aria-label="발급자 필터">
+              <button type="button" class="vf-chip active" data-vstaff="all">전체</button>
+              <button type="button" class="vf-chip" data-vstaff="주민호">주민호</button>
+              <button type="button" class="vf-chip" data-vstaff="안소현">안소현</button>
+              <button type="button" class="vf-chip" data-vstaff="박재선">박재선</button>
+              <button type="button" class="vf-chip" data-vstaff="김동기">김동기</button>
+              <button type="button" class="vf-chip" data-vstaff="천봉진">천봉진</button>
+              <button type="button" class="vf-chip" data-vstaff="박진석">박진석</button>
+            </div>
+            <div class="voucher-filter-row" id="voucherStatusFilter" role="group" aria-label="상태 필터">
+              <button type="button" class="vf-chip active" data-vstatus="all">전체</button>
+              <button type="button" class="vf-chip" data-vstatus="active">미사용</button>
+              <button type="button" class="vf-chip" data-vstatus="used">사용완료</button>
+              <button type="button" class="vf-chip" data-vstatus="cancelled">취소</button>
+            </div>
+          </div>
+          <div class="voucher-list" id="voucherList"></div>
+        </div>
+
+        <div class="card" id="voucherStaffCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">발급자 PIN 관리</h2>
+              <p class="quiet">처음에는 모두 「미설정」이고, 본인이 첫 접속 때 4자리 PIN을 직접 정해요.</p>
+            </div>
+            <span class="tag tag-neutral" id="voucherStaffCount">—</span>
+          </div>
+          <div class="voucher-staff-list" id="voucherStaffList"></div>
+          <p class="footnote">PIN 초기화를 누르면 그 직원의 PIN과 기존 로그인(90일 자동 로그인 포함)이 서버에서 즉시 무효화되고, 다음 접속 때 새 PIN을 설정해요.</p>
         </div>
       </section>
     </main>
@@ -472,6 +559,10 @@
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-rules" data-tab="rules">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
       <span>규칙·시간</span>
+    </button>
+    <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-voucher" data-tab="voucher">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.2a2.3 2.3 0 0 0 0 5.6V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.2a2.3 2.3 0 0 0 0-5.6V7Z"/><path d="M14 5v14"/></svg>
+      <span>보관증</span>
     </button>
   </nav>
 
@@ -623,8 +714,24 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 보관증 결제 영수증 ===== -->
+  <div class="modal-backdrop" id="voucherReceiptModal" role="dialog" aria-modal="true" aria-labelledby="voucherReceiptTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="voucherReceiptTitle">결제 영수증</h2>
+        <button class="icon-btn" type="button" data-close="voucherReceiptModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="sheet-desc" id="voucherReceiptDesc"></p>
+      <div class="voucher-receipt-wrap">
+        <p class="quiet" id="voucherReceiptState">사진을 불러오는 중…</p>
+        <img id="voucherReceiptImg" alt="결제 영수증 사진" hidden>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20" defer></script>
+  <script src="app.js?v=21" defer></script>
 </body>
 </html>
