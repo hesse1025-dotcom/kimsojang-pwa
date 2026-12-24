@@ -105,6 +105,14 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.22 업데이트 (2026-12-24) — 오피넷 실시간 유가 API · 마감 정산 쉬운 문구 · 화면 정리
+
+- **오피넷 실시간 유가 API 연동**: 앱이 `GET https://kimsojang-api.hesse1025.workers.dev/api/opinet/prices`를 우선 호출해 **현황 탭 오피넷 주변 유가 카드**에 서버가 매시간 자동 갱신한 5곳 가격을 표시한다. 시각 라벨 옆에 작은 **`실시간 API`** 배지를 달았고, API 호출이 실패하면 기존 `data/live.json` 유가로 그대로 폴백한다. (Worker는 Cron Trigger `0 * * * *`로 매시간 정각 오피넷 무료 API 5곳을 조회하고 변동이 있으면 즉시 Web Push.)
+- **마감 정산 UI — 현장 언어로 교체 (`index.html` 보관증 탭 · `staff.html` 관리자 마감)**: `기간 발행` → **`새로 발행`**(보조 `카드 결제받고 끊어 준 돈 · N건`), `기간 사용` → **`주유 사용`**(보조 `기름 넣고 돌아온 돈 · N건`). 3열 그리드의 **`순증감` 박스는 제거**하고 2열 그리드로 금액을 **20~24px급 굵은 숫자**로 키웠다. 아래 작은 줄에 **`아직 안 쓴 총 잔액: XXX원 (N건)`**, 취소가 있을 때만 `취소 N건 · XXX원`, 집계 구간. 확인 모달·최근 마감 이력·토스트도 같은 용어로 통일(API·저장 구조는 변경 없음).
+- **화면 정리(다이어트)**: 현황 탭 `탱크별 재고` 하단 3줄 설명문 삭제, `일일 판매량 추이` 부제를 `14시 기준 · 드럼`으로 축약하고 하단 장문 footnote 삭제, 유가 카드 footnote 삭제. 보관증 탭·staff.html의 반복 시스템 안내 footnote·보조 설명문을 정리(상태 배지·승인번호·금액·잔액·마감 시각·오류·경고는 유지).
+- **유가 카드 숫자 확대**: 오피넷 유가 표의 가격 숫자를 16px 굵게 키우고 열 간격을 조정(좁은 화면에서는 미디어쿼리로 축소).
+- **레이아웃**: 기존 flex-column 고정 셸(`23ba4d1`) 유지. 캐시 버스트: `styles.css?v=22` · `app.js?v=26` · `staff.css?v=4` · `staff.js?v=7` · `sw.js` 캐시 `kimsojang-pwa-v0.1.22`.
+
 ### v0.1.21 업데이트 (2026-12-24) — 관리자 마감 정산 · 주민호·안소현 공동 관리자
 
 - **관리자 정의**: **`주민호`·`안소현`** 두 명만 마감 권한을 가진 공동 관리자다(직원 세션 `isManager:true`). 일반 직원 4명(`박재선`·`김동기`·`천봉진`·`박진석`)은 `발급`·`사용완료`·`취소 요청`만 가능하고 마감 UI가 아예 보이지 않으며, Worker `closing/*` API도 **HTTP 403 `manager_only`**로 막는다. 대표님(owner 세션/`ADMIN_SECRET`)은 기존처럼 마감할 수 있다.
@@ -148,6 +156,9 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | POST | `/api/voucher/closing/commit` | **관리자 또는 대표님 전용(v0.1.21)**: `{note?}` → DO에서 원자적으로 마감 스냅샷 저장(`closedBy` 서버 세션명 강제) + `lastClosedAt=periodEnd` |
 | GET | `/api/voucher/closing/history` | **관리자 또는 대표님 전용(v0.1.21)**: 최근 마감 이력(최신순) |
 | POST | `/api/admin/voucher/closing/delete-test` | **ADMIN_SECRET(secret) 전용(v0.1.21)**: `{id}`·`{ids}`·`{all:true}` 테스트 마감 레코드 정리 |
+| GET | `/api/opinet/prices` | **공개(v0.1.22)**: Worker가 매시간 오피넷 API로 갱신한 5곳 유가(`stations`·`rows`), `updatedAt`·`changedAt`(KST), `source:"opinet-api"`. 앱 유가 카드가 우선 사용 |
+| POST | `/api/admin/opinet/refresh` | **ADMIN_SECRET 또는 대표님 admin 세션 전용(v0.1.22)**: 수동 즉시 갱신. `?dryRun=1`이면 푸시 없이 저장·검증만. 변동 감지 시 Web Push `⛽ 주변 유가 변동` 발송 |
+| GET | `/api/opinet/nearby?id=A0003912&fuel=gasoline` | **공개(v0.1.22, 보너스)**: 반경 5km `aroundAll.do` 기준 거리 가까운 3곳 + 최저가 2곳(10분 KV 캐시) |
 | GET | `/api/voucher/my` | 직원: 오늘 본인 발행·사용·취소요청 내역 |
 | GET | `/api/voucher/list` · POST `/api/voucher/cancel` · `/api/voucher/restore` · GET `/api/voucher/staff-list` | 대표님(admin) 전용. list summary에 `cancelRequestedCount`·`cancelRequestedAmount` 포함 |
 | POST | `/api/admin/voucher/dismiss-cancel` | **대표님(v0.1.20)**: `{code}` 취소 요청 반려 → `cancelRequested:false` 복귀 |

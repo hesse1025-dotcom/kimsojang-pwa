@@ -10,10 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.21';
+  var APP_VERSION = 'v0.1.22';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
+  var OPINET_PRICES_URL = API_BASE + '/api/opinet/prices';
   var VAPID_PUBLIC_KEY = 'BF5zCHG_Qw463cW3hkJwEXqe_ORT6TE5Mxva7_BiRkul4qaDsrS6c6Vbu-dL34alOuJ2UfodAq0oaXbxH5bRug0';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
@@ -342,10 +343,55 @@
   /* expenses·profit·업장 추가/곤지암 등)은 localStorage 값을 그대로 둔다. */
   /* ------------------------------------------------------------------ */
   var liveSync = { loading: false, ok: false, at: null, error: null };
+  var opinetLive = { ok: false, at: null };
 
   function fmtClock(d) {
     d = d || new Date();
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  /* v0.1.22: Worker가 매시간 오피넷 API로 갱신한 유가 (updatedAt KST ISO → "MM/DD HH:MM") */
+  function fmtKstLabel(iso) {
+    var t = Date.parse(iso || '');
+    if (!isFinite(t)) return '';
+    var d = new Date(t + 9 * 3600 * 1000);
+    return pad2(d.getUTCMonth() + 1) + '/' + pad2(d.getUTCDate()) + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+
+  function fetchOpinetPrices() {
+    return fetch(OPINET_PRICES_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
+      return res.json();
+    }).then(function (data) {
+      if (!data || !data.ok || !Array.isArray(data.stations) || !data.stations.length) return null;
+      return data;
+    }).catch(function () { return null; });
+  }
+
+  /* API 실패 시 null → live.json의 유가가 그대로 남는다(폴백). */
+  function applyOpinetPrices(data) {
+    if (!data || !Array.isArray(data.stations)) return false;
+    var store = state.stores.filter(function (s) { return s.id === 'dolgorae'; })[0];
+    if (!store) return false;
+    var rows = data.stations.filter(function (s) { return s && s.name; }).map(function (s) {
+      return {
+        name: String(s.name),
+        mine: !!s.mine,
+        gasoline: (typeof s.gasoline === 'number' && isFinite(s.gasoline)) ? s.gasoline : null,
+        diesel: (typeof s.diesel === 'number' && isFinite(s.diesel)) ? s.diesel : null,
+        premium: (typeof s.premium === 'number' && isFinite(s.premium)) ? s.premium : null
+      };
+    });
+    if (!rows.length) return false;
+    store.prices = {
+      updated: fmtKstLabel(data.updatedAt) || (store.prices && store.prices.updated) || '',
+      updatedAt: data.updatedAt || null,
+      changedAt: data.changedAt || null,
+      source: data.source || 'opinet-api',
+      liveApi: true,
+      rows: rows
+    };
+    return true;
   }
 
   function applyLiveDolgorae(live) {
@@ -502,12 +548,22 @@
     liveSync.loading = true;
     renderSyncStatus();
     var url = LIVE_URL + '?t=' + Date.now();
-    return fetch(url, { cache: 'no-store' }).then(function (res) {
+    var liveReq = fetch(url, { cache: 'no-store' }).then(function (res) {
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
       return res.json();
-    }).then(function (data) {
+    });
+    var apiReq = fetchOpinetPrices();
+    return Promise.all([liveReq, apiReq]).then(function (both) {
+      var data = both[0], opinet = both[1];
       var ok = applyLiveDolgorae(data && data.dolgorae);
       if (!ok) throw new Error('live.json 형식 오류');
+      if (opinet) {
+        opinetLive.ok = true;
+        opinetLive.at = new Date();
+        applyOpinetPrices(opinet);
+      } else {
+        opinetLive.ok = false;
+      }
       liveSync.loading = false;
       liveSync.ok = true;
       liveSync.error = null;
@@ -660,14 +716,6 @@
     }).join('');
 
     $('tankUpdated').textContent = store.updated + (store.mode === 'live' ? ' 기준' : '') + ' · 단위 L';
-    var r = store.rules || {};
-    var note = 'T1·T2 하한 ' + fmt(r.mainMin) + 'L · T3 고급 ' + fmt(r.premiumMin) + 'L · 등유 ' + fmt(r.keroseneMin) + 'L. 하한 이하가 되면 빨간색으로 표시돼요.';
-    if (store.dailyAvg) {
-      note += ' 잔여일수는 최근 7일 일평균 기준(경유 ' + fmt(store.dailyAvg.diesel) + ' · 휘발유 ' + fmt(store.dailyAvg.gasoline) + ' · 고급 ' + fmt(store.dailyAvg.premium) + ' · 등유 ' + fmt(store.dailyAvg.kerosene) + ' L/일).';
-    } else {
-      note += ' 일평균을 입력하면 유종별 잔여일수가 표시돼요.';
-    }
-    $('tankFootnote').textContent = note;
   }
 
   function renderFuelSummary(store) {
@@ -778,13 +826,13 @@
     if (!hist.length) {
       body.hidden = true;
       empty.hidden = false;
-      note.hidden = true;
+      if (note) note.hidden = true;
       $('salesUpdated').textContent = '기록 없음';
       return;
     }
     body.hidden = false;
     empty.hidden = true;
-    note.hidden = false;
+    if (note) note.hidden = false;
 
     var recent = hist.slice(-7);
     var latest = recent[recent.length - 1];
@@ -861,7 +909,13 @@
 
   function renderPrices(store) {
     var p = store.prices || { rows: [] };
-    $('priceUpdated').textContent = (p.updated ? p.updated + ' · ' : '') + '원/L';
+    var upd = $('priceUpdated');
+    var label = (p.updated ? p.updated + ' · ' : '') + '원/L';
+    if (p.liveApi) {
+      upd.innerHTML = esc(label) + ' <span class="api-badge" title="서버가 오피넷 API로 매시간 자동 갱신">실시간 API</span>';
+    } else {
+      upd.textContent = label;
+    }
     var rows = p.rows || [];
     var mins = {};
     ['gasoline', 'diesel', 'premium'].forEach(function (k) {
@@ -2309,30 +2363,31 @@
       if (p.lastClosedAt) {
         lastEl.textContent = '직전 마감: ' + fmtVoucherDateTime(p.lastClosedAt) + (p.lastClosedBy ? ' (' + p.lastClosedBy + ')' : '');
       } else {
-        lastEl.textContent = '아직 마감 기록 없음 · 처음부터 전체 집계';
+        lastEl.textContent = '아직 마감 기록 없음';
       }
     }
     if (p) {
       $('voucherClosingIssued').textContent = '+' + fmt(p.issuedAmount) + '원';
-      $('voucherClosingIssuedCount').textContent = fmt(p.issuedCount) + '건';
-      $('voucherClosingUsed').textContent = '-' + fmt(p.usedAmount) + '원';
-      $('voucherClosingUsedCount').textContent = fmt(p.usedCount) + '건';
-      var net = Number(p.netChange) || 0;
-      var netEl = $('voucherClosingNet');
-      netEl.textContent = fmtVoucherSigned(net);
-      netEl.classList.toggle('is-plus', net > 0);
-      netEl.classList.toggle('is-minus', net < 0);
-      $('voucherClosingCancelled').textContent = '취소 ' + fmt(p.cancelledCount) + '건 · ' + fmt(p.cancelledAmount) + '원';
-      $('voucherClosingPeriod').textContent = '집계 구간 · ' + (p.periodStart ? fmtVoucherDateTime(p.periodStart) : '처음') + ' → ' + fmtVoucherDateTime(p.periodEnd) + ' · 미사용 잔액 ' + fmt(p.currentActiveAmount) + '원 (' + fmt(p.currentActiveCount) + '건)';
+      $('voucherClosingIssuedCount').textContent = '카드 결제받고 끊어 준 돈 · ' + fmt(p.issuedCount) + '건';
+      $('voucherClosingUsed').textContent = fmt(p.usedAmount) + '원';
+      $('voucherClosingUsedCount').textContent = '기름 넣고 돌아온 돈 · ' + fmt(p.usedCount) + '건';
+      var cancelEl = $('voucherClosingCancelled');
+      if (cancelEl) {
+        var hasCancel = Number(p.cancelledCount) > 0;
+        cancelEl.hidden = !hasCancel;
+        cancelEl.textContent = hasCancel ? ('취소 ' + fmt(p.cancelledCount) + '건 · ' + fmt(p.cancelledAmount) + '원') : '';
+      }
+      $('voucherClosingActive').textContent = '아직 안 쓴 총 잔액: ' + fmt(p.currentActiveAmount) + '원 (' + fmt(p.currentActiveCount) + '건)';
+      $('voucherClosingPeriod').textContent = '집계 구간 · ' + (p.periodStart ? fmtVoucherDateTime(p.periodStart) : '처음') + ' → ' + fmtVoucherDateTime(p.periodEnd);
       $('voucherClosingBtn').textContent = '마감하기';
     } else {
       $('voucherClosingIssued').textContent = '—';
-      $('voucherClosingIssuedCount').textContent = '—';
+      $('voucherClosingIssuedCount').textContent = '카드 결제받고 끊어 준 돈';
       $('voucherClosingUsed').textContent = '—';
-      $('voucherClosingUsedCount').textContent = '—';
-      $('voucherClosingNet').textContent = '—';
-      $('voucherClosingNet').classList.remove('is-plus', 'is-minus');
-      $('voucherClosingCancelled').textContent = '—';
+      $('voucherClosingUsedCount').textContent = '기름 넣고 돌아온 돈';
+      var cancelEl2 = $('voucherClosingCancelled');
+      if (cancelEl2) { cancelEl2.hidden = true; cancelEl2.textContent = ''; }
+      $('voucherClosingActive').textContent = '—';
       $('voucherClosingPeriod').textContent = '—';
     }
     $('voucherClosingBtn').disabled = !p || voucherState.closingSubmitting || voucherState.closingLoading;
@@ -2348,11 +2403,11 @@
       return;
     }
     host.innerHTML = list.map(function (c) {
+      var cancelNote = Number(c.cancelledCount) > 0 ? ' · 취소 ' + esc(fmt(c.cancelledCount)) + '건 ' + esc(fmt(c.cancelledAmount)) + '원' : '';
       return '<div class="closing-history-item" data-closing-id="' + esc(c.id) + '">' +
         '<div class="closing-history-top"><strong>' + esc(fmtVoucherDateTime(c.periodEnd)) + ' 마감</strong><span class="closing-history-by">' + esc(c.closedBy || '대표') + '</span></div>' +
-        '<div class="voucher-meta">구간 ' + esc(c.periodStart ? fmtVoucherDateTime(c.periodStart) : '처음') + ' → ' + esc(fmtVoucherDateTime(c.periodEnd)) + '</div>' +
-        '<div class="closing-history-nums">발행 +' + esc(fmt(c.issuedAmount)) + '원 (' + esc(fmt(c.issuedCount)) + '건) · 사용 -' + esc(fmt(c.usedAmount)) + '원 (' + esc(fmt(c.usedCount)) + '건) · 순증감 ' + esc(fmtVoucherSigned(c.netChange)) + '</div>' +
-        '<div class="voucher-meta">마감 후 미사용 잔액 ' + esc(fmt(c.activeBalanceAfter)) + '원 (' + esc(fmt(c.activeCountAfter)) + '건)' + (c.note ? ' · 메모 ' + esc(c.note) : '') + '</div>' +
+        '<div class="closing-history-nums">새로 발행 +' + esc(fmt(c.issuedAmount)) + '원 (' + esc(fmt(c.issuedCount)) + '건) · 주유 사용 ' + esc(fmt(c.usedAmount)) + '원 (' + esc(fmt(c.usedCount)) + '건)' + cancelNote + '</div>' +
+        '<div class="voucher-meta">아직 안 쓴 잔액 ' + esc(fmt(c.activeBalanceAfter)) + '원 (' + esc(fmt(c.activeCountAfter)) + '건)' + (c.note ? ' · 메모 ' + esc(c.note) : '') + '</div>' +
       '</div>';
     }).join('');
   }
@@ -2360,17 +2415,19 @@
   function openVoucherClosingModal() {
     var p = voucherState.closingPreview;
     if (!p || voucherState.closingSubmitting) return;
-    $('voucherClosingModalDesc').textContent = '집계 구간 ' + (p.periodStart ? fmtVoucherDateTime(p.periodStart) : '처음') + ' → ' + fmtVoucherDateTime(p.periodEnd) + ' 내용으로 마감을 확정할까요? 마감 뒤에는 같은 내역이 다음 구간에 다시 잡히지 않아요.';
-    $('voucherClosingModalSummary').innerHTML =
-      '<div class="closing-modal-row"><span>기간 발행</span><span>+' + esc(fmt(p.issuedAmount)) + '원 (' + esc(fmt(p.issuedCount)) + '건)</span></div>' +
-      '<div class="closing-modal-row"><span>기간 사용</span><span>-' + esc(fmt(p.usedAmount)) + '원 (' + esc(fmt(p.usedCount)) + '건)</span></div>' +
-      '<div class="closing-modal-row"><span>기간 취소</span><span>-' + esc(fmt(p.cancelledAmount)) + '원 (' + esc(fmt(p.cancelledCount)) + '건)</span></div>' +
-      '<div class="closing-modal-row"><span>순증감</span><span>' + esc(fmtVoucherSigned(p.netChange)) + '</span></div>' +
-      '<div class="closing-modal-row"><span>마감 후 미사용 잔액</span><span>' + esc(fmt(p.currentActiveAmount)) + '원 (' + esc(fmt(p.currentActiveCount)) + '건)</span></div>';
+    $('voucherClosingModalDesc').textContent = '집계 구간 ' + (p.periodStart ? fmtVoucherDateTime(p.periodStart) : '처음') + ' → ' + fmtVoucherDateTime(p.periodEnd) + '. 이 내용으로 마감할까요?';
+    var summaryHtml =
+      '<div class="closing-modal-row"><span>새로 발행</span><span>+' + esc(fmt(p.issuedAmount)) + '원 (' + esc(fmt(p.issuedCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>주유 사용</span><span>' + esc(fmt(p.usedAmount)) + '원 (' + esc(fmt(p.usedCount)) + '건)</span></div>';
+    if (Number(p.cancelledCount) > 0) {
+      summaryHtml += '<div class="closing-modal-row"><span>취소</span><span>' + esc(fmt(p.cancelledAmount)) + '원 (' + esc(fmt(p.cancelledCount)) + '건)</span></div>';
+    }
+    summaryHtml += '<div class="closing-modal-row"><span>아직 안 쓴 총 잔액</span><span>' + esc(fmt(p.currentActiveAmount)) + '원 (' + esc(fmt(p.currentActiveCount)) + '건)</span></div>';
+    $('voucherClosingModalSummary').innerHTML = summaryHtml;
     var issued = (p.issued && p.issued.items) || [];
     $('voucherClosingModalIssuedCount').textContent = String(issued.length);
     if (!issued.length) {
-      $('voucherClosingModalIssued').innerHTML = '<p class="closing-modal-empty">이 구간에 발행된 보관증이 없어요.</p>';
+      $('voucherClosingModalIssued').innerHTML = '<p class="closing-modal-empty">새로 발행한 보관증이 없어요.</p>';
     } else {
       $('voucherClosingModalIssued').innerHTML = issued.map(function (it) {
         var st = it.status === 'used' ? '사용완료' : it.status === 'cancelled' ? '취소' : '미사용';
@@ -2399,7 +2456,7 @@
       btn.disabled = false;
       closeModal('voucherClosingModal');
       var c = data && data.closing;
-      toast(c ? (fmtVoucherDateTime(c.periodEnd) + ' 마감 확정 · ' + (c.closedBy || '') + ' · 순증감 ' + fmtVoucherSigned(c.netChange)) : '마감을 확정했어요');
+      toast(c ? (fmtVoucherDateTime(c.periodEnd) + ' 마감 확정 · ' + (c.closedBy || '') + ' · 새로 발행 +' + fmt(c.issuedAmount) + '원 · 주유 사용 ' + fmt(c.usedAmount) + '원') : '마감을 확정했어요');
       loadVoucherTab();
     }).catch(function (err) {
       voucherState.closingSubmitting = false;

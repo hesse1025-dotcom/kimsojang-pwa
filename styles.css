@@ -437,37 +437,53 @@ main { display: block; }
 .price-table { display: grid; gap: 3px; }
 .price-row {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
   align-items: center;
-  gap: 4px;
-  padding: 9px 8px;
+  gap: 2px;
+  padding: 9px 6px;
   border-radius: 11px;
-  font-size: 14px;
+  font-size: 15.5px;
   font-variant-numeric: tabular-nums;
 }
 .price-row > span:nth-child(n+2) { text-align: right; }
 .price-head { font-size: 12.5px; color: var(--muted); font-weight: 700; padding: 2px 8px 4px; }
 .price-row.mine { background: var(--brand-soft); font-weight: 800; }
-.price-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13.5px; line-height: 1.25; }
+.price-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; line-height: 1.25; }
 .price-name .mine-dot { width: 6px; height: 6px; border-radius: 99px; background: var(--brand); flex-shrink: 0; }
+.price-val { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
 .price-val.is-best { color: var(--brand); font-weight: 800; }
 .price-val.is-best::after {
   content: "최저";
   display: inline-block;
-  margin-left: 3px;
-  font-size: 10px;
+  margin-left: 2px;
+  font-size: 9px;
   font-weight: 800;
+  letter-spacing: 0;
   vertical-align: 1px;
-  padding: 0 3px;
+  padding: 0 2px;
   border-radius: 4px;
   background: var(--good-bg);
   color: var(--good);
 }
+.api-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
 @media (max-width: 360px) { .price-val.is-best::after { display: none; } }
-@media (max-width: 380px) { .price-name { font-size: 12.5px; } .price-row { font-size: 13.5px; } }
+@media (max-width: 380px) { .price-name { font-size: 12.5px; } .price-row { font-size: 14.5px; } .price-val { font-size: 15px; } }
 @media (max-width: 350px) {
-  .price-name { font-size: 10.5px; }
-  .price-row { font-size: 12px; }
+  .price-name { font-size: 11px; }
+  .price-row { font-size: 13px; }
+  .price-val { font-size: 13.5px; }
   .price-val.is-best::after { display: none; }
 }
 
@@ -1389,14 +1405,16 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .voucher-no-receipt { font-size: 11.5px; font-weight: 700; color: var(--faint); }
 
 /* ---------- v0.1.21: 관리자 마감 정산 ---------- */
-.voucher-closing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
-.voucher-closing-cell { background: var(--surface-2); border-radius: 12px; padding: 8px 8px; display: grid; gap: 1px; min-width: 0; }
-.voucher-closing-label { font-size: 11px; font-weight: 700; color: var(--muted); }
-.voucher-closing-cell strong { font-size: 13.5px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.voucher-closing-sub { font-size: 10.5px; font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voucher-closing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.voucher-closing-cell { background: var(--surface-2); border-radius: 12px; padding: 10px 10px; display: grid; gap: 3px; min-width: 0; }
+.voucher-closing-label { font-size: 12.5px; font-weight: 800; color: var(--muted); }
+.voucher-closing-cell strong { font-size: clamp(19px, 5.7vw, 23px); font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.15; }
+.voucher-closing-sub { font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.35; }
 .voucher-closing-cell strong.is-plus { color: var(--good); }
 .voucher-closing-cell strong.is-minus { color: var(--bad); }
-.voucher-closing-period { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.45; }
+.voucher-closing-cancelled { margin-top: 7px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.voucher-closing-balance { margin-top: 6px; font-size: 12.5px; font-weight: 800; color: var(--text); }
+.voucher-closing-period { margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }
 .voucher-closing-btn { margin-top: 10px; min-height: 48px; font-size: 16px; border-radius: 14px; }
 .voucher-closing-history { display: grid; gap: 8px; }
 .closing-history-item { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; display: grid; gap: 3px; }

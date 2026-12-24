@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=1">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=3">
+  <link rel="stylesheet" href="staff.css?v=4">
 </head>
 <body>
   <header class="app-header">
@@ -69,7 +69,7 @@
           <button class="btn btn-primary btn-block" id="setupBtn" type="button">PIN 설정하고 시작</button>
         </div>
 
-        <p class="footnote" id="loginFoot">PIN은 본인만 사용해요. PIN을 잊으셨거나 바꿔야 하면 대표님께 PIN 초기화를 요청한 뒤 다시 설정하면 돼요.</p>
+        <p class="footnote" id="loginFoot">PIN을 잊으면 대표님께 초기화 요청</p>
       </div>
     </section>
 
@@ -92,7 +92,6 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">1. 결제 금액</h2>
-              <p class="quiet">카드 결제를 먼저 받고 승인번호 뒷 4자리를 확인해 주세요.</p>
             </div>
           </div>
           <div class="amount-grid" id="amountGrid" role="group" aria-label="금액 선택">
@@ -122,7 +121,6 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">3. 카드 승인번호 뒷 4자리 <span class="req-mark">필수</span></h2>
-              <p class="quiet">카드 영수증에 찍힌 승인번호의 마지막 4자리 숫자만 적어 주세요.</p>
             </div>
           </div>
           <input class="inp approval-inp" type="text" id="approvalLast4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="예: 1234" aria-label="카드 승인번호 뒷 4자리">
@@ -133,7 +131,6 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">4. 결제 영수증 사진 <span class="opt-mark">선택</span></h2>
-              <p class="quiet">사진이 있으면 함께 저장해요. 없어도 발급할 수 있어요.</p>
             </div>
           </div>
           <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
@@ -158,7 +155,6 @@
         </div>
 
         <button class="btn btn-primary btn-block big-btn" id="issueBtn" type="button" disabled>보관증 발급</button>
-        <p class="footnote center-foot">발급 즉시 1회용 6자리 번호와 QR이 만들어져요.</p>
       </div>
 
       <!-- ---------- 1-결과) 발급 완료 — 손님 전달용 쿠폰 ---------- -->
@@ -170,7 +166,6 @@
           <button class="btn btn-primary" id="shareBtn" type="button">공유하기</button>
         </div>
         <button class="btn btn-gold btn-block" id="savePngBtn" type="button">🖼 이미지 저장 (PNG)</button>
-        <p class="footnote center-foot">손님이 화면을 캡처하거나 문자·이미지를 받아 가시면 돼요. 사용할 때는 「사용완료 처리」에서 번호를 입력해 주세요.</p>
         <button class="btn btn-secondary btn-block" id="newIssueBtn" type="button">＋ 새 보관증 발급</button>
       </div>
 
@@ -180,7 +175,6 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">보관증 번호 입력</h2>
-              <p class="quiet">손님이 보여 주는 6자리 번호를 입력해 주세요.</p>
             </div>
           </div>
           <div class="code-row">
@@ -227,25 +221,20 @@
           </div>
           <div class="closing-grid">
             <div class="closing-cell">
-              <span class="closing-label">기간 발행</span>
-              <strong id="closingIssued">—</strong>
+              <span class="closing-label">새로 발행</span>
+              <strong id="closingIssued" class="is-plus">—</strong>
               <span class="closing-sub" id="closingIssuedCount">—</span>
             </div>
             <div class="closing-cell">
-              <span class="closing-label">기간 사용</span>
+              <span class="closing-label">주유 사용</span>
               <strong id="closingUsed">—</strong>
               <span class="closing-sub" id="closingUsedCount">—</span>
             </div>
-            <div class="closing-cell">
-              <span class="closing-label">순증감</span>
-              <strong id="closingNet">—</strong>
-              <span class="closing-sub" id="closingCancelled">—</span>
-            </div>
           </div>
-          <p class="closing-period" id="closingPeriod">—</p>
+          <p class="closing-cancelled" id="closingCancelled" hidden></p>
           <p class="closing-active" id="closingActive">—</p>
+          <p class="closing-period" id="closingPeriod">—</p>
           <button class="btn btn-primary btn-block big-btn closing-btn" id="closingBtn" type="button" disabled>마감하기</button>
-          <p class="footnote center-foot">마감하면 지금까지의 발행·사용·취소를 확정 기록하고, 다음 마감은 이 시각 이후부터 집계해요.</p>
         </div>
         <div class="card">
           <div class="card-head">
@@ -325,7 +314,7 @@
       <p class="sheet-desc closing-modal-desc" id="closingModalDesc"></p>
       <div class="closing-modal-summary" id="closingModalSummary"></div>
       <div class="closing-modal-issued-wrap">
-        <h3 class="closing-modal-subtitle">기간 발행 승인번호 <span id="closingModalIssuedCount">0</span>건</h3>
+        <h3 class="closing-modal-subtitle">새로 발행한 보관증 승인번호 <span id="closingModalIssuedCount">0</span>건</h3>
         <div class="closing-modal-issued" id="closingModalIssued"></div>
       </div>
       <label class="form-field" for="closingNote">
@@ -341,6 +330,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=6" defer></script>
+  <script src="staff.js?v=7" defer></script>
 </body>
 </html>
