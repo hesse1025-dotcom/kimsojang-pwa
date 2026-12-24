@@ -106,6 +106,14 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.35 업데이트 (2026-12-25) — 주간 수급보고 요약(일평균 드럼 히어로) · 현황 탭 수급보고 카드 · 주차별 이력 모달
+
+- **`#reportNoticeModal` 재구성**: 상단 배지 `📊 주간 유류 수급보고 완료` + 제목/기간 아래에 **히어로 강조 박스** — `일평균 판매` **`208.6 드럼`**(35px · 굵은 초록), 그 밑에 `41,717 L/일 · 주간 총 입하 10차 (257,012 L)` · `주간 총 판매 292,016 L (1,460.1 드럼)`. 이어서 **유종별 1주일 요약 표** (`유종 | 입하 (차수·L) | 일평균 드럼` — 경유 `5차 · 140,585 L` / `112.1 Dr`, 휘발유 `4차 · 100,427 L` / `87.2 Dr`, 고급 `1차 · 16,000 L` / `7.4 Dr`, 등유 `0차 · 0 L` / `1.9 Dr`, 각 행 아래 일평균 리터 `22,422 L` 등 보조), 하단 작은 3칸 요약(`기초 91,222 L` · `총 입하 257,012 L` · `기말 56,218 L`), 메모, `확인 (닫기)` 버튼. 새 필드 `avgDrums`·`avgLiters`·`totalInbound`·`totalSales`·`rows[{fuel,inbound,avg,avgL}]`를 쓰고 v0.1.34 이전 형식(`inbound`, `rows[{fuel,avg}]`)도 그대로 렌더된다.
+- **현황 탭 맨 아래 `📊 주간 수급보고` 카드 (`#reportHistCard`)**: 1줄 카드 — `주간 수급보고` / `51주차 · 일평균 208.6 드럼 · 지난 보고 보기 ›`. 탭하면 **`#reportHistoryModal`**(주차별 수급보고 이력, 최신순)이 열리고, 주차를 누르면 그 주의 상세 팝업이 `#reportNoticeModal` 그대로 다시 열린다. 이력에서 다시 연 주차는 닫아도 `ksj_report_dismissed`를 덮어쓰지 않는다.
+- **이력 누적 (Worker, 최대 20주)**: KV `report:history` 신설 — `POST /api/admin/set-report-notice` 호출 때마다 같은 `id`면 덮어쓰고(맨 앞으로) 새 `id`면 맨 앞에 추가해 최신순 최대 20건 보관. `null`/`{active:false}`는 팝업(`report:notice`)만 닫고 이력은 유지. `GET /api/state` 응답에 `reportHistory` 배열 추가 + 공개 `GET /api/report-history`.
+- **유지**: 4탭(`VOUCHER_TAB_ENABLED = false`), `+빨강/−파랑` 판매량 증감색, `data/live.json`, Worker 시크릿·기존 키·보관증.
+- **캐시**: `APP_VERSION = 'v0.1.35'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.35'`, 쿼리 버전 `styles.css?v=29` · `app.js?v=36`, 아이콘 `?v=5`.
+
 ### v0.1.34 업데이트 (2026-12-25) — 주간 유류 수급보고 완료 팝업 · 보관증 UI 숨김(4탭) · 판매량 증감색(+빨강/−파랑)
 
 - **주간 유류 수급보고 완료 팝업 (`#reportNoticeModal`)**: Worker `/api/state`의 `reportNotice` (KV `report:notice`)가 있으면 앱을 여는 즉시 모달이 뜬다. 상단 배지 `📊 주간 유류 수급보고 완료`, 제목과 `51주차 · 2026-12-14 ~ 12-20` 기간 줄, 요약(oilreport 제출·검증), 핵심 숫자 3칸(`기초` · `입하` · `기말`), `유종별 일평균 판매` 표, 메모, `확인 (닫기)` 버튼. 닫으면 `localStorage['ksj_report_dismissed']`에 해당 `id`를 저장해 같은 주차는 다시 뜨지 않고, 새 주차 `id`가 오면 다시 자동으로 열린다. `?mode=s`(안소현님 전용 보기)에서도 뜨되 금지 단어(전쟁지원금·지원금 등)는 걸러낸다.
@@ -223,7 +231,8 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/api/health` | 상태 확인 |
-| GET | `/api/state` | `pendingOrder`·`unpaidAlert`·`reportNotice` (없으면 `null`) |
+| GET | `/api/state` | `pendingOrder`·`unpaidAlert`·`reportNotice` (없으면 `null`)·`reportHistory` (최신순 최대 20주 배열) |
+| GET | `/api/report-history` | **공개(v0.1.35)**: 주간 수급보고 이력 배열(`reportHistory`) |
 | POST | `/api/subscribe` / `/api/unsubscribe` | Web Push 구독 등록·해제 |
 | POST | `/api/order-decision` | `approved`(주문하기) / `held`(보류) 저장 |
 | POST | `/api/admin/set-order`, `/api/admin/set-alert`, `/api/admin/set-report-notice` | 관리자: 주문안·미입금 경고·주간 수급보고 완료 팝업 설정 (`Authorization: Bearer <ADMIN_SECRET>`) |

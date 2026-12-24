@@ -1505,7 +1505,7 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .sales-all-list { display: grid; gap: 5px; max-height: 56dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
 .sales-all-sheet .sales-filter { margin-bottom: 10px; }
 
-/* ---------- 주간 유류 수급보고 완료 팝업 (v0.1.34) ---------- */
+/* ---------- 주간 유류 수급보고 완료 팝업 (v0.1.34 → v0.1.35 일평균 드럼 히어로 · 유종별 1주일 요약) ---------- */
 .report-notice-sheet { padding-top: 14px; }
 .rn-badge {
   display: inline-flex;
@@ -1540,6 +1540,83 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   border-radius: 11px;
   padding: 8px 11px;
 }
+
+/* v0.1.35 히어로: 일평균 판매 XXX 드럼 — 가장 크게(35px) 굵은 초록 강조 */
+.rn-hero {
+  margin-top: 12px;
+  background: linear-gradient(180deg, var(--brand-soft), rgba(0, 107, 63, .03));
+  border: 1px solid rgba(0, 107, 63, .18);
+  border-radius: 16px;
+  padding: 13px 14px 12px;
+  text-align: center;
+}
+:root[data-theme="dark"] .rn-hero { border-color: rgba(52, 211, 153, .22); }
+.rn-hero-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--brand);
+  letter-spacing: -0.01em;
+}
+.rn-hero-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 1px;
+  color: var(--brand-strong);
+  line-height: 1.12;
+}
+:root[data-theme="dark"] .rn-hero-value { color: var(--brand); }
+.rn-hero-value strong {
+  font-size: 35px;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.rn-hero-unit { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--brand); }
+.rn-hero-sub {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.rn-hero-sales {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.rn-rows-wrap { margin-top: 13px; }
+.rn-rows-wrap .sub-title { margin: 0 0 7px; font-size: 13.5px; }
+.rn-table { border-radius: 13px; overflow: hidden; background: var(--surface-2); }
+.rn-row {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.4fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.rn-row + .rn-row, #rnRows .rn-row + .rn-row { border-top: 1px solid var(--line); }
+.rn-row-head {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 7px 12px;
+}
+.rn-row-head .rn-col-avg { text-align: right; }
+.rn-fuel { font-weight: 800; color: var(--text); white-space: nowrap; }
+.rn-inbound { font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rn-avg-cell { display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1.25; }
+.rn-avg { font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rn-avg-l { font-size: 11px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
 .rn-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1551,35 +1628,15 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   gap: 3px;
   background: var(--surface-2);
   border-radius: 13px;
-  padding: 10px 10px 11px;
+  padding: 9px 10px 10px;
   min-width: 0;
 }
 .rn-kpi span { font-size: 11.5px; font-weight: 800; color: var(--muted); }
-.rn-kpi strong { font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.3; word-break: keep-all; }
+.rn-kpi strong { font-size: 14px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.3; word-break: keep-all; }
 .rn-kpi-accent { background: var(--brand-soft); }
 .rn-kpi-accent span { color: var(--brand); }
 .rn-kpi-accent strong { color: var(--brand-strong); }
 :root[data-theme="dark"] .rn-kpi-accent strong { color: var(--brand); }
-.rn-rows-wrap { margin-top: 12px; }
-.rn-rows-wrap .sub-title { margin: 0 0 7px; }
-.rn-table { border-radius: 13px; overflow: hidden; background: var(--surface-2); }
-.rn-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  font-size: 13.5px;
-}
-.rn-row + .rn-row, #rnRows .rn-row + .rn-row { border-top: 1px solid var(--line); }
-.rn-row-head {
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 11.5px;
-  font-weight: 800;
-}
-.rn-fuel { font-weight: 800; color: var(--text); flex-shrink: 0; }
-.rn-avg { font-weight: 800; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .rn-note {
   font-size: 12px;
   font-weight: 600;
@@ -1601,6 +1658,73 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   margin-top: 14px;
 }
 
+/* ---------- v0.1.35: 현황 탭 맨 아래 '📊 주간 수급보고' 카드 · 주차별 이력 모달 ---------- */
+.report-hist-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  border-left: 5px solid var(--brand);
+  padding: 13px 14px;
+  cursor: pointer;
+  transition: transform .12s ease;
+}
+.report-hist-card:active { transform: scale(.985); }
+.rhc-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--brand-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.rhc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.rhc-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); }
+.rhc-sub { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.rhc-go { color: var(--brand); font-weight: 800; white-space: nowrap; }
+.report-history-sheet { padding-top: 14px; }
+.rh-list {
+  display: grid;
+  gap: 7px;
+  max-height: 58dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+.rh-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.rh-item:active { transform: scale(.985); }
+.rh-week {
+  flex-shrink: 0;
+  min-width: 52px;
+  text-align: center;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-variant-numeric: tabular-nums;
+}
+.rh-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.rh-main strong { font-size: 14px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.3; }
+.rh-main span { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.rh-go { color: var(--brand); font-size: 20px; font-weight: 800; line-height: 1; flex-shrink: 0; }
+
 /* ---------- 넓은 화면 ---------- */
 @media (min-width: 760px) {
   .wrap { padding-bottom: 18px; }
@@ -1619,6 +1743,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 
 @media (max-width: 360px) {
   .rn-kpi strong { font-size: 13px; }
+  .rn-hero-value strong { font-size: 31px; }
+  .rn-row { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

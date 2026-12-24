@@ -10,7 +10,8 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.34';
+  var APP_VERSION = 'v0.1.35';
+  /* v0.1.35: 주간 수급보고 팝업 — 일평균 드럼 히어로 + 유종별 1주일 요약 표, 현황 탭 맨 아래 '주간 수급보고' 카드 → 주차별 이력 모달 */
   /* v0.1.34: 보관증 UI 일시 숨김 (사용자 지시 — 코드·Worker API·staff/coupon/wallet 페이지는 그대로 보존).
      true로 바꾸면 하단 '보관증' 탭과 설정 탭의 직원·PIN 관리가 그대로 되살아난다. */
   var VOUCHER_TAB_ENABLED = false;
@@ -1904,7 +1905,7 @@
   /* 김소장 API Worker 연동                                               */
   /* 미입금 경고 배너 · 주문 확인·수정 팝업 · iOS Web Push 알림            */
   /* ------------------------------------------------------------------ */
-  var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, reportNotice: null, at: null, error: null };
+  var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, reportNotice: null, reportHistory: [], at: null, error: null };
   var serverStateFetching = false;
   var OC_FUELS = ['diesel', 'gasoline', 'premium', 'kerosene'];
   var OC_PRESETS = [28000, 20000];
@@ -1955,6 +1956,8 @@
       serverState.pendingOrder = data && data.pendingOrder ? data.pendingOrder : null;
       serverState.unpaidAlert = data && data.unpaidAlert ? data.unpaidAlert : null;
       serverState.reportNotice = data && data.reportNotice ? data.reportNotice : null;
+      // v0.1.35: 주차별 수급보고 이력(최신순 최대 20주)
+      serverState.reportHistory = data && Array.isArray(data.reportHistory) ? data.reportHistory : [];
       renderServerBanners();
       syncOrderModalWithState();
       syncReportNoticeModal();
@@ -2147,12 +2150,14 @@
 
   /* ------------------------------------------------------------------ */
   /* v0.1.34: 주간 유류 수급보고 완료 팝업                                 */
-  /* - /api/state 의 reportNotice(id·title·period·summary·기초/입하/기말·rows·note) */
+  /* v0.1.35: 일평균 드럼 히어로 + 유종별 1주일 요약 표 + 주차별 이력 모달   */
+  /* - /api/state 의 reportNotice(최신 1건) · reportHistory(최신순 최대 20주) */
   /* - 닫으면 localStorage['ksj_report_dismissed']에 id 저장 → 같은 주차는 다시 안 뜸 */
-  /* - 새 주차 id가 오면 다시 자동 오픈                                           */
+  /* - 새 주차 id가 오면 다시 자동 오픈 · 이력에서 다시 본 주차는 닫아도 저장 안 함  */
   /* ------------------------------------------------------------------ */
   var REPORT_DISMISS_KEY = 'ksj_report_dismissed';
-  var rnOpenId = null;
+  var rnOpenId = null;   // 자동 오픈된 팝업 id (닫힘 저장 대상)
+  var rnViewId = null;   // 지금 팝업에 표시 중인 주차 id
 
   function reportNoticeKey(n) {
     return n && n.id != null ? String(n.id) : '';
@@ -2166,71 +2171,189 @@
   function markReportNoticeDismissed() {
     if (rnOpenId) writeReportDismissedId(rnOpenId);
     rnOpenId = null;
+    rnViewId = null;
+  }
+  function reportSimpleTxt(v) {
+    var s = String(v == null ? '' : v);
+    return isSimpleView() ? simpleViewText(s) : s;
+  }
+  function reportWeekLabel(n) {
+    if (!n) return '';
+    var m = /(\d+)\s*주차/.exec(String(n.title || '') + ' ' + String(n.subtitle || ''));
+    if (m) return m[1] + '주차';
+    var idm = /(?:^|-)w(\d+)(?:-|$)/i.exec(String(n.id || ''));
+    if (idm) return Number(idm[1]) + '주차';
+    return '';
+  }
+  // "257,012 L (10차)" → { liters: "257,012 L", cars: "10차" }
+  function reportInboundParts(s) {
+    var t = String(s == null ? '' : s).trim();
+    var out = { liters: t, cars: '' };
+    var m = /^([\d,]+)\s*L\s*\(\s*([^()]*?차)\s*\)\s*$/i.exec(t);
+    if (m) { out.liters = m[1] + ' L'; out.cars = m[2].trim(); }
+    return out;
+  }
+  function reportHistoryList() {
+    var list = Array.isArray(serverState.reportHistory) ? serverState.reportHistory.slice() : [];
+    if (!list.length && serverState.reportNotice) list = [serverState.reportNotice];
+    return list.filter(function (n) { return n && n.active !== false; });
   }
 
   function syncReportNoticeModal() {
     var modal = $('reportNoticeModal');
+    renderReportHistoryCard();
     if (!modal) return;
     var n = serverState.reportNotice;
     var active = !!(n && n.active !== false);
     if (!active) {
-      if (!modal.hidden) { rnOpenId = null; closeModal('reportNoticeModal'); }
-      rnOpenId = null;
+      if (!modal.hidden && rnOpenId) { rnOpenId = null; closeModal('reportNoticeModal'); }
       return;
     }
     var id = reportNoticeKey(n);
     if (id && id === readReportDismissedId()) return;
-    if (!modal.hidden && rnOpenId === id) return;
-    openReportNoticeModal(n);
+    if (!modal.hidden) return; // 이미 열려 있으면(이력에서 다시 본 주차 포함) 건드리지 않는다
+    openReportNoticeModal(n, { auto: true });
   }
 
-  function openReportNoticeModal(n) {
+  function openReportNoticeModal(n, opts) {
     var modal = $('reportNoticeModal');
     if (!modal || !n) return;
-    rnOpenId = reportNoticeKey(n);
+    var auto = !!(opts && opts.auto);
+    rnViewId = reportNoticeKey(n);
+    rnOpenId = auto ? rnViewId : null;
     // 안소현님 ?mode=s 전용 보기에서도 금지 단어(전쟁지원금·지원금 등)는 걸러낸다.
-    var txt = function (v) {
-      var s = String(v == null ? '' : v);
-      return isSimpleView() ? simpleViewText(s) : s;
-    };
+    var txt = reportSimpleTxt;
     var title = txt(n.title) || '주간 유류 수급보고 완료';
     $('rnTitle').textContent = title;
-    var week = txt(n.subtitle);
+    var week = txt(n.subtitle) || reportWeekLabel(n);
     if (!week) week = title.replace(/\s*유류\s*수급보고\s*완료\s*$/, '').trim();
     var period = txt(n.period);
     var periodLine = [week, period].filter(Boolean).join(' · ');
     $('rnPeriod').textContent = periodLine || '—';
     $('rnPeriod').hidden = !periodLine;
 
-    var submitted = txt(n.submittedAt);
-    $('rnSubmitted').hidden = !submitted;
-    $('rnSubmitted').textContent = submitted ? '제출 ' + submitted : '';
-
     var summary = txt(n.summary);
     $('rnSummary').hidden = !summary;
     $('rnSummary').textContent = summary;
 
-    var start = txt(n.startStock), inbound = txt(n.inbound), end = txt(n.endStock);
-    $('rnKpis').hidden = !(start || inbound || end);
-    $('rnStartStock').textContent = start || '—';
-    $('rnInbound').textContent = inbound || '—';
-    $('rnEndStock').textContent = end || '—';
+    // v0.1.35 히어로: 일평균 판매 XXX 드럼(가장 크게) + 41,717 L/일 · 주간 총 입하 10차 (257,012 L)
+    var avgDrums = txt(n.avgDrums);
+    var avgLiters = txt(n.avgLiters);
+    var totalInbound = txt(n.totalInbound) || txt(n.inbound);
+    var totalSales = txt(n.totalSales);
+    var hero = $('rnHero');
+    if (hero) {
+      hero.hidden = !avgDrums;
+      $('rnAvgDrums').textContent = avgDrums || '—';
+      var ib = reportInboundParts(totalInbound);
+      var subParts = [];
+      if (avgLiters) subParts.push(avgLiters.replace(/\s*L\s*$/i, '') + ' L/일');
+      if (totalInbound) subParts.push('주간 총 입하 ' + (ib.cars ? ib.cars + ' (' + ib.liters + ')' : totalInbound));
+      var subEl = $('rnHeroSub');
+      subEl.textContent = subParts.join(' · ');
+      subEl.hidden = !subParts.length;
+      var salesEl = $('rnHeroSales');
+      salesEl.textContent = totalSales ? '주간 총 판매 ' + totalSales : '';
+      salesEl.hidden = !totalSales;
+    }
 
-    var rows = Array.isArray(n.rows) ? n.rows.filter(function (r) { return r && (r.fuel || r.avg); }) : [];
+    // 유종별 1주일 요약 표: 유종 | 입하 (차수·L) | 일평균 드럼 (+ L)
+    var rows = Array.isArray(n.rows) ? n.rows.filter(function (r) {
+      return r && (r.fuel || r.inbound || r.avg || r.avgL);
+    }) : [];
     var wrap = $('rnRowsWrap');
     if (wrap) {
       wrap.hidden = !rows.length;
       $('rnRows').innerHTML = rows.map(function (r) {
-        return '<div class="rn-row"><span class="rn-fuel">' + esc(txt(r.fuel)) + '</span><span class="rn-avg">' + esc(txt(r.avg)) + '</span></div>';
+        var fuel = txt(r.fuel), inbound = txt(r.inbound), avg = txt(r.avg), avgL = txt(r.avgL);
+        return '<div class="rn-row">' +
+          '<span class="rn-fuel">' + esc(fuel) + '</span>' +
+          '<span class="rn-inbound">' + esc(inbound || '—') + '</span>' +
+          '<span class="rn-avg-cell"><strong class="rn-avg">' + esc(avg || '—') + '</strong>' +
+            (avgL ? '<small class="rn-avg-l">' + esc(avgL) + '</small>' : '') +
+          '</span>' +
+        '</div>';
       }).join('');
     }
+
+    // 하단 3칸 요약: 기초 · 총 입하 · 기말
+    var start = txt(n.startStock), end = txt(n.endStock);
+    var inboundShort = reportInboundParts(totalInbound).liters;
+    $('rnKpis').hidden = !(start || totalInbound || end);
+    $('rnStartStock').textContent = start || '—';
+    $('rnTotalInbound').textContent = inboundShort || '—';
+    $('rnEndStock').textContent = end || '—';
 
     var note = txt(n.note);
     $('rnNote').hidden = !note;
     $('rnNote').textContent = note;
 
-    modal.setAttribute('data-report-id', rnOpenId || '');
+    var submitted = txt(n.submittedAt);
+    $('rnSubmitted').hidden = !submitted;
+    $('rnSubmitted').textContent = submitted ? '제출 ' + submitted : '';
+
+    modal.setAttribute('data-report-id', rnViewId || '');
+    modal.setAttribute('data-report-mode', auto ? 'auto' : 'history');
     openModal('reportNoticeModal');
+  }
+
+  /* v0.1.35: 현황 탭 맨 아래 '📊 주간 수급보고' 카드 — 최신 주차 요약 + 지난 보고 보기 */
+  function renderReportHistoryCard() {
+    var card = $('reportHistCard');
+    if (!card) return;
+    var list = reportHistoryList();
+    if (!list.length) { card.hidden = true; return; }
+    var latest = list[0];
+    var week = reportSimpleTxt(reportWeekLabel(latest)) || reportSimpleTxt(latest.title) || '수급보고';
+    var avg = reportSimpleTxt(latest.avgDrums);
+    var mainParts = [week];
+    if (avg) mainParts.push('일평균 ' + avg + ' 드럼');
+    $('rhcSubMain').textContent = mainParts.join(' · ');
+    card.hidden = false;
+  }
+
+  function renderReportHistoryList() {
+    var host = $('reportHistoryList');
+    if (!host) return;
+    var list = reportHistoryList();
+    var empty = $('reportHistoryEmpty');
+    if (empty) empty.hidden = list.length > 0;
+    host.hidden = !list.length;
+    host.innerHTML = list.map(function (n, i) {
+      var week = reportSimpleTxt(reportWeekLabel(n)) || reportSimpleTxt(n.title) || '수급보고';
+      var period = reportSimpleTxt(n.period) || '—';
+      var avg = reportSimpleTxt(n.avgDrums);
+      var inShort = reportInboundParts(reportSimpleTxt(n.totalInbound) || reportSimpleTxt(n.inbound)).liters;
+      var parts = [];
+      if (avg) parts.push('일평균 ' + avg + ' 드럼');
+      if (inShort) parts.push('총 입하 ' + inShort);
+      return '<button class="rh-item" type="button" data-report-idx="' + i + '">' +
+        '<span class="rh-week">' + esc(week) + '</span>' +
+        '<span class="rh-main"><strong>' + esc(period) + '</strong>' +
+          (parts.length ? '<span>' + esc(parts.join(' · ')) + '</span>' : '') +
+        '</span>' +
+        '<span class="rh-go" aria-hidden="true">›</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function openReportHistoryModal() {
+    renderReportHistoryList();
+    openModal('reportHistoryModal');
+  }
+
+  if ($('reportHistCard')) {
+    $('reportHistCard').addEventListener('click', function () { openReportHistoryModal(); });
+  }
+  if ($('reportHistoryList')) {
+    $('reportHistoryList').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-report-idx]') : null;
+      if (!btn) return;
+      var n = reportHistoryList()[Number(btn.getAttribute('data-report-idx'))];
+      if (!n) return;
+      closeModal('reportHistoryModal');
+      openReportNoticeModal(n, { auto: false });
+    });
   }
 
   function openOrderModal() {
