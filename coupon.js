@@ -194,6 +194,9 @@
           if (!state.voucher) showNotice('조회 요청이 잠시 많아요. 잠시 후 새로고침해 주세요.');
         } else if (!state.voucher) {
           showNotice('보관증을 불러오지 못했어요. 잠시 후 새로고침해 주세요.');
+        } else {
+          // 일시적 네트워크 오류 — 표시 중인 보관증은 그대로 두고 다음 주기에 다시 시도
+          schedulePoll();
         }
       });
   }
