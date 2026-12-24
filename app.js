@@ -2380,7 +2380,7 @@
 
   function voucherResetPin(name) {
     if (voucherState.resetBusy) return;
-    if (!window.confirm(name + ' 님의 PIN을 초기화할까요?\n지금 로그인된 기기(90일 자동 로그인 포함)도 즉시 끊기고, 다음 접속 때 본인이 새 PIN을 설정해요.')) return;
+    if (!window.confirm(name + ' 님의 PIN을 초기화할까요?\n지금 로그인된 기기(7일 자동 로그인 포함)도 즉시 끊기고, 다음 접속 때 본인이 새 PIN을 설정해요.')) return;
     voucherState.resetBusy = name;
     renderVoucherStaffCard();
     voucherApi('/api/admin/voucher/staff/reset-pin', { method: 'POST', body: { name: name } }).then(function () {
