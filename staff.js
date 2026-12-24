@@ -599,8 +599,9 @@
 
   function drawTicketCanvas(v) {
     var W = 360;
-    var H = 612;
     var S = 2;
+    var st = ticketStatus(v);
+    var H = st === 'active' ? 512 : 532;
     var canvas = document.createElement('canvas');
     canvas.width = W * S;
     canvas.height = H * S;
@@ -608,7 +609,6 @@
     ctx.scale(S, S);
     var FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 
-    var st = ticketStatus(v);
     var code = digitsOnly(v.code).slice(0, 6);
 
     // 흰 카드 바탕 (둥근 모서리)
