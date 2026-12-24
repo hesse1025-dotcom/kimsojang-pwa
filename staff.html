@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=2">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=9">
+  <link rel="stylesheet" href="staff.css?v=10">
 </head>
 <body>
   <header class="app-header">
@@ -94,14 +94,11 @@
               <h2 class="card-title">1. 결제 금액</h2>
             </div>
           </div>
+          <!-- v0.1.32: 결제 금액 3버튼 고정(30,000원·50,000원·100,000원) — 직접입력·기타 금액 제거 -->
           <div class="amount-grid" id="amountGrid" role="group" aria-label="금액 선택">
-            <button type="button" data-amount="50000" class="active">5만</button>
-            <button type="button" data-amount="60000">6만</button>
-            <button type="button" data-amount="100000">10만</button>
-            <button type="button" data-amount="custom">직접입력</button>
-          </div>
-          <div class="custom-amount" id="customAmountWrap" hidden>
-            <input class="inp custom-amount-inp" type="text" id="customAmount" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="금액 입력 (원)" aria-label="직접입력 금액">
+            <button type="button" data-amount="30000">30,000원</button>
+            <button type="button" data-amount="50000" class="active">50,000원</button>
+            <button type="button" data-amount="100000">100,000원</button>
           </div>
           <div class="selected-amount" id="selectedAmount" aria-live="polite">50,000원</div>
 
@@ -383,6 +380,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=13" defer></script>
+  <script src="staff.js?v=14" defer></script>
 </body>
 </html>

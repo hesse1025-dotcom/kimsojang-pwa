@@ -7,6 +7,7 @@
    - v0.1.28: 장수(매수 1~50)·손님 휴대폰 번호(선택) 추가 — 1~9장은 개별 초록 쿠폰 이미지, 10장 이상은 묶음 지갑 링크(wallet.html?batch=)
    - v0.1.30: 2~9장 그리드↔좌우 토글 제거(항상 2열 그리드) · 카드 승인번호 입력 제거 · 결제 영수증 사진 필수
    - v0.1.31: 영수증 사진 중복(409 duplicate_receipt) 안내 · 앨범 선택 제거(카메라 직찍 1버튼) · 발급 완료 화면 닫기/탭 재선택으로 새 발급 복귀
+   - v0.1.32: 결제 금액을 30,000원 · 50,000원 · 100,000원 3버튼 고정(기본 50,000원) — 직접입력·기타 금액 제거, 장수·자동 합계 유지
    - 공개 저장소에는 PIN·시크릿 등 민감정보가 없다. 모든 동적 값은 이스케이프해 렌더링.
    ========================================================================== */
 (function () {
@@ -35,7 +36,6 @@
     loginMode: null, // 'login' | 'setup'
     mode: 'issue',   // 'issue' | 'use'
     amountPreset: 50000,
-    amountCustom: false,
     qtyPreset: 1,
     qtyCustom: false,
     customerPhone: '',
@@ -400,7 +400,7 @@
   /* 1) 보관증 발급                                                      */
   /* ------------------------------------------------------------------ */
   function currentAmount() {
-    if (state.amountCustom) return Number(digitsOnly($('customAmount').value)) || 0;
+    // v0.1.32: 30,000원 · 50,000원 · 100,000원 3버튼 고정 — 직접입력 없음
     return state.amountPreset;
   }
 
@@ -421,16 +421,15 @@
 
   function renderAmountState() {
     document.querySelectorAll('#amountGrid button').forEach(function (b) {
-      var on = state.amountCustom ? b.dataset.amount === 'custom' : Number(b.dataset.amount) === state.amountPreset;
+      var on = Number(b.dataset.amount) === state.amountPreset;
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    $('customAmountWrap').hidden = !state.amountCustom;
     var amount = currentAmount();
     var el = $('selectedAmount');
     var valid = amount >= MIN_AMOUNT && amount <= MAX_AMOUNT;
     if (amount <= 0) {
-      el.textContent = state.amountCustom ? '금액을 입력해 주세요' : '금액을 선택해 주세요';
+      el.textContent = '금액을 선택해 주세요';
       el.classList.add('is-invalid');
     } else if (!valid) {
       el.textContent = fmt(amount) + '원 · ' + fmt(MIN_AMOUNT) + '~' + fmt(MAX_AMOUNT) + '원만 발급할 수 있어요';
@@ -505,7 +504,6 @@
     state.photoDataUrl = null;
     state.photoBytes = 0;
     state.amountPreset = 50000;
-    state.amountCustom = false;
     state.qtyPreset = 1;
     state.qtyCustom = false;
     state.customerPhone = '';
@@ -513,7 +511,6 @@
     state.issuedBatchId = null;
     state.smsStatus = null;
     state.walletUrl = '';
-    $('customAmount').value = '';
     if ($('customQty')) $('customQty').value = '';
     if ($('customerPhone')) $('customerPhone').value = '';
     $('memoInput').value = '';
@@ -1761,23 +1758,11 @@
       loadMyHistory();
     });
 
-    // 발급 화면
+    // 발급 화면 — v0.1.32: 결제 금액 3버튼 고정(30,000원·50,000원·100,000원)
     $('amountGrid').addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('button[data-amount]') : null;
       if (!btn) return;
-      if (btn.dataset.amount === 'custom') {
-        state.amountCustom = true;
-      } else {
-        state.amountCustom = false;
-        state.amountPreset = Number(btn.dataset.amount) || 0;
-      }
-      renderAmountState();
-      if (state.amountCustom) { try { $('customAmount').focus(); } catch (err) { /* ignore */ } }
-    });
-    $('customAmount').addEventListener('input', function () {
-      var el = $('customAmount');
-      var d = digitsOnly(el.value).replace(/^0+(?=\d)/, '');
-      el.value = d ? Number(d).toLocaleString('ko-KR') : '';
+      state.amountPreset = Number(btn.dataset.amount) || 0;
       renderAmountState();
     });
     // v0.1.28: 장수(매수) 스텝퍼 / 직접입력
