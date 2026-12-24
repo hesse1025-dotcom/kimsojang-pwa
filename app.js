@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.22';
+  var APP_VERSION = 'v0.1.23';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -624,7 +624,14 @@
   /* ------------------------------------------------------------------ */
   /* 탭 네비게이션                                                        */
   /* ------------------------------------------------------------------ */
+  /* v0.1.23: 예전 ?tab=rules 링크는 설정 탭으로 보낸다 */
+  var TAB_ALIASES = { rules: 'settings' };
+  function normalizeTab(name) {
+    return TAB_ALIASES[name] || name || '';
+  }
+
   function activateTab(name) {
+    name = normalizeTab(name);
     var buttons = document.querySelectorAll('.nav-btn');
     var found = false;
     buttons.forEach(function (b) {
@@ -639,6 +646,8 @@
     });
     try { sessionStorage.setItem('kimsojang.tab', name); } catch (err) { /* ignore */ }
     if (name === 'voucher') loadVoucherTab();
+    // v0.1.23: 설정 탭의 직원 · PIN 관리는 대표님 PIN 잠금 해제 상태를 그대로 따라간다
+    if (name === 'settings') { if (voucherState.token) loadVoucherTab(); else renderVoucherTab(); }
     // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
     var scroller = document.querySelector('.wrap');
     if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
@@ -937,7 +946,19 @@
   }
 
   function renderConnections(store) {
-    $('connList').innerHTML = (store.connections || []).map(function (c) {
+    var items = (store.connections || []).slice();
+    // v0.1.23: 오피넷 유가 API(매시간 자동 갱신)도 연결 상태에 함께 표시
+    if (store.id === 'dolgorae') {
+      var apiOk = !!(store.prices && store.prices.liveApi);
+      items.push({
+        icon: '⛽',
+        name: '오피넷 API',
+        desc: '주변 유가 매시간 자동 갱신',
+        status: apiOk ? '자동' : '확인 중',
+        ok: apiOk
+      });
+    }
+    $('connList').innerHTML = items.map(function (c) {
       return '<div class="conn-item">' +
         '<span class="conn-icon" aria-hidden="true">' + esc(c.icon) + '</span>' +
         '<div class="conn-info"><div class="conn-name">' + esc(c.name) + '</div><div class="conn-desc">' + esc(c.desc) + '</div></div>' +
@@ -1080,7 +1101,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* TAB 4: 규칙·시간                                                    */
+  /* 설정 탭: 주문 규칙 · 시간 (v0.1.23 규칙·시간 탭을 설정 탭 안으로 이동)       */
   /* ------------------------------------------------------------------ */
   function populateRules(store) {
     var r = store.rules;
@@ -1120,7 +1141,7 @@
       daily.push({ time: t, title: info.title, desc: info.desc });
     });
     daily.push({ time: s.arrival, title: '주문분 입고', desc: '전날 마감 전 승인된 주문이 도착해요. 온도출하는 실출하량 기준으로 대조해요.' });
-    daily.push({ time: s.priceAm, title: '오피넷 오전 유가 모니터링', desc: '우리 판매가와 인근 5곳 유가를 비교해요. 가격은 보고만 해요.' });
+    daily.push({ time: s.priceAm, title: '오피넷 오전 유가 모니터링', desc: '우리 판매가와 인근 5곳 유가를 비교해요.' });
     daily.push({ time: '10:42', title: '주유소 메일함 확인', desc: 'S-OIL 정산·공지·거래처 메일을 확인해요.' });
     daily.push({ time: s.pricePm, title: '오피넷 오후 유가 모니터링', desc: '오후 유가 변동과 내일 인하·인상 예고를 점검해요.' });
     daily.push({ time: s.cutoff, title: 'e-Biz 주문 마감', desc: '승인된 주문안이 있으면 이 시각 전에 제출해요. 승인이 없으면 주문하지 않아요.' });
@@ -2154,8 +2175,17 @@
     $('voucherClosingCard').hidden = !unlocked;
     $('voucherClosingHistoryCard').hidden = !unlocked;
     $('voucherListCard').hidden = !unlocked;
-    $('voucherStaffCard').hidden = !unlocked;
-    if (!unlocked) { updateVoucherReqBadge(); return; }
+    // v0.1.23: 발급자 PIN 관리는 설정 탭으로 이동 — 잠겨 있으면 안내 한 줄 + 잠금 해제 버튼만
+    var pinLocked = $('settingsPinLocked');
+    if (pinLocked) pinLocked.hidden = unlocked;
+    var staffList = $('voucherStaffList');
+    if (staffList) staffList.hidden = !unlocked;
+    var staffCount = $('voucherStaffCount');
+    if (!unlocked) {
+      if (staffCount) { staffCount.textContent = '잠금'; staffCount.className = 'tag tag-neutral'; }
+      updateVoucherReqBadge();
+      return;
+    }
     renderVoucherSummary();
     renderVoucherClosing();
     renderVoucherClosingHistory();
@@ -2659,6 +2689,14 @@
       if (!btn) return;
       voucherResetPin(btn.dataset.vreset);
     });
+    // v0.1.23: 설정 탭에서 잠금 해제를 누르면 보관증 탭으로 이동해 PIN 입력칸에 포커스
+    if ($('settingsPinUnlockBtn')) {
+      $('settingsPinUnlockBtn').addEventListener('click', function () {
+        activateTab('voucher');
+        var pinInp = $('voucherPinInput');
+        if (pinInp) { try { pinInp.focus({ preventScroll: true }); } catch (err) { try { pinInp.focus(); } catch (e2) { /* ignore */ } } }
+      });
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -2702,13 +2740,13 @@
   }, 10000);
   initPush();
 
-  // 마지막으로 보던 탭 복원 (푸시 알림의 ?tab=voucher 딥링크 우선)
+  // 마지막으로 보던 탭 복원 (푸시 알림의 ?tab=voucher 딥링크 우선, 예전 ?tab=rules는 설정 탭으로)
   try {
-    var qtab = new URLSearchParams(location.search).get('tab');
+    var qtab = normalizeTab(new URLSearchParams(location.search).get('tab') || '');
     if (qtab && document.getElementById('tab-' + qtab)) {
       activateTab(qtab);
     } else {
-      var savedTab = sessionStorage.getItem('kimsojang.tab');
+      var savedTab = normalizeTab(sessionStorage.getItem('kimsojang.tab') || '');
       if (savedTab && document.getElementById('tab-' + savedTab)) activateTab(savedTab);
     }
   } catch (err) { /* ignore */ }
