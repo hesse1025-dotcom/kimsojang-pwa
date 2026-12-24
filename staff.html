@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=1">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=4">
+  <link rel="stylesheet" href="staff.css?v=5">
 </head>
 <body>
   <header class="app-header">
@@ -161,11 +161,14 @@
       <div id="issuedPanel" class="panel" hidden>
         <div id="issuedTicket" class="ticket-host"></div>
         <p class="issued-meta" id="issuedMeta"></p>
-        <div class="share-row">
-          <button class="btn btn-secondary" id="smsBtn" type="button">문자 보내기</button>
-          <button class="btn btn-primary" id="shareBtn" type="button">공유하기</button>
+        <div class="issued-actions">
+          <button class="btn btn-primary btn-block big-btn" id="shareBtn" type="button">쿠폰 이미지 공유</button>
+          <div class="issued-sub-row">
+            <button class="btn btn-secondary" id="savePngBtn" type="button">이미지 저장</button>
+            <button class="btn btn-secondary" id="smsBtn" type="button">문자(글자)</button>
+            <button class="btn btn-secondary" id="copyBtn" type="button">코드 복사</button>
+          </div>
         </div>
-        <button class="btn btn-gold btn-block" id="savePngBtn" type="button">🖼 이미지 저장 (PNG)</button>
         <button class="btn btn-secondary btn-block" id="newIssueBtn" type="button">＋ 새 보관증 발급</button>
       </div>
 
@@ -330,6 +333,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=7" defer></script>
+  <script src="staff.js?v=8" defer></script>
 </body>
 </html>
