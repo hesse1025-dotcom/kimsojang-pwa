@@ -106,6 +106,14 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.34 업데이트 (2026-12-25) — 주간 유류 수급보고 완료 팝업 · 보관증 UI 숨김(4탭) · 판매량 증감색(+빨강/−파랑)
+
+- **주간 유류 수급보고 완료 팝업 (`#reportNoticeModal`)**: Worker `/api/state`의 `reportNotice` (KV `report:notice`)가 있으면 앱을 여는 즉시 모달이 뜬다. 상단 배지 `📊 주간 유류 수급보고 완료`, 제목과 `51주차 · 2026-12-14 ~ 12-20` 기간 줄, 요약(oilreport 제출·검증), 핵심 숫자 3칸(`기초` · `입하` · `기말`), `유종별 일평균 판매` 표, 메모, `확인 (닫기)` 버튼. 닫으면 `localStorage['ksj_report_dismissed']`에 해당 `id`를 저장해 같은 주차는 다시 뜨지 않고, 새 주차 `id`가 오면 다시 자동으로 열린다. `?mode=s`(안소현님 전용 보기)에서도 뜨되 금지 단어(전쟁지원금·지원금 등)는 걸러낸다.
+- **보관증 UI 숨김 (코드·API·직원/손님 페이지는 그대로 보존)**: `app.js`의 `var VOUCHER_TAB_ENABLED = false;` 한 줄로 게이팅. 하단 탭바에서 `보관증` 버튼을 제거해 **4탭**(`현황 · 주문·입금 · 손익·지출 · 설정`)으로 균등 정렬(`.bottom-nav.nav-4`)하고, `#tab-voucher` 패널과 설정 탭의 `직원 · PIN 관리`(`#voucherStaffCard`) 카드를 숨긴다. `?tab=voucher`는 `현황` 탭으로 폴백. Worker 보관증 API, `staff.html/js/css`, `coupon.html/js`, `wallet.html/js`, `app.js` 내 보관증 로직은 삭제하지 않았다 — `true`로 바꾸면 즉시 복구된다.
+- **일일 판매량 증감색 (한국 주식 관례)**: `일일 판매량 추이` 카드의 `7일 평균 대비` 증감과 `전체 보기 ›` 모달·목록 행의 증감을 **`+` 빨간색 / `−` 파란색**으로 바꿨다(`--market-up: #EF4444` 라이트·`#F87171` 다크, `--market-down: #3B82F6` 라이트·`#60A5FA` 다크).
+- **캐시**: `APP_VERSION = 'v0.1.34'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.34'`, 쿼리 버전 `styles.css?v=28` · `app.js?v=35`, 아이콘 `?v=5`.
+- **Worker (별도 배포)**: `POST /api/admin/set-report-notice` (`Authorization: Bearer <ADMIN_SECRET>`) 추가 — `null` 또는 `{active:false}`면 삭제, `{id,title,subtitle,period,submittedAt,summary,startStock,inbound,endStock,rows,note}` 저장. `GET /api/state` 응답에 `reportNotice` 필드 추가(없으면 `null`).
+
 ### v0.1.33 업데이트 (2026-12-24) — 직원 보관증 발급 완료 화면 공유·저장 버튼 전면 제거
 
 - **단일(1장) 발급 완료 (`staff.html` · `staff.js` · `staff.css`)**: `쿠폰 이미지 공유` · `이미지 저장` · `쿠폰 링크 문자` · `링크 복사` 버튼과 `.issued-actions`·`.issued-sub-row` 마크업/스타일을 삭제했다. 티켓(금액·QR·6자리 코드)과 `직원 확인용` 안내만 남는다.
@@ -215,10 +223,10 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/api/health` | 상태 확인 |
-| GET | `/api/state` | `pendingOrder`·`unpaidAlert` |
+| GET | `/api/state` | `pendingOrder`·`unpaidAlert`·`reportNotice` (없으면 `null`) |
 | POST | `/api/subscribe` / `/api/unsubscribe` | Web Push 구독 등록·해제 |
 | POST | `/api/order-decision` | `approved`(주문하기) / `held`(보류) 저장 |
-| POST | `/api/admin/set-order`, `/api/admin/set-alert` | 관리자: 주문안·미입금 경고 설정 (`Authorization: Bearer <ADMIN_SECRET>`) |
+| POST | `/api/admin/set-order`, `/api/admin/set-alert`, `/api/admin/set-report-notice` | 관리자: 주문안·미입금 경고·주간 수급보고 완료 팝업 설정 (`Authorization: Bearer <ADMIN_SECRET>`) |
 | GET | `/api/admin/decision` | 관리자: 사용자 결정 조회 |
 | POST | `/api/admin/push` | 관리자: Web Push 발송 (VAPID ES256 + RFC 8291 aes128gcm) |
 | GET | `/api/voucher/staff` | 직원 이름 + `pinSet` 여부만 (공개) |
