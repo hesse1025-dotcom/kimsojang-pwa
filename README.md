@@ -106,6 +106,16 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.30 업데이트 (2026-12-24) — 직원 보관증 2열 그리드 고정 · 헤더 아바타 통일 · 영수증 사진 필수(승인번호 입력 제거)
+
+- **그리드/좌우 토글 제거 (`staff.html` · `staff.js` · `staff.css`)**: 2~9장 발급 완료 화면의 `그리드 | 좌우` 전환 토글(`#issuedLayoutToggle`)과 좌우 슬라이드(carousel) 보기 모드·관련 CSS(`.layout-toggle`, `.issued-grid.row`, `.issued-grid.grid`)를 제거했다. 이제 항상 2열 그리드(`.issued-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }`)로만 내려오고, 요약 배지(`50,000원 × 5장 · 총 250,000원`) 아래 여백을 12px로 맞췄다. 장별 `쿠폰 이미지 공유`/`이미지 저장`, 1장 단일 발급, 10장+ 묶음 지갑(`wallet.html`), `사용`/`관리자 마감` 기능은 그대로.
+- **헤더 아바타 통일 (`staff.html` · `staff.css`)**: 좌측 상단 `S-OIL` 노란 배지를 `icons/header-avatar.png?v=1`(42×42px, 원형·`object-fit: cover`, 골드 테두리 `2px solid #e6c460`, `box-shadow: 0 2px 8px rgba(0,0,0,.22)`)로 교체하고 `.brand` 간격을 `gap: 12px`로 본 앱과 동일하게 맞췄다.
+- **`2. 카드 승인번호 뒷 4자리` 입력 제거 → `2. 결제 영수증 사진 (필수)` · `3. 손님 휴대폰 번호 (선택)`**: 승인번호 입력칸·상태·payload를 삭제했다. 영수증 사진은 선택에서 **필수**로 승격 — `📷 영수증 사진 찍기`(`accept="image/*" capture="environment"`)와 `🖼 앨범에서 선택`(`accept="image/*"`) 두 버튼을 제공하고, 사진이 없으면 안내 문구를 띄우고 발급 버튼을 막는다. 서버 오류 `receipt_required`도 토스트로 안내한다.
+- **빈 승인 라벨 숨김 (`staff.js` · `app.js`)**: `approvalLast4`가 없으면 `approvalLabel`/`voucherApprovalLabel`이 빈 문자열을 돌려주어 발급 완료 상세·사용 화면·목록·마감 모달에서 `승인 정보 없음`/`정보 없음`을 표시하지 않는다. 값이 있는 옛 보관증은 그대로 `승인 ****1234`로 표시된다.
+- **새 홈 화면 아이콘**: `downloads/kimsojang_char_l_megathumb.png`(엄지척을 가장 크게 키운 버전)로 홈 화면 아이콘 9종(`icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `favicon-32.png`, `icon-maskable-512.png`, `staff-icon-512.png`, `staff-icon-192.png`, `staff-apple-touch-icon.png`, `staff-favicon-32.png`)을 LANCZOS 리사이즈로 교체하고 `scripts/generate_icons.py` 기본 원본도 바꿨다. `icons/header-avatar.png`(원형 얼굴 아바타)는 그대로. 아이콘·`og:image` 캐시버스터를 모두 `?v=5`로 올렸다.
+- **캐시**: `APP_VERSION = 'v0.1.30'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.30'`, 쿼리 버전 `staff.css?v=8` · `staff.js?v=12` · `app.js?v=31`, 아이콘 `?v=5`.
+- **Worker (v0.1.30)**: `POST /api/voucher/issue`에서 `approvalLast4` 선택화, `photo`/`receiptDataUrl` 필수 검증(400 `receipt_required`). 다중 발급 `receiptRef` 저장 로직은 그대로.
+
 ### v0.1.29 업데이트 (2026-12-24) — 헤더 좌측 상단 원형 아바타 + 골드 테두리
 
 - **헤더 아바타 (`index.html` · `styles.css`)**: 좌측 상단 `.brand-icon`을 `icons/header-avatar.png?v=1`로 교체. `downloads/kimsojang_char_l_both.png`에서 얼굴·모자 중심 정사각 크롭(`left=18% · top=6% · right=82% · bottom=70%`, 192×192 LANCZOS)으로 생성한 이미지를 **원형(42×42px, `border-radius: 50%`, `object-fit: cover`)** + **골드 테두리(`border: 2px solid #e6c460`, `box-shadow: 0 2px 8px rgba(0,0,0,.22)`)**로 표시한다. 옆 `김소장`/`돌고래주유소` 텍스트와의 간격은 `gap: 12px`. 기존 앱 아이콘 9종(`icons/icon-*.png`, `apple-touch-icon.png` 등)은 변경 없음.
