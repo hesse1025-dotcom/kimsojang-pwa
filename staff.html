@@ -12,19 +12,19 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="보관증">
   <meta name="format-detection" content="telephone=no">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/staff-apple-touch-icon.png?v=2">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/staff-favicon-32.png?v=2">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/staff-icon-192.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/staff-apple-touch-icon.png?v=5">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/staff-favicon-32.png?v=5">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/staff-icon-192.png?v=5">
 
-  <link rel="manifest" href="staff-manifest.json?v=1">
+  <link rel="manifest" href="staff-manifest.json?v=2">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=7">
+  <link rel="stylesheet" href="staff.css?v=8">
 </head>
 <body>
   <header class="app-header">
     <div class="app-header-inner">
       <div class="brand">
-        <span class="soil-badge" aria-hidden="true">S-OIL</span>
+        <img class="brand-icon" src="icons/header-avatar.png?v=1" alt="" width="42" height="42">
         <div class="brand-text">
           <h1>김소장 보관증</h1>
           <p>직원 전용 · 돌고래주유소</p>
@@ -132,11 +132,26 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">2. 카드 승인번호 뒷 4자리 <span class="req-mark">필수</span></h2>
+              <h2 class="card-title">2. 결제 영수증 사진 <span class="req-mark">필수</span></h2>
             </div>
           </div>
-          <input class="inp approval-inp" type="text" id="approvalLast4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="예: 1234" aria-label="카드 승인번호 뒷 4자리">
-          <p class="approval-hint" id="approvalHint"></p>
+          <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+          <input type="file" id="photoAlbumInput" accept="image/*" hidden>
+          <div class="photo-area" id="photoArea">
+            <div class="photo-pick-row" id="photoPickRow">
+              <button class="btn btn-secondary btn-block photo-btn" id="photoPickBtn" type="button">📷 영수증 사진 찍기</button>
+              <button class="btn btn-secondary btn-block photo-btn" id="photoAlbumBtn" type="button">🖼 앨범에서 선택</button>
+            </div>
+            <div class="photo-preview" id="photoPreview" hidden>
+              <img id="photoImg" alt="결제 영수증 사진 미리보기">
+              <div class="photo-preview-actions">
+                <button class="btn btn-secondary" id="photoRetakeBtn" type="button">다시 찍기</button>
+                <button class="btn btn-secondary" id="photoClearBtn" type="button">사진 빼기</button>
+              </div>
+            </div>
+            <p class="photo-required-hint" id="photoReqHint" role="alert">결제 영수증 사진은 필수예요. 영수증을 찍거나 앨범에서 선택해 주세요.</p>
+            <p class="photo-status quiet" id="photoStatus"></p>
+          </div>
         </div>
 
         <div class="card">
@@ -147,26 +162,6 @@
           </div>
           <input class="inp phone-inp" type="tel" id="customerPhone" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="010-0000-0000" aria-label="손님 휴대폰 번호 (선택)">
           <p class="approval-hint" id="customerPhoneHint">비워 두면 링크·이미지로 직접 전달해요. 번호를 넣으면 알림톡 발송을 시도해요.</p>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">4. 결제 영수증 사진 <span class="opt-mark">선택</span></h2>
-            </div>
-          </div>
-          <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
-          <div class="photo-area" id="photoArea">
-            <button class="btn btn-secondary btn-block photo-btn" id="photoPickBtn" type="button">📷 영수증 사진 촬영 (선택)</button>
-            <div class="photo-preview" id="photoPreview" hidden>
-              <img id="photoImg" alt="결제 영수증 사진 미리보기">
-              <div class="photo-preview-actions">
-                <button class="btn btn-secondary" id="photoRetakeBtn" type="button">다시 찍기</button>
-                <button class="btn btn-secondary" id="photoClearBtn" type="button">사진 빼기</button>
-              </div>
-            </div>
-            <p class="photo-status quiet" id="photoStatus"></p>
-          </div>
         </div>
 
         <div class="card">
@@ -194,14 +189,10 @@
           </div>
         </div>
 
-        <!-- 2~9장: 기프티콘처럼 개별 초록색 쿠폰 (좌우/그리드 선택 + 장별 쿠폰 이미지 공유) -->
+        <!-- 2~9장: 기프티콘처럼 개별 초록색 쿠폰 (v0.1.30: 항상 2열 그리드 + 장별 쿠폰 이미지 공유) -->
         <div id="issuedMulti" hidden>
           <div class="issued-summary" id="issuedMultiSummary"></div>
-          <div class="layout-toggle seg" id="issuedLayoutToggle" role="group" aria-label="보기 방식">
-            <button type="button" data-layout="grid" class="active">그리드</button>
-            <button type="button" data-layout="row">좌우</button>
-          </div>
-          <div class="issued-grid grid" id="issuedMultiList"></div>
+          <div class="issued-grid" id="issuedMultiList"></div>
           <p class="issued-meta" id="issuedMultiMeta"></p>
         </div>
 
@@ -252,7 +243,7 @@
           <div id="useTicket" class="ticket-host"></div>
           <div class="card use-extra">
             <div class="use-memo" id="useMemo" hidden></div>
-            <div class="use-extra-row">
+            <div class="use-extra-row" id="useApprovalRow">
               <span class="use-extra-label">결제 승인</span>
               <span class="use-approval" id="useApproval">—</span>
             </div>
@@ -390,6 +381,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=11" defer></script>
+  <script src="staff.js?v=12" defer></script>
 </body>
 </html>

@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.29';
+  var APP_VERSION = 'v0.1.30';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -2500,10 +2500,10 @@
   function voucherStatusTagClass(s) {
     return s === 'active' ? 'tag-ok' : s === 'used' ? 'tag-neutral' : 'tag-warn';
   }
-  // v0.1.20: 카드 승인번호 뒷 4자리 표시 (옛 보관증은 정보 없음)
+  // v0.1.20: 카드 승인번호 뒷 4자리 표시 · v0.1.30: 승인번호는 선택 — 옛 보관증에 값이 있을 때만 표시
   function voucherApprovalLabel(it) {
     var a = it && it.approvalLast4 != null ? String(it.approvalLast4).replace(/[^0-9]/g, '') : '';
-    return a.length === 4 ? '승인 ****' + a : '승인 정보 없음';
+    return a.length === 4 ? '승인 ****' + a : '';
   }
   function voucherReqCount() {
     var s = voucherState.summary;
@@ -2626,7 +2626,9 @@
       if (st === 'used') lines += '<div class="voucher-meta">사용 ' + esc(fmtVoucherDateTime(it.usedAt)) + ' · ' + esc(it.usedBy || '') + '</div>';
       else if (st === 'cancelled') lines += '<div class="voucher-meta">취소 ' + esc(fmtVoucherDateTime(it.cancelledAt)) + ' · ' + esc(it.cancelledBy || '') + '</div>';
       else lines += '<div class="voucher-meta">아직 사용 전</div>';
-      lines += '<div class="voucher-meta voucher-approval">결제 승인 · <strong>' + esc(voucherApprovalLabel(it)) + '</strong>' + (it.hasReceipt ? '' : ' · 영수증 없음') + '</div>';
+      var apprLine = voucherApprovalLabel(it);
+      if (apprLine) lines += '<div class="voucher-meta voucher-approval">결제 승인 · <strong>' + esc(apprLine) + '</strong>' + (it.hasReceipt ? '' : ' · 영수증 없음') + '</div>';
+      else if (!it.hasReceipt) lines += '<div class="voucher-meta voucher-approval">영수증 없음</div>';
       if (it.memo) lines += '<div class="voucher-meta voucher-memo">메모 · ' + esc(it.memo) + '</div>';
       var reqBox = '';
       if (req) {
@@ -2820,10 +2822,10 @@
     } else {
       $('voucherClosingModalIssued').innerHTML = issued.map(function (it) {
         var st = it.status === 'used' ? '사용완료' : it.status === 'cancelled' ? '취소' : '미사용';
-        var appr = it.approvalLast4 ? '****' + esc(String(it.approvalLast4).replace(/[^0-9]/g, '')) : '정보 없음';
+        var appr = it.approvalLast4 ? '승인 ****' + esc(String(it.approvalLast4).replace(/[^0-9]/g, '')) : '';
         return '<div class="closing-issued-row">' +
           '<div class="closing-issued-main"><strong>' + esc(fmtVoucherCode(it.code)) + '</strong><span class="closing-issued-amt">' + esc(fmt(it.amount)) + '원</span></div>' +
-          '<div class="voucher-meta">승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
+          '<div class="voucher-meta">' + (appr ? appr + ' · ' : '') + esc(it.issuedBy || '') + ' ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
         '</div>';
       }).join('');
     }

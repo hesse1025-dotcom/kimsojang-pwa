@@ -1,10 +1,11 @@
 /* ==========================================================================
    김소장 보관증 — 직원 전용 (staff.html)
    - 본인 이름 + 개인 4자리 PIN (처음 1회 본인 설정 → 7일 세션 자동 로그인)
-   - 딱 2가지 기능: ① 보관증 발급(금액 → 카드 승인번호 → 영수증 사진 → 발급 → 1회용 번호/QR)
+   - 딱 2가지 기능: ① 보관증 발급(금액 → 영수증 사진(필수) → 발급 → 1회용 번호/QR)
                     ② 사용완료 처리(6자리 번호 조회 → 1터치 사용완료 → 영구 잠금)
    - v0.1.27: 유종 선택·표시 UI 제거 — Worker 스키마 호환용으로 발급 시 fuel:'diesel'만 조용히 전송
    - v0.1.28: 장수(매수 1~50)·손님 휴대폰 번호(선택) 추가 — 1~9장은 개별 초록 쿠폰 이미지, 10장 이상은 묶음 지갑 링크(wallet.html?batch=)
+   - v0.1.30: 2~9장 그리드↔좌우 토글 제거(항상 2열 그리드) · 카드 승인번호 입력 제거 · 결제 영수증 사진 필수
    - 공개 저장소에는 PIN·시크릿 등 민감정보가 없다. 모든 동적 값은 이스케이프해 렌더링.
    ========================================================================== */
 (function () {
@@ -40,9 +41,7 @@
     issuedList: [],     // v0.1.28: 한 번에 발급된 보관증 전체
     issuedBatchId: null,
     smsStatus: null,
-    issuedLayout: 'grid',
     walletUrl: '',
-    approvalLast4: '',
     photoDataUrl: null,
     photoBytes: 0,
     issued: null,     // 발급된 voucher
@@ -96,9 +95,10 @@
     var s = ticketStatus(v);
     return s === 'active' ? '사용 가능' : s === 'used' ? '사용 완료' : '취소됨';
   }
+  // v0.1.30: 승인번호는 선택으로 바뀜 — 옛 보관증에 값이 있을 때만 표시하고 없으면 빈 문자열
   function approvalLabel(v) {
     var a = v && v.approvalLast4 != null ? digitsOnly(v.approvalLast4) : '';
-    return a.length === 4 ? '승인 ****' + a : '승인 정보 없음';
+    return a.length === 4 ? '승인 ****' + a : '';
   }
 
   var toastTimer = null;
@@ -491,36 +491,11 @@
 
   function canIssue() {
     var amount = currentAmount();
-    return !state.busy && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && qtyValid() && digitsOnly(state.approvalLast4 || '').length === 4;
+    return !state.busy && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && qtyValid() && !!state.photoDataUrl;
   }
   function updateIssueButton() {
     var btn = $('issueBtn');
     if (btn) btn.disabled = !canIssue();
-  }
-
-  // v0.1.20: 카드 승인번호 뒷 4자리(숫자 4자리) 필수 표시
-  function renderApprovalState() {
-    var el = $('approvalLast4');
-    var hint = $('approvalHint');
-    var val = el ? digitsOnly(el.value).slice(0, 4) : '';
-    state.approvalLast4 = val;
-    if (el) {
-      if (el.value !== val) el.value = val;
-      el.classList.toggle('is-ok', val.length === 4);
-    }
-    if (hint) {
-      hint.classList.remove('is-ok', 'is-bad');
-      if (!val.length) {
-        hint.textContent = '영수증의 승인번호 마지막 4자리를 입력해 주세요';
-      } else if (val.length < 4) {
-        hint.textContent = '숫자 4자리를 모두 입력해 주세요 (' + val.length + '/4)';
-        hint.classList.add('is-bad');
-      } else {
-        hint.textContent = '승인 ****' + val + ' · 확인';
-        hint.classList.add('is-ok');
-      }
-    }
-    updateIssueButton();
   }
 
   function resetIssueForm() {
@@ -528,7 +503,6 @@
     clearTicketPng();
     state.photoDataUrl = null;
     state.photoBytes = 0;
-    state.approvalLast4 = '';
     state.amountPreset = 50000;
     state.amountCustom = false;
     state.qtyPreset = 1;
@@ -537,21 +511,20 @@
     state.issuedList = [];
     state.issuedBatchId = null;
     state.smsStatus = null;
-    state.issuedLayout = 'grid';
     state.walletUrl = '';
     $('customAmount').value = '';
     if ($('customQty')) $('customQty').value = '';
     if ($('customerPhone')) $('customerPhone').value = '';
-    $('approvalLast4').value = '';
     $('memoInput').value = '';
     $('memoDetails').open = false;
     $('photoPreview').hidden = true;
-    $('photoPickBtn').hidden = false;
+    if ($('photoPickRow')) $('photoPickRow').hidden = false;
     $('photoImg').removeAttribute('src');
     $('photoStatus').textContent = '';
     $('photoInput').value = '';
+    if ($('photoAlbumInput')) $('photoAlbumInput').value = '';
+    if ($('photoReqHint')) $('photoReqHint').hidden = false;
     renderAmountState();
-    renderApprovalState();
     renderPhoneState();
   }
 
@@ -559,10 +532,12 @@
     state.photoDataUrl = null;
     state.photoBytes = 0;
     $('photoPreview').hidden = true;
-    $('photoPickBtn').hidden = false;
+    if ($('photoPickRow')) $('photoPickRow').hidden = false;
     $('photoImg').removeAttribute('src');
-    $('photoStatus').textContent = '영수증 사진 없이 발급합니다 (선택)'; 
+    $('photoStatus').textContent = '';
     $('photoInput').value = '';
+    if ($('photoAlbumInput')) $('photoAlbumInput').value = '';
+    if ($('photoReqHint')) $('photoReqHint').hidden = false;
     updateIssueButton();
   }
 
@@ -599,22 +574,25 @@
     });
   }
 
-  function onPhotoPicked() {
-    var input = $('photoInput');
+  function onPhotoPicked(e) {
+    var input = (e && e.target && e.target.files) ? e.target : $('photoInput');
     var file = input.files && input.files[0];
     if (!file) return;
+    input.value = '';
     $('photoStatus').textContent = '사진을 줄이는 중…';
     compressImage(file).then(function (out) {
       state.photoDataUrl = out.dataUrl;
       state.photoBytes = out.bytes;
       $('photoImg').src = out.dataUrl;
       $('photoPreview').hidden = false;
-      $('photoPickBtn').hidden = true;
+      if ($('photoPickRow')) $('photoPickRow').hidden = true;
+      if ($('photoReqHint')) $('photoReqHint').hidden = true;
       $('photoStatus').textContent = '영수증 사진 준비 완료 · ' + out.width + '×' + out.height + ' · 약 ' + Math.max(1, Math.round(out.bytes / 1024)) + 'KB';
       updateIssueButton();
     }).catch(function () {
       state.photoDataUrl = null;
       state.photoBytes = 0;
+      if ($('photoReqHint')) $('photoReqHint').hidden = false;
       $('photoStatus').textContent = '사진을 읽지 못했어요. 다시 찍어 주세요.';
       updateIssueButton();
     });
@@ -623,9 +601,9 @@
   function submitIssue() {
     var phoneDigits = digitsOnly(state.customerPhone || '');
     if (!canIssue()) {
-      if (digitsOnly(state.approvalLast4 || '').length !== 4) {
-        toast('카드 승인번호 뒷 4자리를 입력해 주세요');
-        try { $('approvalLast4').focus(); } catch (err) { /* ignore */ }
+      if (!state.photoDataUrl) {
+        toast('결제 영수증 사진을 찍어 주세요 (필수)');
+        try { $('photoArea').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* ignore */ }
       } else if (!qtyValid()) {
         toast('장수는 1~50장까지 가능해요');
         try { $('customQty').focus(); } catch (err) { /* ignore */ }
@@ -643,7 +621,6 @@
       amount: currentAmount(),
       fuel: ISSUE_FUEL,
       memo: ($('memoInput').value || '').trim().slice(0, 80),
-      approvalLast4: digitsOnly(state.approvalLast4),
       photo: state.photoDataUrl || '',
       count: currentQty(),
       customerPhone: phoneDigits || ''
@@ -661,7 +638,6 @@
         state.issued = vouchers[0];
         state.issuedBatchId = (data && data.batchId) || null;
         state.smsStatus = (data && data.smsStatus) || null;
-        state.issuedLayout = 'grid';
         state.walletUrl = state.issuedBatchId ? walletLink(state.issuedBatchId) : '';
         renderIssued();
         setMode('issue');
@@ -674,11 +650,11 @@
         updateIssueButton();
         if (onAuthFailure(err)) return;
         var d = (err && err.data) || {};
-        if (d.error === 'approval_last4_required' || d.error === 'invalid_approval_last4') toast('카드 승인번호 뒷 4자리 숫자를 확인해 주세요');
+        if (d.error === 'receipt_required' || d.error === 'invalid_photo') toast('결제 영수증 사진을 찍어 주세요 (필수)');
         else if (d.error === 'invalid_count') toast('장수는 1~50장까지 가능해요');
         else if (d.error === 'invalid_customer_phone') toast('손님 휴대폰 번호를 확인해 주세요 (010-0000-0000)');
-        else if (d.error === 'photo_too_large') toast('사진 용량이 너무 커요. 다시 찍거나 사진 없이 발급해 주세요');
-        else if (d.error === 'invalid_photo') toast('사진을 읽지 못했어요. 다시 찍거나 사진 없이 발급해 주세요');
+        else if (d.error === 'photo_too_large') toast('사진 용량이 너무 커요. 다시 찍어 주세요');
+        else if (d.error === 'invalid_approval_last4') toast('카드 승인번호 뒷 4자리 숫자를 확인해 주세요');
         else if (err && err.status === 429) toast('잠시 후 다시 시도해 주세요');
         else toast('발급하지 못했어요. 잠시 후 다시 시도해 주세요');
       });
@@ -792,14 +768,16 @@
 
     if (n === 1) {
       $('issuedTicket').innerHTML = ticketHtml(v);
-      $('issuedMeta').textContent = '직원 확인용 · ' + approvalLabel(v) + ' · ' + (v.hasReceipt ? '영수증 있음' : '영수증 없음');
+      var appr1 = approvalLabel(v);
+      $('issuedMeta').textContent = '직원 확인용' + (appr1 ? ' · ' + appr1 : '') + ' · ' + (v.hasReceipt ? '영수증 있음' : '영수증 없음');
       $('savePngBtn').disabled = false;
       // v0.1.25: 발급 완료 화면이 열리는 순간 쿠폰 PNG를 미리 만들어 둔다 (iPhone Safari user-activation 대비)
       prepareTicketPng(v);
     } else if (n <= 9) {
       var total = list.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
       $('issuedMultiSummary').textContent = fmt(v.amount) + '원 × ' + n + '장 · 총 ' + fmt(total) + '원';
-      $('issuedMultiMeta').textContent = '직원 확인용 · ' + approvalLabel(v) + ' · 장별 쿠폰 이미지를 손님에게 하나씩 보내 주세요';
+      var apprM = approvalLabel(v);
+      $('issuedMultiMeta').textContent = '직원 확인용' + (apprM ? ' · ' + apprM : '') + ' · 장별 쿠폰 이미지를 손님에게 하나씩 보내 주세요';
       renderIssuedMultiList();
       list.forEach(function (x) { prepareTicketPng(x); });
     } else {
@@ -816,7 +794,7 @@
     var list = state.issuedList || [];
     var host = $('issuedMultiList');
     if (!host) return;
-    host.className = 'issued-grid ' + (state.issuedLayout === 'row' ? 'row' : 'grid');
+    host.className = 'issued-grid';
     host.innerHTML = list.map(function (v, i) {
       var code = digitsOnly(v.code).slice(0, 6);
       return '<div class="cq-card" data-code="' + esc(code) + '">' +
@@ -830,11 +808,6 @@
         '</div>' +
       '</div>';
     }).join('');
-    document.querySelectorAll('#issuedLayoutToggle button').forEach(function (b) {
-      var on = b.dataset.layout === state.issuedLayout;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
   }
 
   function findIssuedByCode(code) {
@@ -1312,8 +1285,10 @@
     $('useTicket').innerHTML = ticketHtml(v);
     var memo = $('useMemo');
     if (v.memo) { memo.textContent = '메모 · ' + v.memo; memo.hidden = false; } else { memo.hidden = true; memo.textContent = ''; }
-    // v0.1.20: 결제 승인번호 뒷 4자리 · 영수증 유무
-    $('useApproval').textContent = approvalLabel(v);
+    // v0.1.30: 결제 승인번호는 옛 보관증에 값이 있을 때만 표시하고 없으면 행을 숨긴다 · 영수증 유무
+    var apprUse = approvalLabel(v);
+    $('useApproval').textContent = apprUse || '';
+    if ($('useApprovalRow')) $('useApprovalRow').hidden = !apprUse;
     if (v.hasReceipt) {
       $('useReceiptBtn').hidden = false;
       $('useNoReceipt').hidden = true;
@@ -1673,10 +1648,10 @@
     } else {
       $('closingModalIssued').innerHTML = issued.map(function (it) {
         var st = it.status === 'used' ? '사용완료' : it.status === 'cancelled' ? '취소' : '미사용';
-        var appr = it.approvalLast4 ? '****' + esc(digitsOnly(it.approvalLast4)) : '정보 없음';
+        var appr = it.approvalLast4 ? '승인 ****' + esc(digitsOnly(it.approvalLast4)) : '';
         return '<div class="closing-issued-row">' +
           '<div class="closing-issued-main"><strong>' + esc(fmtCodeSpaced(it.code)) + '</strong><span class="closing-issued-amt">' + esc(fmt(it.amount)) + '원</span></div>' +
-          '<div class="closing-issued-meta">승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
+          '<div class="closing-issued-meta">' + (appr ? appr + ' · ' : '') + esc(it.issuedBy || '') + ' ' + esc(fmtDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
         '</div>';
       }).join('');
     }
@@ -1790,11 +1765,11 @@
     $('customerPhone').addEventListener('input', renderPhoneState);
     $('customerPhone').addEventListener('blur', renderPhoneState);
     $('photoPickBtn').addEventListener('click', function () { $('photoInput').click(); });
+    if ($('photoAlbumBtn')) $('photoAlbumBtn').addEventListener('click', function () { $('photoAlbumInput').click(); });
     $('photoRetakeBtn').addEventListener('click', function () { $('photoInput').click(); });
     $('photoClearBtn').addEventListener('click', clearPhoto);
     $('photoInput').addEventListener('change', onPhotoPicked);
-    $('approvalLast4').addEventListener('input', renderApprovalState);
-    $('approvalLast4').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!$('issueBtn').disabled) submitIssue(); } });
+    if ($('photoAlbumInput')) $('photoAlbumInput').addEventListener('change', onPhotoPicked);
     $('issueBtn').addEventListener('click', submitIssue);
 
     // 발급 완료
@@ -1811,7 +1786,7 @@
       });
     });
     $('savePngBtn').addEventListener('click', saveTicketPng);
-    // v0.1.28: 2~9장 개별 쿠폰 — 장별 공유/저장 · 그리드↔좌우 전환
+    // v0.1.28: 2~9장 개별 쿠폰 — 장별 공유/저장 (v0.1.30: 2열 그리드 고정)
     $('issuedMultiList').addEventListener('click', function (e) {
       var shareBtn = e.target && e.target.closest ? e.target.closest('button[data-cq-share]') : null;
       if (shareBtn) {
@@ -1824,12 +1799,6 @@
         var v2 = findIssuedByCode(saveBtn.dataset.cqSave);
         if (v2) saveTicketPngFor(v2);
       }
-    });
-    $('issuedLayoutToggle').addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('button[data-layout]') : null;
-      if (!btn) return;
-      state.issuedLayout = btn.dataset.layout === 'row' ? 'row' : 'grid';
-      renderIssuedMultiList();
     });
     // v0.1.28: 10장 이상 묶음 지갑 링크 공유/복사/문자
     $('walletShareBtn').addEventListener('click', function () {

@@ -2,7 +2,7 @@
 """김소장 PWA 앱 아이콘 생성 스크립트 — 3D 캐릭터 마스코트(김소장 L안 · 딥그린 배경) 기반.
 
 사용: python3 scripts/generate_icons.py [원본 PNG 경로]
-기본 원본: <workspace>/downloads/kimsojang_char_l_both.png (v0.1.28 최종 선택)
+기본 원본: <workspace>/downloads/kimsojang_char_l_megathumb.png (v0.1.30 최종 선택 — 엄지척 가장 크게 키운 버전)
 출력: icons/icon-512.png, icon-192.png, apple-touch-icon.png, favicon-32.png, icon-maskable-512.png,
       staff-icon-512.png, staff-icon-192.png, staff-apple-touch-icon.png, staff-favicon-32.png
 """
@@ -14,6 +14,8 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "icons"
 DEFAULT_SOURCES = [
+    ROOT.parent.parent / "downloads" / "kimsojang_char_l_megathumb.png",
+    ROOT.parent.parent / "downloads" / "kimsojang_char_l_bigthumb.png",
     ROOT.parent.parent / "downloads" / "kimsojang_char_l_both.png",
     ROOT.parent.parent / "downloads" / "kimsojang_icon_2_mascot.png",
     ROOT / "icons" / "source-mascot-1024.png",

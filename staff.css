@@ -74,17 +74,18 @@ h1, h2, h3, p { margin: 0; }
   justify-content: space-between;
   gap: 12px;
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.soil-badge {
-  background: var(--gold);
-  color: var(--gold-ink);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .04em;
-  padding: 4px 6px;
-  border-radius: 6px;
-  line-height: 1.1;
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* v0.1.30: 좌측 상단 헤더 아이콘 — 본 앱(index.html)과 동일한 원형 얼굴 아바타 + 골드 테두리 */
+.brand-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
   flex-shrink: 0;
+  display: block;
+  background: #006B3F;
+  border: 2px solid #e6c460;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
 }
 .brand-text { min-width: 0; }
 .brand-text h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: #fff; }
@@ -307,6 +308,7 @@ h1, h2, h3, p { margin: 0; }
 .selected-amount.is-invalid { background: var(--bad-bg); color: var(--bad); }
 
 /* ---------- 영수증 사진 ---------- */
+.photo-pick-row { display: grid; gap: 8px; }
 .photo-btn { min-height: 52px; font-size: 15.5px; }
 .photo-preview { display: grid; gap: 8px; }
 .photo-preview img {
@@ -318,6 +320,14 @@ h1, h2, h3, p { margin: 0; }
   border: 1px solid var(--line);
 }
 .photo-status { margin-top: 8px; text-align: center; }
+.photo-required-hint {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--bad);
+  line-height: 1.4;
+}
 
 /* ---------- 메모 ---------- */
 .memo-details summary {
@@ -767,14 +777,10 @@ h1, h2, h3, p { margin: 0; }
   background: var(--brand-soft);
   border-radius: 13px;
   padding: 10px 12px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   font-variant-numeric: tabular-nums;
 }
-.layout-toggle { margin-bottom: 10px; }
-.issued-grid { display: grid; gap: 10px; }
-.issued-grid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.issued-grid.row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-.issued-grid.row .cq-card { flex: 0 0 76%; scroll-snap-align: center; }
+.issued-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cq-card {
   background: #FFFFFF;
   border-radius: 18px;
@@ -803,8 +809,6 @@ h1, h2, h3, p { margin: 0; }
 .cq-code { text-align: center; font-size: 20px; font-weight: 900; letter-spacing: .1em; padding-left: .1em; color: #06351F; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .cq-actions { display: grid; gap: 5px; padding: 8px 8px 10px; margin-top: auto; }
 .cq-actions .btn { min-height: 38px; padding: 6px 4px; font-size: 12.5px; border-radius: 11px; white-space: nowrap; }
-.issued-grid.row .cq-qr { width: 128px; }
-.issued-grid.row .cq-amount strong { font-size: 30px; }
 
 /* 10장 이상 묶음 지갑 링크 */
 .wallet-link-card { padding: 14px 14px 12px; border-radius: 18px; }
