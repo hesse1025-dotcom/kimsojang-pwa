@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=18">
+  <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -434,7 +434,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.19</span>
+            <span class="quiet" id="appVersion">v0.1.20</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -481,6 +481,11 @@
               <button class="chip-btn" id="voucherLockBtn" type="button">잠금</button>
             </div>
           </div>
+          <button type="button" class="voucher-req-banner" id="voucherReqBanner" hidden>
+            <span class="voucher-req-banner-ic" aria-hidden="true">⚠</span>
+            <span class="voucher-req-banner-text">취소 요청 <strong id="voucherReqBannerCount">0</strong>건 · 눌러서 확인</span>
+            <span class="voucher-req-banner-arrow" aria-hidden="true">›</span>
+          </button>
           <div class="stat-grid voucher-stats">
             <div class="stat stat-hl">
               <span class="stat-label">미사용 총잔액</span>
@@ -522,6 +527,7 @@
               <button type="button" class="vf-chip" data-vstatus="active">미사용</button>
               <button type="button" class="vf-chip" data-vstatus="used">사용완료</button>
               <button type="button" class="vf-chip" data-vstatus="cancelled">취소</button>
+              <button type="button" class="vf-chip vf-chip-req" data-vstatus="cancelreq">⚠ 취소 요청 <span id="voucherStatusReqCount">0</span></button>
             </div>
           </div>
           <div class="voucher-list" id="voucherList"></div>
@@ -563,6 +569,7 @@
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-voucher" data-tab="voucher">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.2a2.3 2.3 0 0 0 0 5.6V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.2a2.3 2.3 0 0 0 0-5.6V7Z"/><path d="M14 5v14"/></svg>
       <span>보관증</span>
+      <span class="nav-dot" id="voucherNavDot" aria-hidden="true" hidden></span>
     </button>
   </nav>
 
@@ -732,6 +739,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=21" defer></script>
+  <script src="app.js?v=22" defer></script>
 </body>
 </html>

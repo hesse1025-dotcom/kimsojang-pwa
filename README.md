@@ -14,7 +14,7 @@
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`). 서비스 워커가 캐시하지 않는 network-only 파일 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
-| `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.19)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리** 두 가지만 제공 |
+| `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.20)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리**·**취소 요청**만 제공 |
 | `staff-manifest.json` | 직원용 보관증 PWA 매니페스트 (`start_url: ./staff.html`, 이름 「김소장 보관증 — 직원용」) |
 | `qrcode.js` | 오프라인 QR 코드 생성기 (qrcode-generator v2.0.4, MIT, Kazuhiko Arase) — 외부 CDN 의존 없음 |
 | `icons/staff-*` | 직원용 보관증 아이콘 (192/512/apple-touch/32) — S-OIL 딥그린 + 노란「보관증」티켓 |
@@ -105,6 +105,15 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(90일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.20 업데이트 (2026-12-24) — 결제 증빙 개편 · 취소 요청
+
+- **발급 화면 결제 증빙 개편 (`staff.html`)**: `카드/현금` 토글 없이 **`카드 승인번호 뒷 4자리`**(`inputmode="numeric"`, `maxlength="4"`, 숫자 4자리 정확히)를 **필수**로 받는다. **결제 영수증 사진 1장은 선택(선택 촬영 · 사진 빼기 가능)**으로 바꿔 사진 없이도 발급된다.
+- **보관증 레코드에 `approvalLast4` 저장**: 직원 화면(발급 완료 · 조회 · 내 내역)과 대표님 `보관증` 탭 목록에 **`승인 ****1234`** 로 표시한다(옛 보관증은 `승인 정보 없음`). 영수증 사진이 없는 건은 `영수증 없음`으로 표시하고 `영수증 보기` 버튼을 숨긴다. **손님 전달용 쿠폰 티켓(HTML·PNG)에는 승인번호를 넣지 않는다.**
+- **직원 `취소 요청`**: 직원은 여전히 직접 취소/삭제할 수 없다. 조회 결과와 오늘 내 내역의 미사용(active) 보관증에 **`취소 요청`** 버튼이 생기고, 사유 칩(`금액 오입력`·`손님 변심`·`중복 발행`·`손님 요청`) 또는 직접 입력(선택) 후 `POST /api/voucher/request-cancel`을 보낸다. 서버가 `cancelRequested:true`, `cancelReason`, `cancelRequestedBy`(세션 직원명 강제), `cancelRequestedAt`을 Durable Object에서 원자적으로 기록하고, 기존 Web Push 헬퍼로 대표님 폰에 **`보관증 취소 요청`** 알림(title `보관증 취소 요청`, url `./?tab=voucher`, tag `voucher-cancel-req`)을 즉시 보낸다.
+- **대표님 `보관증` 탭**: 상단 **`⚠ 취소 요청 N건`** 강조 배너 + 상태 필터 `⚠ 취소 요청 N` 칩 + 하단 탭 빨간 점. 취소 요청 건은 빨간 테두리 카드에 **`취소 요청 · 사유 · 요청자 · 시각`**을 표시하고 **`취소 승인`**(기존 `cancel`로 `cancelled` 전환 + `cancelRequested:false` 정리) / **`요청 반려`**(`POST /api/admin/voucher/dismiss-cancel`로 `cancelRequested:false` 복귀) 1터치 버튼을 둔다. 푸시를 누르면 `./?tab=voucher`로 보관증 탭이 바로 열린다.
+- **직원 화면 경고**: 취소 요청 중인 보관증을 조회하면 티켓 위에 큰 빨간 배너 **`⚠ 취소 요청 중`**(요청자·시각·사유)을 띄워 실수로 사용완료 처리하지 않게 경고한다. 사용완료 확인창에도 경고 문구가 붙는다.
+- **내역/목록**: 직원 `오늘 내 내역`에 `취소요청` 이벤트와 `취소 요청 중` 표시가 추가된다. 대표님 목록에는 `결제 승인 · 승인 ****1234 · 영수증 없음` 메타 줄이 추가된다.
+
 ### Worker API 요약
 
 | 메서드 | 경로 | 설명 |
@@ -120,11 +129,13 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | POST | `/api/voucher/staff/set-pin` | 최초 1회 본인 4자리 PIN 설정 + 로그인 토큰 발급 |
 | POST | `/api/voucher/staff/login` | 이름 + PIN → 90일 직원 세션 (5회 실패 15분 잠금) |
 | POST | `/api/voucher/admin/login` | 대표님 PIN → 7일 admin 세션 |
-| POST | `/api/voucher/issue` · `/api/voucher/use` · `/api/voucher/lookup` · `/api/voucher/receipt` | 직원·대표: 발급·사용완료·조회·영수증 (모두 인증 필수, 사용완료는 409 중복 차단) |
-| GET | `/api/voucher/my` | 직원: 오늘 본인 발행·사용 내역 |
-| GET | `/api/voucher/list` · POST `/api/voucher/cancel` · `/api/voucher/restore` · GET `/api/voucher/staff-list` | 대표님(admin) 전용 |
+| POST | `/api/voucher/issue` · `/api/voucher/use` · `/api/voucher/lookup` · `/api/voucher/receipt` | 직원·대표: 발급·사용완료·조회·영수증 (모두 인증 필수, 사용완료는 409 중복 차단). 발급은 `approvalLast4`(숫자 4자리) 필수, `photo`(JPEG base64)는 선택 |
+| POST | `/api/voucher/request-cancel` | **직원 세션 토큰 전용(v0.1.20)**: `{code, reason}` — active 보관증에 `cancelRequested:true` 기록 + 대표님 폰 Web Push 즉시 발송 |
+| GET | `/api/voucher/my` | 직원: 오늘 본인 발행·사용·취소요청 내역 |
+| GET | `/api/voucher/list` · POST `/api/voucher/cancel` · `/api/voucher/restore` · GET `/api/voucher/staff-list` | 대표님(admin) 전용. list summary에 `cancelRequestedCount`·`cancelRequestedAmount` 포함 |
+| POST | `/api/admin/voucher/dismiss-cancel` | **대표님(v0.1.20)**: `{code}` 취소 요청 반려 → `cancelRequested:false` 복귀 |
 | POST | `/api/admin/voucher/staff/reset-pin` | 대표님: 직원 PIN 초기화(기존 로그인 토큰 즉시 무효) |
-| POST | `/api/admin/voucher/clear-locks` · `/api/admin/voucher/purge` | 대표님: 로그인 실패 잠금 해제 · (테스트용) 보관증·영수증 전체 삭제 |
+| POST | `/api/admin/voucher/clear-locks` · `/api/admin/voucher/purge` · `/api/admin/voucher/delete` | 대표님: 로그인 실패 잠금 해제 · (테스트용) 전체 삭제 · (v0.1.20, 점검용) `{code}` 1건만 삭제 |
 
 ## 아이폰 설치 방법 (사파리)
 
