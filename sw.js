@@ -8,7 +8,7 @@ var CACHE_NAME = 'kimsojang-pwa-v0.1.19';
 var APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=17',
+  './styles.css?v=18',
   './app.js?v=21',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
