@@ -1,8 +1,9 @@
 /* ==========================================================================
    김소장 보관증 — 직원 전용 (staff.html)
    - 본인 이름 + 개인 4자리 PIN (처음 1회 본인 설정 → 7일 세션 자동 로그인)
-   - 딱 2가지 기능: ① 보관증 발급(금액 → 유종 → 영수증 사진 → 발급 → 1회용 번호/QR)
+   - 딱 2가지 기능: ① 보관증 발급(금액 → 카드 승인번호 → 영수증 사진 → 발급 → 1회용 번호/QR)
                     ② 사용완료 처리(6자리 번호 조회 → 1터치 사용완료 → 영구 잠금)
+   - v0.1.27: 유종 선택·표시 UI 제거 — Worker 스키마 호환용으로 발급 시 fuel:'diesel'만 조용히 전송
    - 공개 저장소에는 PIN·시크릿 등 민감정보가 없다. 모든 동적 값은 이스케이프해 렌더링.
    ========================================================================== */
 (function () {
@@ -13,8 +14,8 @@
   var DEFAULT_STAFF = ['주민호', '안소현', '박재선', '김동기', '천봉진', '박진석'];
   // v0.1.21: 관리자 마감 권한 — 주민호·안소현 두 명만 (일반 직원 4명은 서버 403 + 버튼 미표시)
   var MANAGER_NAMES = ['주민호', '안소현'];
-  var FUEL_KEYS = ['diesel', 'gasoline', 'gift'];
-  var FUEL_LABEL = { diesel: '경유', gasoline: '휘발유', gift: '금액권' };
+  // v0.1.27: 화면에서 유종 선택은 없앴지만 Worker API(kimsojang-api)는 fuel 필드를 검증하므로 기본값만 보낸다.
+  var ISSUE_FUEL = 'diesel';
   var MIN_AMOUNT = 1000;
   var MAX_AMOUNT = 2000000;
   var PHOTO_MAX_WIDTH = 900;
@@ -30,7 +31,6 @@
     mode: 'issue',   // 'issue' | 'use'
     amountPreset: 50000,
     amountCustom: false,
-    fuel: 'diesel',
     approvalLast4: '',
     photoDataUrl: null,
     photoBytes: 0,
@@ -77,10 +77,6 @@
     var d = new Date(iso || '');
     if (isNaN(d.getTime())) return '';
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  }
-  function fuelLabel(fuel) { return FUEL_LABEL[fuel] || '금액권'; }
-  function fuelClass(fuel) {
-    return fuel === 'diesel' ? 'fuel-diesel' : fuel === 'gasoline' ? 'fuel-gasoline' : 'fuel-gift';
   }
   function ticketStatus(v) {
     return v && v.status === 'used' ? 'used' : v && v.status === 'cancelled' ? 'cancelled' : 'active';
@@ -419,14 +415,6 @@
     updateIssueButton();
   }
 
-  function renderFuelState() {
-    document.querySelectorAll('#fuelSeg button').forEach(function (b) {
-      var on = b.dataset.fuel === state.fuel;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-  }
-
   function canIssue() {
     var amount = currentAmount();
     return !state.busy && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && digitsOnly(state.approvalLast4 || '').length === 4;
@@ -469,7 +457,6 @@
     state.approvalLast4 = '';
     state.amountPreset = 50000;
     state.amountCustom = false;
-    state.fuel = 'diesel';
     $('customAmount').value = '';
     $('approvalLast4').value = '';
     $('memoInput').value = '';
@@ -480,7 +467,6 @@
     $('photoStatus').textContent = '';
     $('photoInput').value = '';
     renderAmountState();
-    renderFuelState();
     renderApprovalState();
   }
 
@@ -561,7 +547,7 @@
     }
     var payload = {
       amount: currentAmount(),
-      fuel: state.fuel,
+      fuel: ISSUE_FUEL,
       memo: ($('memoInput').value || '').trim().slice(0, 80),
       approvalLast4: digitsOnly(state.approvalLast4),
       photo: state.photoDataUrl || ''
@@ -644,7 +630,6 @@
       '</div>' +
       '<div class="ticket-body">' +
         '<div class="ticket-amount"><span class="ticket-amount-num">' + esc(fmt(v.amount)) + '</span><span class="ticket-amount-unit">원</span></div>' +
-        '<span class="ticket-fuel ' + fuelClass(v.fuel) + '">' + esc(fuelLabel(v.fuel)) + '</span>' +
         '<div class="ticket-qr" role="img" aria-label="1회용 보관증 QR 코드">' + qrSvg(qrContent(code)) + '</div>' +
         '<div class="ticket-code" aria-label="1회용 번호 ' + esc(code) + '">' + esc(fmtCodeSpaced(code)) + '</div>' +
         '<div class="ticket-status-row"><span class="ticket-status status-' + st + '">' + esc(ticketStatusLabel(v)) + '</span></div>' +
@@ -671,7 +656,7 @@
   function shareText(v) {
     var code = digitsOnly(v.code).slice(0, 6);
     return '[S-OIL 돌고래주유소] 디지털 유류보관증\n' +
-      fmt(v.amount) + '원 · ' + fuelLabel(v.fuel) + '\n' +
+      fmt(v.amount) + '원\n' +
       '1회용 번호: ' + fmtCodeSpaced(code) + '\n' +
       couponLink(code) + '\n\n' +
       '주유하실 때 직원에게 이 번호(또는 QR)를 보여 주세요. 1회용이며 사용 후 잠깁니다.';
@@ -714,7 +699,8 @@
     var W = 360;
     var S = 2;
     var st = ticketStatus(v);
-    var H = st === 'active' ? 512 : 532;
+    // v0.1.27: 유종 배지가 빠진 만큼 QR 이하를 24px 위로 올리고 캔버스 높이도 줄였다.
+    var H = st === 'active' ? 488 : 508;
     var canvas = document.createElement('canvas');
     canvas.width = W * S;
     canvas.height = H * S;
@@ -763,33 +749,27 @@
     ctx.textAlign = 'center';
     ctx.fillText(kindText, W - 15 - kw / 2, 28.5);
 
-    // 금액
-    ctx.textAlign = 'center';
+    // 금액 (v0.1.27: 유종 배지 없이 금액+단위를 정확히 가운데 정렬)
     ctx.fillStyle = '#08381F';
-    ctx.font = '900 42px ' + FONT;
     var amtText = fmt(v.amount);
-    var amtY = 102;
+    var amtY = 98;
+    ctx.font = '900 42px ' + FONT;
     var aw = ctx.measureText(amtText).width;
-    ctx.fillText(amtText, W / 2 - 8, amtY);
     ctx.font = '800 19px ' + FONT;
-    ctx.fillText('원', W / 2 - 8 + aw / 2 + 12, amtY + 8);
-
-    // 유종 배지
-    var fuel = fuelLabel(v.fuel);
-    ctx.font = '800 12.5px ' + FONT;
-    var fw = ctx.measureText(fuel).width + 24;
-    var fuelBg = v.fuel === 'diesel' ? '#E7EFFC' : v.fuel === 'gasoline' ? '#FFF4C2' : '#E4F2EA';
-    var fuelFg = v.fuel === 'diesel' ? '#1E4FA8' : v.fuel === 'gasoline' ? '#7A5A00' : '#006F37';
-    ctx.fillStyle = fuelBg;
-    rrPath(ctx, W / 2 - fw / 2, 120, fw, 21, 10.5);
-    ctx.fill();
-    ctx.fillStyle = fuelFg;
-    ctx.fillText(fuel, W / 2, 131);
+    var uw = ctx.measureText('원').width;
+    var amtGap = 5;
+    var groupX = (W - (aw + amtGap + uw)) / 2;
+    ctx.textAlign = 'left';
+    ctx.font = '900 42px ' + FONT;
+    ctx.fillText(amtText, groupX, amtY);
+    ctx.font = '800 19px ' + FONT;
+    ctx.fillText('원', groupX + aw + amtGap, amtY + 8);
+    ctx.textAlign = 'center';
 
     // QR 코드
     var qrBox = 176;
     var qx = (W - qrBox) / 2;
-    var qy = 150;
+    var qy = 126;
     ctx.fillStyle = '#FFFFFF';
     rrPath(ctx, qx - 1, qy - 1, qrBox + 2, qrBox + 2, 12);
     ctx.fill();
@@ -1250,7 +1230,7 @@
   function openCancelReq(voucher) {
     if (!voucher || ticketStatus(voucher) !== 'active') { toast('미사용 보관증만 취소 요청할 수 있어요'); return; }
     state.cancelTarget = voucher;
-    $('cancelReqSummary').textContent = fmt(voucher.amount) + '원 · ' + fuelLabel(voucher.fuel) + ' · ' + fmtCodeSpaced(voucher.code);
+    $('cancelReqSummary').textContent = fmt(voucher.amount) + '원 · ' + fmtCodeSpaced(voucher.code);
     $('cancelReasonInput').value = '';
     setCancelReqMsg('');
     markReasonChip();
@@ -1368,11 +1348,11 @@
       var statusText = reqPending ? '취소 요청 중' : e.status === 'active' ? '미사용' : e.status === 'used' ? '사용완료' : e.status === 'cancelled' ? '취소' : '';
       var canReq = isIssued && e.status === 'active' && !e.cancelRequested;
       var reqBtn = canReq
-        ? '<button class="history-req-btn" type="button" data-cancel-code="' + esc(digitsOnly(e.code)) + '" data-cancel-amount="' + esc(e.amount) + '" data-cancel-fuel="' + esc(e.fuel) + '">취소 요청</button>'
+        ? '<button class="history-req-btn" type="button" data-cancel-code="' + esc(digitsOnly(e.code)) + '" data-cancel-amount="' + esc(e.amount) + '">취소 요청</button>'
         : '';
       var metaLine = isReq
-        ? (fmtTime(e.at) + ' · ' + fuelLabel(e.fuel) + (e.cancelReason ? ' · ' + e.cancelReason : '') + (reqPending ? ' · 대표님 승인 대기' : ''))
-        : (fmtTime(e.at) + ' · ' + fuelLabel(e.fuel));
+        ? (fmtTime(e.at) + (e.cancelReason ? ' · ' + e.cancelReason : '') + (reqPending ? ' · 대표님 승인 대기' : ''))
+        : fmtTime(e.at);
       return '<div class="history-row">' +
         '<div class="history-main">' +
           '<div class="history-title"><span class="history-badge ' + badgeCls + '">' + badgeText + '</span>' + esc(fmtCodeSpaced(e.code)) + '</div>' +
@@ -1501,7 +1481,7 @@
         var appr = it.approvalLast4 ? '****' + esc(digitsOnly(it.approvalLast4)) : '정보 없음';
         return '<div class="closing-issued-row">' +
           '<div class="closing-issued-main"><strong>' + esc(fmtCodeSpaced(it.code)) + '</strong><span class="closing-issued-amt">' + esc(fmt(it.amount)) + '원</span></div>' +
-          '<div class="closing-issued-meta">' + esc(fuelLabel(it.fuel)) + ' · 승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
+          '<div class="closing-issued-meta">승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
         '</div>';
       }).join('');
     }
@@ -1593,12 +1573,6 @@
       el.value = d ? Number(d).toLocaleString('ko-KR') : '';
       renderAmountState();
     });
-    $('fuelSeg').addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('button[data-fuel]') : null;
-      if (!btn) return;
-      state.fuel = FUEL_KEYS.indexOf(btn.dataset.fuel) >= 0 ? btn.dataset.fuel : 'diesel';
-      renderFuelState();
-    });
     $('photoPickBtn').addEventListener('click', function () { $('photoInput').click(); });
     $('photoRetakeBtn').addEventListener('click', function () { $('photoInput').click(); });
     $('photoClearBtn').addEventListener('click', clearPhoto);
@@ -1654,7 +1628,6 @@
       openCancelReq({
         code: digitsOnly(btn.dataset.cancelCode),
         amount: Number(btn.dataset.cancelAmount) || 0,
-        fuel: btn.dataset.cancelFuel || 'diesel',
         status: 'active',
         cancelRequested: false
       });

@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=1">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=5">
+  <link rel="stylesheet" href="staff.css?v=6">
 </head>
 <body>
   <header class="app-header">
@@ -108,19 +108,8 @@
 
         <div class="card">
           <div class="card-head">
-            <div><h2 class="card-title">2. 유종</h2></div>
-          </div>
-          <div class="fuel-seg" id="fuelSeg" role="group" aria-label="유종 선택">
-            <button type="button" class="active" data-fuel="diesel" aria-pressed="true">경유</button>
-            <button type="button" data-fuel="gasoline" aria-pressed="false">휘발유</button>
-            <button type="button" data-fuel="gift" aria-pressed="false">금액권</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
             <div>
-              <h2 class="card-title">3. 카드 승인번호 뒷 4자리 <span class="req-mark">필수</span></h2>
+              <h2 class="card-title">2. 카드 승인번호 뒷 4자리 <span class="req-mark">필수</span></h2>
             </div>
           </div>
           <input class="inp approval-inp" type="text" id="approvalLast4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="예: 1234" aria-label="카드 승인번호 뒷 4자리">
@@ -130,7 +119,7 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">4. 결제 영수증 사진 <span class="opt-mark">선택</span></h2>
+              <h2 class="card-title">3. 결제 영수증 사진 <span class="opt-mark">선택</span></h2>
             </div>
           </div>
           <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
@@ -333,6 +322,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=9" defer></script>
+  <script src="staff.js?v=10" defer></script>
 </body>
 </html>

@@ -11,7 +11,6 @@
 
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
   var POLL_MS = 10000;
-  var FUEL_LABEL = { diesel: '경유', gasoline: '휘발유', gift: '금액권' };
   var NOT_FOUND_TEXT = '보관증을 찾을 수 없어요. 6자리 번호를 다시 확인해 주세요.';
 
   var state = {
@@ -44,10 +43,6 @@
     var d = new Date(iso || '');
     if (isNaN(d.getTime())) return '';
     return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  }
-  function fuelLabel(fuel) { return FUEL_LABEL[fuel] || '금액권'; }
-  function fuelClass(fuel) {
-    return fuel === 'diesel' ? 'fuel-diesel' : fuel === 'gasoline' ? 'fuel-gasoline' : 'fuel-gift';
   }
   function ticketStatus(v) {
     return v && v.status === 'used' ? 'used' : v && v.status === 'cancelled' ? 'cancelled' : 'active';
@@ -102,7 +97,6 @@
       '</div>' +
       '<div class="ticket-body">' +
         '<div class="ticket-amount"><span class="ticket-amount-num">' + esc(fmt(v.amount)) + '</span><span class="ticket-amount-unit">원</span></div>' +
-        '<span class="ticket-fuel ' + fuelClass(v.fuel) + '">' + esc(fuelLabel(v.fuel)) + '</span>' +
         qrHtml +
         '<div class="ticket-code" aria-label="1회용 번호 ' + esc(code) + '">' + esc(fmtCodeSpaced(code)) + '</div>' +
         '<div class="ticket-status-row"><span class="ticket-status status-' + st + '">' + esc(ticketStatusLabel(v)) + '</span></div>' +
