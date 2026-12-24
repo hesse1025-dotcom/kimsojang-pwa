@@ -1518,10 +1518,10 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   font-weight: 800;
   letter-spacing: -0.01em;
   border-radius: 999px;
-  padding: 5px 11px;
-  margin: 0 0 8px;
+  padding: 4px 11px;
+  margin: 0 0 6px;
 }
-.rn-head { margin-bottom: 2px; }
+.rn-head { margin-bottom: 0; }
 .rn-head h2 { font-size: 20.5px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.3; }
 .rn-period {
   font-size: 14px;
@@ -1534,20 +1534,20 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
-  line-height: 1.5;
-  margin: 8px 0 0;
+  line-height: 1.45;
+  margin: 6px 0 0;
   background: var(--surface-2);
   border-radius: 11px;
-  padding: 8px 11px;
+  padding: 6px 10px;
 }
 
 /* v0.1.35 히어로: 일평균 판매 XXX 드럼 — 가장 크게(35px) 굵은 초록 강조 */
 .rn-hero {
-  margin-top: 12px;
+  margin-top: 9px;
   background: linear-gradient(180deg, var(--brand-soft), rgba(0, 107, 63, .03));
   border: 1px solid rgba(0, 107, 63, .18);
   border-radius: 16px;
-  padding: 13px 14px 12px;
+  padding: 9px 14px 9px;
   text-align: center;
 }
 :root[data-theme="dark"] .rn-hero { border-color: rgba(52, 211, 153, .22); }
@@ -1569,38 +1569,38 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 }
 :root[data-theme="dark"] .rn-hero-value { color: var(--brand); }
 .rn-hero-value strong {
-  font-size: 35px;
+  font-size: 33px;
   font-weight: 900;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 .rn-hero-unit { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--brand); }
 .rn-hero-sub {
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 .rn-hero-sales {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
-.rn-rows-wrap { margin-top: 13px; }
-.rn-rows-wrap .sub-title { margin: 0 0 7px; font-size: 13.5px; }
+.rn-rows-wrap { margin-top: 9px; }
+.rn-rows-wrap .sub-title { margin: 0 0 5px; font-size: 13.5px; }
 .rn-table { border-radius: 13px; overflow: hidden; background: var(--surface-2); }
 .rn-row {
   display: grid;
   grid-template-columns: minmax(0, .78fr) minmax(0, 1.4fr) minmax(0, 1.05fr);
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   font-size: 13px;
 }
 .rn-row + .rn-row, #rnRows .rn-row + .rn-row { border-top: 1px solid var(--line); }
@@ -1609,7 +1609,7 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   color: var(--brand);
   font-size: 11px;
   font-weight: 800;
-  padding: 7px 12px;
+  padding: 5px 12px;
 }
 .rn-row-head .rn-col-avg { text-align: right; }
 .rn-fuel { font-weight: 800; color: var(--text); white-space: nowrap; }
@@ -1621,14 +1621,14 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
-  margin-top: 11px;
+  margin-top: 8px;
 }
 .rn-kpi {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   background: var(--surface-2);
   border-radius: 13px;
-  padding: 9px 10px 10px;
+  padding: 7px 10px 8px;
   min-width: 0;
 }
 .rn-kpi span { font-size: 11.5px; font-weight: 800; color: var(--muted); }
@@ -1641,8 +1641,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   font-size: 12px;
   font-weight: 600;
   color: var(--faint);
-  line-height: 1.5;
-  margin: 10px 0 0;
+  line-height: 1.45;
+  margin: 7px 0 0;
 }
 .rn-submitted {
   font-size: 11.5px;
@@ -1653,9 +1653,9 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 }
 .rn-close-btn {
   width: 100%;
-  min-height: 52px;
+  min-height: 50px;
   font-size: 16.5px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 /* ---------- v0.1.35: 현황 탭 맨 아래 '📊 주간 수급보고' 카드 · 주차별 이력 모달 ---------- */

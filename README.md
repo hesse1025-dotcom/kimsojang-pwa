@@ -112,7 +112,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **현황 탭 맨 아래 `📊 주간 수급보고` 카드 (`#reportHistCard`)**: 1줄 카드 — `주간 수급보고` / `51주차 · 일평균 208.6 드럼 · 지난 보고 보기 ›`. 탭하면 **`#reportHistoryModal`**(주차별 수급보고 이력, 최신순)이 열리고, 주차를 누르면 그 주의 상세 팝업이 `#reportNoticeModal` 그대로 다시 열린다. 이력에서 다시 연 주차는 닫아도 `ksj_report_dismissed`를 덮어쓰지 않는다.
 - **이력 누적 (Worker, 최대 20주)**: KV `report:history` 신설 — `POST /api/admin/set-report-notice` 호출 때마다 같은 `id`면 덮어쓰고(맨 앞으로) 새 `id`면 맨 앞에 추가해 최신순 최대 20건 보관. `null`/`{active:false}`는 팝업(`report:notice`)만 닫고 이력은 유지. `GET /api/state` 응답에 `reportHistory` 배열 추가 + 공개 `GET /api/report-history`.
 - **유지**: 4탭(`VOUCHER_TAB_ENABLED = false`), `+빨강/−파랑` 판매량 증감색, `data/live.json`, Worker 시크릿·기존 키·보관증.
-- **캐시**: `APP_VERSION = 'v0.1.35'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.35'`, 쿼리 버전 `styles.css?v=29` · `app.js?v=36`, 아이콘 `?v=5`.
+- **캐시**: `APP_VERSION = 'v0.1.35'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.35'`, 쿼리 버전 `styles.css?v=30` · `app.js?v=36`, 아이콘 `?v=5`.
 
 ### v0.1.34 업데이트 (2026-12-25) — 주간 유류 수급보고 완료 팝업 · 보관증 UI 숨김(4탭) · 판매량 증감색(+빨강/−파랑)
 
