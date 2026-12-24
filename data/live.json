@@ -151,6 +151,68 @@
         "total": 40050
       }
     ],
+    "monthlyPnL": [
+      {
+        "key": "2026-11",
+        "monthLabel": "2026년 11월 월별 손익",
+        "shortLabel": "2026년 11월",
+        "status": "확정",
+        "statusNote": "POS 실측 기준 · 부가세 반영 공식",
+        "days": 30,
+        "volume": 935070.2,
+        "revenue": 1709217292,
+        "txCount": 24862,
+        "stockDrop": 14611,
+        "stockCost": 24417463,
+        "pos": {
+          "margin": 46136391,
+          "sub": "POS 순매출 1,709,217,292원 · 재고 감소 14,611L 보정"
+        },
+        "opinet": {
+          "margin": 55878624,
+          "sub": "오피넷 월평균판매가 × 매입량 − 매입액 (기존 공식)"
+        },
+        "incentive": 2574338,
+        "cardFee": 24659768,
+        "cardFeeNote": "1.5% · 카드매출 실액 기준",
+        "warSupport": 26064840,
+        "warBasis": "전쟁지원금 30원/L × 868,828L = 26,064,840원",
+        "cashback": 1509096,
+        "footnote": "2026년 11월 POS 24,862건 실측 · 재고 감소 14,611L(원가 약 24,417,463원) 보정 · 부가세 환산 ÷1.1 · 고정지출은 아래 입력값을 반영해요."
+      },
+      {
+        "key": "2026-12",
+        "monthLabel": "2026년 12월 월별 손익",
+        "shortLabel": "2026년 12월",
+        "status": "정산 예정 · 매월 7일",
+        "statusNote": "매출·매입 집계 중 · 확인된 예정 지출만 반영",
+        "days": 31,
+        "volume": null,
+        "revenue": null,
+        "txCount": null,
+        "stockDrop": null,
+        "stockCost": null,
+        "pos": {
+          "margin": null,
+          "sub": "2026년 12월 매출·매입 집계 중"
+        },
+        "opinet": null,
+        "incentive": null,
+        "cardFee": null,
+        "cardFeeNote": "1.5% · 카드매출 실액 기준",
+        "warSupport": null,
+        "warBasis": "",
+        "cashback": null,
+        "pendingExpenses": [
+          {
+            "name": "동양서비스 세차기 수선비",
+            "amount": 8906700,
+            "note": "청구 · 2026-12-24 세금계산서 (공급가 8,097,000 + VAT 809,700)"
+          }
+        ],
+        "footnote": "2026년 12월은 매월 7일 정산 전이에요. 매출·매입·순이익은 집계 중이며, 확인된 예정 지출만 먼저 반영했어요."
+      }
+    ],
     "prices": {
       "updated": "12/24 18:20",
       "source": "opinet.co.kr",

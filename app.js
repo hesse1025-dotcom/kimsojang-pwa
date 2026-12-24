@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.27';
+  var APP_VERSION = 'v0.1.28';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -30,6 +30,42 @@
   /* 유틸                                                                */
   /* ------------------------------------------------------------------ */
   function $(id) { return document.getElementById(id); }
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.28: 안소현님 전용 보기 (?mode=s)                                */
+  /* - ?mode=s 로 한 번 열면 localStorage 'ksj_view_mode'에 저장돼 홈 화면 */
+  /*   아이콘(기본 URL)으로 다시 열어도 계속 유지된다.                      */
+  /* - ?mode=full 로 열면 해제(기본값: 전체 표시).                         */
+  /* ------------------------------------------------------------------ */
+  var VIEW_MODE_KEY = 'ksj_view_mode';
+  var viewMode = 'full';
+  function initViewMode() {
+    try {
+      var qm = new URLSearchParams(location.search).get('mode');
+      if (qm === 's') { viewMode = 's'; localStorage.setItem(VIEW_MODE_KEY, 's'); }
+      else if (qm === 'full') { viewMode = 'full'; localStorage.removeItem(VIEW_MODE_KEY); }
+      else { viewMode = localStorage.getItem(VIEW_MODE_KEY) === 's' ? 's' : 'full'; }
+    } catch (err) { viewMode = 'full'; }
+  }
+  function isSimpleView() { return viewMode === 's'; }
+  /* 전용 보기에서는 전쟁지원금 관련 단어가 화면에 남지 않도록 동적 문구도 한 번 더 걸러낸다. */
+  var SIMPLE_VIEW_BANNED = /(전쟁지원금|지원금|장려금|숨김|제외)/;
+  function simpleViewText(text) {
+    var v = String(text == null ? '' : text);
+    return SIMPLE_VIEW_BANNED.test(v) ? '' : v;
+  }
+  /* 전용 보기일 때 '전쟁지원금 (별도)' 통계 카드·'공식 제외 · 별도 참고' 박스는 DOM에서 제거한다. */
+  function applyViewModeDom() {
+    if (!isSimpleView()) return;
+    var warCard = $('statWarCard');
+    if (warCard && warCard.parentNode) warCard.parentNode.removeChild(warCard);
+    var refBox = $('warRefBox');
+    if (refBox && refBox.parentNode) refBox.parentNode.removeChild(refBox);
+    var grid = document.querySelector('#profitBody .stat-grid');
+    if (grid) grid.classList.add('is-3');
+    var expFn = $('expenseFootnote');
+    if (expFn) expFn.textContent = '순이익 = (유류 차익 · 기타 수익 − 카드수수료) ÷ 1.1 − 월 고정지출. 지출은 ÷1.1 하지 않고 그대로 차감해요.';
+  }
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -224,6 +260,68 @@
         cashback: 1509096,
         footnote: '2026년 11월 POS 24,862건 실측 · 재고 감소 14,611L(원가 약 24,417,463원) 보정 · 부가세 환산 ÷1.1 · 고정지출은 아래 입력값을 반영해요.'
       },
+      monthlyPnL: [
+        {
+          "key": "2026-11",
+          "monthLabel": "2026년 11월 월별 손익",
+          "shortLabel": "2026년 11월",
+          "status": "확정",
+          "statusNote": "POS 실측 기준 · 부가세 반영 공식",
+          "days": 30,
+          "volume": 935070.2,
+          "revenue": 1709217292,
+          "txCount": 24862,
+          "stockDrop": 14611,
+          "stockCost": 24417463,
+          "pos": {
+            "margin": 46136391,
+            "sub": "POS 순매출 1,709,217,292원 · 재고 감소 14,611L 보정"
+          },
+          "opinet": {
+            "margin": 55878624,
+            "sub": "오피넷 월평균판매가 × 매입량 − 매입액 (기존 공식)"
+          },
+          "incentive": 2574338,
+          "cardFee": 24659768,
+          "cardFeeNote": "1.5% · 카드매출 실액 기준",
+          "warSupport": 26064840,
+          "warBasis": "전쟁지원금 30원/L × 868,828L = 26,064,840원",
+          "cashback": 1509096,
+          "footnote": "2026년 11월 POS 24,862건 실측 · 재고 감소 14,611L(원가 약 24,417,463원) 보정 · 부가세 환산 ÷1.1 · 고정지출은 아래 입력값을 반영해요."
+        },
+        {
+          "key": "2026-12",
+          "monthLabel": "2026년 12월 월별 손익",
+          "shortLabel": "2026년 12월",
+          "status": "정산 예정 · 매월 7일",
+          "statusNote": "매출·매입 집계 중 · 확인된 예정 지출만 반영",
+          "days": 31,
+          "volume": null,
+          "revenue": null,
+          "txCount": null,
+          "stockDrop": null,
+          "stockCost": null,
+          "pos": {
+            "margin": null,
+            "sub": "2026년 12월 매출·매입 집계 중"
+          },
+          "opinet": null,
+          "incentive": null,
+          "cardFee": null,
+          "cardFeeNote": "1.5% · 카드매출 실액 기준",
+          "warSupport": null,
+          "warBasis": "",
+          "cashback": null,
+          "pendingExpenses": [
+            {
+              "name": "동양서비스 세차기 수선비",
+              "amount": 8906700,
+              "note": "청구 · 2026-12-24 세금계산서 (공급가 8,097,000 + VAT 809,700)"
+            }
+          ],
+          "footnote": "2026년 12월은 매월 7일 정산 전이에요. 매출·매입·순이익은 집계 중이며, 확인된 예정 지출만 먼저 반영했어요."
+        }
+      ],
       recentOrders: [
         { title: '12/21(월) 06:00 예정 · 경유 20,000L + 등유 8,000L', desc: '등유 세트 주문 · 출하대기', status: '출하대기', cls: 'tag-warn' },
         { title: '12/19(토) 06:00 입고 · 경유 56,185L + 휘발유 28,196L', desc: '실출하량 · 탱크 실측 대조 완료', status: '입고완료', cls: 'tag-ok' },
@@ -298,6 +396,10 @@
       parsed.stores.forEach(function (s) {
         if (s && s.id === 'dolgorae' && !Array.isArray(s.salesHistory)) {
           s.salesHistory = clone(defaultDolgorae().salesHistory);
+        }
+        // v0.1.28: 월별 손익(monthlyPnL)이 없으면 기본값(2026-11 확정 · 2026-12 정산 예정)으로 채운다 (이후 live.json 동기화로 갱신).
+        if (s && s.id === 'dolgorae' && !Array.isArray(s.monthlyPnL)) {
+          s.monthlyPnL = clone(defaultDolgorae().monthlyPnL);
         }
       });
       return parsed;
@@ -456,6 +558,17 @@
         };
       }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
       applied = true;
+    }
+
+    // v0.1.28: 월별 손익 (live.json dolgorae.monthlyPnL) — 기존 store.profit(11월)도 함께 갱신
+    if (Array.isArray(live.monthlyPnL) && live.monthlyPnL.length) {
+      var months = normalizeMonthlyPnL(live.monthlyPnL);
+      if (months.length) {
+        store.monthlyPnL = months;
+        var novEntry = months.filter(function (m) { return m.key === '2026-11'; })[0];
+        if (novEntry && hasPnlFigures(novEntry)) store.profit = novEntry;
+        applied = true;
+      }
     }
 
     if (live.prices && Array.isArray(live.prices.rows)) {
@@ -689,6 +802,8 @@
   /* ------------------------------------------------------------------ */
   function renderStoreBanner(store) {
     $('storeName').textContent = store.name;
+    // v0.1.28: 좌측 상단 헤더 타이틀 두 번째 줄도 현재 업장 이름을 따라간다
+    if ($('brandStoreName')) $('brandStoreName').textContent = store.name;
     var tag = $('storeTag');
     tag.textContent = store.mode === 'live' ? '실측 데이터' : '샘플 템플릿';
     tag.classList.toggle('is-live', store.mode === 'live');
@@ -851,11 +966,7 @@
     var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
     var avgVal = flt.key === 'total' ? avgTotal : (Number(avgObj[flt.key]) || 0);
 
-    $('salesFilter').querySelectorAll('button[data-fuel]').forEach(function (b) {
-      var on = b.getAttribute('data-fuel') === flt.key;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    syncSalesFilterButtons(flt.key);
 
     var latestVal = salesEntryVal(latest, flt.key);
     var latestDate = salesDateParts(latest.date);
@@ -900,19 +1011,65 @@
       return salesDateParts(e.date).md + ' ' + fmtDrums(salesEntryVal(e, flt.key)) + '드럼(' + fmt(salesEntryVal(e, flt.key)) + '리터)';
     }).join(', ') + (avgVal > 0 ? ', 7일 일평균 ' + fmtDrums(avgVal) + '드럼' : ''));
 
-    $('salesRows').innerHTML = hist.slice().reverse().map(function (e) {
-      var dp = salesDateParts(e.date);
-      var end = salesPeriodEnd(e.period);
-      var v = salesEntryVal(e, flt.key);
-      var dd = salesDeltaParts(v, avgVal);
-      var cls = dd ? (dd.diff > 0 ? 'is-up' : dd.diff < 0 ? 'is-down' : 'is-flat') : 'is-flat';
-      var dVal = dd ? fmtDrumDelta(dd.diff) : '—';
-      var dPct = dd ? (dd.pct > 0 ? '+' : dd.pct < 0 ? '−' : '') + Math.abs(dd.pct).toFixed(1) + '%' : '일평균 없음';
-      return '<div class="sales-row">' +
-        '<div class="sales-row-date"><strong>' + esc(dp.md + (dp.wd ? ' (' + dp.wd + ')' : '')) + '</strong><span>' + esc(end ? '→ ' + end : e.date) + '</span></div>' +
-        '<div class="sales-row-qty"><strong>' + fmtDrums(v) + ' 드럼</strong><span>' + fmt(v) + ' L</span></div>' +
-        '<div class="sales-row-delta ' + cls + '"><strong>' + dVal + '</strong><span>' + dPct + '</span></div>' +
-      '</div>';
+    // v0.1.28: 현황 카드에는 최근 7일만 — 전체 기간은 '전체 보기 ›' 모달에서 본다
+    $('salesRows').innerHTML = recent.slice().reverse().map(function (e) {
+      return salesRowHtml(e, flt, avgVal);
+    }).join('');
+
+    renderSalesAll(store, hist, flt, avgVal);
+  }
+
+  function salesRowHtml(e, flt, avgVal) {
+    var dp = salesDateParts(e.date);
+    var end = salesPeriodEnd(e.period);
+    var v = salesEntryVal(e, flt.key);
+    var dd = salesDeltaParts(v, avgVal);
+    var cls = dd ? (dd.diff > 0 ? 'is-up' : dd.diff < 0 ? 'is-down' : 'is-flat') : 'is-flat';
+    var dVal = dd ? fmtDrumDelta(dd.diff) : '—';
+    var dPct = dd ? (dd.pct > 0 ? '+' : dd.pct < 0 ? '−' : '') + Math.abs(dd.pct).toFixed(1) + '%' : '일평균 없음';
+    return '<div class="sales-row">' +
+      '<div class="sales-row-date"><strong>' + esc(dp.md + (dp.wd ? ' (' + dp.wd + ')' : '')) + '</strong><span>' + esc(end ? '→ ' + end : e.date) + '</span></div>' +
+      '<div class="sales-row-qty"><strong>' + fmtDrums(v) + ' 드럼</strong><span>' + fmt(v) + ' L</span></div>' +
+      '<div class="sales-row-delta ' + cls + '"><strong>' + dVal + '</strong><span>' + dPct + '</span></div>' +
+    '</div>';
+  }
+
+  function syncSalesFilterButtons(key) {
+    ['salesFilter', 'salesAllFilter'].forEach(function (id) {
+      var host = $(id);
+      if (!host) return;
+      host.querySelectorAll('button[data-fuel]').forEach(function (b) {
+        var on = b.getAttribute('data-fuel') === key;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  }
+
+  /* v0.1.28: '전체 보기 ›' 모달 — 전체 기간 일일 판매량(최신순 · 유종 필터 · 드럼/리터 유지) */
+  function renderSalesAll(store, hist, flt, avgVal) {
+    var host = $('salesAllRows');
+    if (!host) return;
+    if (!hist) {
+      hist = (store && Array.isArray(store.salesHistory) ? store.salesHistory : []).filter(function (e) {
+        return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+      }).slice().sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0; });
+    }
+    flt = flt || SALES_FILTERS.filter(function (f) { return f.key === salesFilter; })[0] || SALES_FILTERS[0];
+    if (avgVal == null) {
+      var avgObj = (store && store.dailyAvg) || {};
+      var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
+      avgVal = flt.key === 'total' ? avgTotal : (Number(avgObj[flt.key]) || 0);
+    }
+    var sumAll = hist.reduce(function (s, e) { return s + salesEntryVal(e, flt.key); }, 0);
+    var avgAll = hist.length ? sumAll / hist.length : 0;
+    var sumEl = $('salesAllSummary');
+    if (sumEl) {
+      sumEl.textContent = '전체 ' + hist.length + '일 · 누적 ' + fmtDrums(sumAll) + ' 드럼 · 전체 일평균 ' + fmtDrums(avgAll) + ' 드럼' + (flt.key === 'total' ? '' : ' · ' + flt.label);
+    }
+    if ($('salesAllHeadQty')) $('salesAllHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (드럼)';
+    host.innerHTML = hist.slice().reverse().map(function (e) {
+      return salesRowHtml(e, flt, avgVal);
     }).join('');
   }
 
@@ -1009,33 +1166,195 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* TAB 3: 손익·지출                                                    */
+  /* TAB 3: 손익·지출 — v0.1.28 월별 넘겨보기(monthlyPnL) · 전용 보기        */
   /* ------------------------------------------------------------------ */
+  function numOrNull(v) {
+    if (v == null || v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+
+  function normalizeMonthlyPnLItem(m) {
+    if (!m || typeof m !== 'object') return null;
+    var key = String(m.key || '').trim();
+    if (!key) return null;
+    var tok = key.split('-');
+    var year = Number(tok[0]) || 0;
+    var mon = Number(tok[1]) || 0;
+    var shortLabel = m.shortLabel ? String(m.shortLabel) : ((year ? year + '년 ' : '') + (mon ? mon + '월' : key));
+    var pos = (m.pos && typeof m.pos === 'object') ? { margin: numOrNull(m.pos.margin), sub: m.pos.sub != null ? String(m.pos.sub) : '' } : null;
+    var opinet = (m.opinet && typeof m.opinet === 'object') ? { margin: numOrNull(m.opinet.margin), sub: m.opinet.sub != null ? String(m.opinet.sub) : '' } : null;
+    var pending = [];
+    if (Array.isArray(m.pendingExpenses)) {
+      pending = m.pendingExpenses.filter(function (e) { return e && e.name; }).map(function (e) {
+        return { name: String(e.name), amount: Math.max(0, Number(e.amount) || 0), note: e.note != null ? String(e.note) : '' };
+      });
+    }
+    var fallbackDays = (year && mon) ? new Date(year, mon, 0).getDate() : 30;
+    return {
+      key: key,
+      monthLabel: m.monthLabel ? String(m.monthLabel) : (shortLabel + ' 월별 손익'),
+      shortLabel: shortLabel,
+      status: m.status ? String(m.status) : '',
+      statusNote: m.statusNote ? String(m.statusNote) : '',
+      days: Number(m.days) > 0 ? Number(m.days) : fallbackDays,
+      volume: numOrNull(m.volume),
+      revenue: numOrNull(m.revenue),
+      txCount: numOrNull(m.txCount),
+      stockDrop: numOrNull(m.stockDrop),
+      stockCost: numOrNull(m.stockCost),
+      pos: pos,
+      opinet: opinet,
+      incentive: numOrNull(m.incentive),
+      cardFee: numOrNull(m.cardFee),
+      cardFeeNote: m.cardFeeNote != null ? String(m.cardFeeNote) : '1.5%',
+      warSupport: numOrNull(m.warSupport),
+      warBasis: m.warBasis != null ? String(m.warBasis) : '',
+      cashback: numOrNull(m.cashback),
+      pendingExpenses: pending,
+      footnote: m.footnote != null ? String(m.footnote) : ''
+    };
+  }
+
+  function normalizeMonthlyPnL(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (m) {
+      var n = normalizeMonthlyPnLItem(m);
+      if (n) out.push(n);
+    });
+    out.sort(function (a, b) { return String(a.key) < String(b.key) ? -1 : String(a.key) > String(b.key) ? 1 : 0; });
+    return out;
+  }
+
+  function hasPnlFigures(m) {
+    return !!(m && m.pos && m.pos.margin != null && isFinite(Number(m.pos.margin)));
+  }
+
+  function monthlyListFor(store) {
+    var list = normalizeMonthlyPnL(store && store.monthlyPnL);
+    if (list.length) return list;
+    // 하위 호환: monthlyPnL 없이 예전 store.profit 객체만 있는 경우
+    if (store && store.profit && store.profit.pos) {
+      var legacy = clone(store.profit);
+      if (!legacy.key) legacy.key = '2026-11';
+      if (!legacy.shortLabel) legacy.shortLabel = '2026년 11월';
+      if (!legacy.monthLabel) legacy.monthLabel = '2026년 11월 월별 손익';
+      if (!legacy.status) legacy.status = '확정';
+      var one = normalizeMonthlyPnLItem(legacy);
+      if (one) return [one];
+    }
+    return [];
+  }
+
+  var profitMonthKey = null;   // 사용자가 ◀ ▶로 고른 월 key (없으면 최근 확정월)
+  function pickProfitMonthIndex(list) {
+    if (!list || !list.length) return -1;
+    if (profitMonthKey) {
+      for (var i = 0; i < list.length; i++) if (list[i].key === profitMonthKey) return i;
+    }
+    for (var j = list.length - 1; j >= 0; j--) {
+      if (hasPnlFigures(list[j])) return j;
+    }
+    return list.length - 1;
+  }
+
+  function profitRow(label, value, tone, extra) {
+    return '<div class="pnl-row' + (extra ? ' ' + extra : '') + '">' +
+      '<span class="lbl">' + label + '</span>' +
+      '<span class="val ' + (tone || '') + '">' + value + '</span>' +
+    '</div>';
+  }
+
+  /* 2026-12처럼 아직 정산 전(매출·매입 집계 중)인 달 — 숫자를 지어내지 않고 예정 지출만 먼저 보여 준다. */
+  function renderProfitPending(store, m) {
+    var seg = $('profitModeSeg');
+    if (seg) seg.hidden = true;
+    var simple = isSimpleView();
+
+    var netEl = $('netProfitDisplay');
+    netEl.innerHTML = '집계 중';
+    netEl.classList.remove('is-negative', 'is-positive');
+    $('profitSub').textContent = (m.pos && m.pos.sub) ? m.pos.sub : '매출·매입 집계 중';
+
+    $('statVolume').textContent = '집계 중';
+    $('statRevenue').textContent = '집계 중';
+    $('statStock').textContent = '집계 중';
+    var warEl = $('statWar');
+    if (warEl) warEl.textContent = '—';
+
+    var days = profitDays(m);
+    $('dailySalesDays').textContent = days + '일 기준';
+    $('statDailyDrums').textContent = '—';
+    $('statDailySub').textContent = '순판매량 집계 중';
+
+    var expSum = totalExpenses(store);
+    var rowsHtml = '';
+    rowsHtml += profitRow('유류 차익 합계', '집계 중', 'muted', 'sub');
+    rowsHtml += profitRow('카드수수료 (' + esc(m.cardFeeNote || '1.5%') + ')', '집계 중', 'muted', 'sub');
+    rowsHtml += profitRow('월 고정지출', '−' + fmt(expSum) + '원', 'neg', 'sub');
+    (m.pendingExpenses || []).forEach(function (pe) {
+      rowsHtml += profitRow('예정 지출 · ' + esc(pe.name), '−' + fmt(pe.amount) + '원', 'neg', 'sub');
+      if (pe.note) rowsHtml += '<div class="pnl-note">' + esc(simple ? simpleViewText(pe.note) : pe.note) + '</div>';
+    });
+    rowsHtml += profitRow('월 순이익', '집계 중', 'muted', 'total');
+    $('pnlRows').innerHTML = rowsHtml;
+
+    var warNoteEl = $('warNote');
+    if (warNoteEl) {
+      warNoteEl.textContent = simple ? '' : ((m.status ? m.status + ' · ' : '') + '이 달의 전쟁지원금은 정산 후 확정돼요');
+    }
+    var fnEl = $('profitFootnote');
+    if (fnEl) fnEl.textContent = simple ? simpleViewText(m.footnote || '') : (m.footnote || '');
+  }
+
   function renderProfit(store) {
     store = store || activeStore();
-    var p = store.profit;
+    var list = monthlyListFor(store);
+    var idx = pickProfitMonthIndex(list);
+    var m = idx >= 0 ? list[idx] : null;
     var body = $('profitBody');
     var empty = $('profitEmpty');
     var seg = $('profitModeSeg');
+    var nav = $('profitMonthNav');
 
-    if (!p) {
+    if (!m) {
       $('profitMonthLabel').textContent = '월별 손익';
       seg.hidden = true;
       body.hidden = true;
       empty.hidden = false;
+      if (nav) nav.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    if (nav) nav.hidden = false;
+
+    if ($('profitMonthNavLabel')) $('profitMonthNavLabel').textContent = m.shortLabel || m.key;
+    if ($('profitPrevBtn')) $('profitPrevBtn').disabled = idx <= 0;
+    if ($('profitNextBtn')) $('profitNextBtn').disabled = idx >= list.length - 1;
+    $('profitMonthLabel').textContent = m.monthLabel || '월별 손익';
+    if ($('profitStatusLine')) {
+      var statusText = m.status || (hasPnlFigures(m) ? '확정' : '정산 예정');
+      $('profitStatusLine').textContent = statusText;
+      $('profitStatusLine').classList.toggle('is-pending', !hasPnlFigures(m));
+    }
+    if ($('profitStatusNote')) $('profitStatusNote').textContent = m.statusNote || '';
+
+    if (!hasPnlFigures(m)) {
+      renderProfitPending(store, m);
       return;
     }
     seg.hidden = false;
-    body.hidden = false;
-    empty.hidden = true;
-    $('profitMonthLabel').textContent = p.monthLabel || '월별 손익';
 
     var mode = store.profitMode === 'opinet' ? 'opinet' : 'pos';
     seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.mode === mode); });
 
-    var base = mode === 'pos' ? p.pos : p.opinet;
+    var base = (mode === 'opinet' && m.opinet && m.opinet.margin != null) ? m.opinet : m.pos;
+    var simple = isSimpleView();
     var expSum = totalExpenses(store);
-    var preVat = base.margin + p.incentive - p.cardFee;
+    var incentive = Number(m.incentive) || 0;
+    var cardFee = Number(m.cardFee) || 0;
+    var preVat = base.margin + incentive - cardFee;
     var afterVat = Math.round(preVat / 1.1);
     var net = Math.round(afterVat - expSum);
 
@@ -1043,16 +1362,21 @@
     netEl.innerHTML = (net < 0 ? '−' : '+') + fmt(Math.abs(net)) + '<span class="unit">원</span>';
     netEl.classList.toggle('is-negative', net < 0);
     netEl.classList.toggle('is-positive', net >= 0);
-    $('profitSub').textContent = base.sub || '';
+    $('profitSub').textContent = simple ? simpleViewText(base.sub || '') : (base.sub || '');
 
-    $('statVolume').textContent = fmt(p.volume) + ' L';
-    $('statRevenue').textContent = (p.revenue / 100000000).toFixed(2) + '억';
-    $('statStock').textContent = fmt(p.stockDrop) + ' L';
-    $('statWar').textContent = Math.round(p.warSupport / 10000).toLocaleString('ko-KR') + '만';
+    $('statVolume').textContent = m.volume != null ? fmt(m.volume) + ' L' : '—';
+    $('statRevenue').textContent = m.revenue != null ? (m.revenue / 100000000).toFixed(2) + '억' : '—';
+    $('statStock').textContent = m.stockDrop != null ? fmt(m.stockDrop) + ' L' : '—';
+    var warEl = $('statWar');
+    if (warEl) {
+      warEl.textContent = m.warSupport != null
+        ? Math.round(m.warSupport / 10000).toLocaleString('ko-KR') + '만'
+        : '—';
+    }
 
     // 일평균 판매 드럼 (1드럼 = 200L)
-    var vol = Number(p.volume) || 0;
-    var days = profitDays(p);
+    var vol = m.volume != null ? Number(m.volume) : 0;
+    var days = profitDays(m);
     var monthDrums = vol / 200;
     $('dailySalesDays').textContent = days + '일 기준';
     if (vol > 0) {
@@ -1063,24 +1387,35 @@
       $('statDailySub').textContent = '순판매량 데이터 없음';
     }
 
-    $('pnlRows').innerHTML =
-      row('유류 차익 합계', fmtSigned(base.margin) + '원', base.margin >= 0 ? 'pos' : 'neg') +
-      row('판매장려금 (당월 발생)', fmtSigned(p.incentive) + '원', 'pos') +
-      row('카드수수료 (' + esc(p.cardFeeNote || '1.5%') + ')', fmtSigned(-p.cardFee) + '원', 'neg') +
-      row('차감 전 합계', fmtSigned(preVat) + '원', preVat >= 0 ? 'pos' : 'neg', 'sub') +
-      row('부가세 환산 (÷ 1.1)', fmtSigned(afterVat) + '원', afterVat >= 0 ? 'pos' : 'neg', 'sub') +
-      row('월 고정지출', '−' + fmt(expSum) + '원', 'neg', 'sub') +
-      row('월 순이익', (net < 0 ? '−' : '+') + fmt(Math.abs(net)) + '원', net >= 0 ? 'pos' : 'neg', 'total');
-
-    $('warNote').textContent = p.warBasis + ' · 캐시백/쿠폰 ' + fmt(p.cashback) + '원 (공식 제외, 별도 참고)';
-    $('profitFootnote').textContent = p.footnote || '';
-
-    function row(label, value, tone, extra) {
-      return '<div class="pnl-row' + (extra ? ' ' + extra : '') + '">' +
-        '<span class="lbl">' + label + '</span>' +
-        '<span class="val ' + (tone || '') + '">' + value + '</span>' +
-      '</div>';
+    var rowsHtml = '';
+    if (simple) {
+      // 전용 보기: '장려금' 성격의 줄은 그리지 않고 유류 차익·기타 수익 합계 한 줄로 합쳐 보여 준다 (합계·순이익 숫자는 그대로).
+      rowsHtml += profitRow('유류 차익 · 기타 수익 합계', fmtSigned(base.margin + incentive) + '원', (base.margin + incentive) >= 0 ? 'pos' : 'neg');
+    } else {
+      rowsHtml += profitRow('유류 차익 합계', fmtSigned(base.margin) + '원', base.margin >= 0 ? 'pos' : 'neg');
+      rowsHtml += profitRow('판매장려금 (당월 발생)', fmtSigned(incentive) + '원', incentive >= 0 ? 'pos' : 'neg');
     }
+    rowsHtml +=
+      profitRow('카드수수료 (' + esc(m.cardFeeNote || '1.5%') + ')', fmtSigned(-cardFee) + '원', 'neg') +
+      profitRow('차감 전 합계', fmtSigned(preVat) + '원', preVat >= 0 ? 'pos' : 'neg', 'sub') +
+      profitRow('부가세 환산 (÷ 1.1)', fmtSigned(afterVat) + '원', afterVat >= 0 ? 'pos' : 'neg', 'sub') +
+      profitRow('월 고정지출', '−' + fmt(expSum) + '원', 'neg', 'sub');
+    (m.pendingExpenses || []).forEach(function (pe) {
+      rowsHtml += profitRow('예정 지출 · ' + esc(pe.name), '−' + fmt(pe.amount) + '원', 'neg', 'sub');
+      if (pe.note) rowsHtml += '<div class="pnl-note">' + esc(simple ? simpleViewText(pe.note) : pe.note) + '</div>';
+    });
+    rowsHtml += profitRow('월 순이익', (net < 0 ? '−' : '+') + fmt(Math.abs(net)) + '원', net >= 0 ? 'pos' : 'neg', 'total');
+    $('pnlRows').innerHTML = rowsHtml;
+
+    var warNoteEl = $('warNote');
+    if (warNoteEl) {
+      var wn = m.warSupport != null
+        ? ((m.warBasis || '') + ' · 캐시백/쿠폰 ' + fmt(m.cashback || 0) + '원 (공식 제외, 별도 참고)')
+        : ('이 달의 전쟁지원금은 정산 후 확정돼요 · 캐시백/쿠폰 ' + fmt(m.cashback || 0) + '원 (공식 제외, 별도 참고)');
+      warNoteEl.textContent = simple ? simpleViewText(wn) : wn;
+    }
+    var fnEl = $('profitFootnote');
+    if (fnEl) fnEl.textContent = simple ? simpleViewText(m.footnote || '') : (m.footnote || '');
   }
 
   function renderExpenses(store) {
@@ -1408,14 +1743,23 @@
     $(id).addEventListener('input', updateDeposit);
   });
 
-  // 일일 판매량 추이 유종 필터
-  var salesFilterEl = $('salesFilter');
-  if (salesFilterEl) {
-    salesFilterEl.addEventListener('click', function (e) {
+  // 일일 판매량 추이 유종 필터 (현황 카드 · 전체 보기 모달 공용)
+  ['salesFilter', 'salesAllFilter'].forEach(function (id) {
+    var host = $(id);
+    if (!host) return;
+    host.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-fuel]');
       if (!b) return;
       salesFilter = b.getAttribute('data-fuel') || 'total';
       renderSales(activeStore());
+    });
+  });
+
+  // v0.1.28: '전체 보기 ›' — 전체 기간 일일 판매량 모달
+  if ($('salesAllBtn')) {
+    $('salesAllBtn').addEventListener('click', function () {
+      renderSalesAll(activeStore());
+      openModal('salesAllModal');
     });
   }
 
@@ -1424,11 +1768,27 @@
     var b = e.target.closest('button[data-mode]');
     if (!b) return;
     var store = activeStore();
-    if (!store.profit) return;
+    if (!monthlyListFor(store).length) return;
     store.profitMode = b.dataset.mode;
     saveState();
     renderProfit(store);
   });
+
+  // v0.1.28: 월별 손익 넘겨보기 (◀ 2026년 11월 ▶)
+  function shiftProfitMonth(delta) {
+    var store = activeStore();
+    var list = monthlyListFor(store);
+    if (!list.length) return;
+    var idx = pickProfitMonthIndex(list);
+    var next = idx + delta;
+    if (next < 0 || next >= list.length) return;
+    profitMonthKey = list[next].key;
+    renderProfit(store);
+    var nav = $('profitMonthNav');
+    if (nav && nav.scrollIntoView) { try { nav.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { /* ignore */ } }
+  }
+  if ($('profitPrevBtn')) $('profitPrevBtn').addEventListener('click', function () { shiftProfitMonth(-1); });
+  if ($('profitNextBtn')) $('profitNextBtn').addEventListener('click', function () { shiftProfitMonth(1); });
 
   // 지출 편집
   $('expenseList').addEventListener('input', function (e) {
@@ -2701,6 +3061,8 @@
   /* ------------------------------------------------------------------ */
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
+  initViewMode();
+  applyViewModeDom();
   applyTheme();
   updateNet();
   renderStore();

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""김소장 PWA 앱 아이콘 생성 스크립트 — 3D 캐릭터 마스코트(2번 시안) 기반.
+"""김소장 PWA 앱 아이콘 생성 스크립트 — 3D 캐릭터 마스코트(김소장 L안 · 딥그린 배경) 기반.
 
 사용: python3 scripts/generate_icons.py [원본 PNG 경로]
-기본 원본: <workspace>/downloads/kimsojang_icon_2_mascot.png
-출력: icons/icon-512.png, icon-192.png, apple-touch-icon.png, favicon-32.png, icon-maskable-512.png
+기본 원본: <workspace>/downloads/kimsojang_char_l_both.png (v0.1.28 최종 선택)
+출력: icons/icon-512.png, icon-192.png, apple-touch-icon.png, favicon-32.png, icon-maskable-512.png,
+      staff-icon-512.png, staff-icon-192.png, staff-apple-touch-icon.png, staff-favicon-32.png
 """
 import sys
 from pathlib import Path
@@ -13,14 +14,20 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "icons"
 DEFAULT_SOURCES = [
+    ROOT.parent.parent / "downloads" / "kimsojang_char_l_both.png",
     ROOT.parent.parent / "downloads" / "kimsojang_icon_2_mascot.png",
     ROOT / "icons" / "source-mascot-1024.png",
 ]
+# v0.1.28: 앱(김소장) + 직원용 보관증(staff-*) 아이콘 모두 같은 캐릭터(김소장 L안 · 모자+가슴 이름)로 교체
 TARGETS = {
     "icon-512.png": 512,
     "icon-192.png": 192,
     "apple-touch-icon.png": 180,
     "favicon-32.png": 32,
+    "staff-icon-512.png": 512,
+    "staff-icon-192.png": 192,
+    "staff-apple-touch-icon.png": 180,
+    "staff-favicon-32.png": 32,
 }
 
 

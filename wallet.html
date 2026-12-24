@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>S-OIL 돌고래주유소 디지털 유류보관증 묶음</title>
+  <meta name="description" content="보관증 여러 장을 한 번에 보고 1장씩 꺼내 써요. (1회용 · 사용 후 자동 잠금)">
+  <meta name="robots" content="noindex">
+
+  <!-- 카톡·문자 링크 미리보기 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="S-OIL 돌고래주유소">
+  <meta property="og:title" content="S-OIL 돌고래주유소 디지털 유류보관증 묶음">
+  <meta property="og:description" content="보관증 여러 장을 한 번에 보고 1장씩 꺼내 써요. (1회용 · 사용 후 자동 잠금)">
+  <meta property="og:image" content="https://hesse1025-dotcom.github.io/kimsojang-pwa/icons/icon-512.png?v=3">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta name="twitter:card" content="summary">
+
+  <meta name="theme-color" content="#006F37">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3">
+
+  <style>
+    /* S-OIL 딥 그린(#006F37 / #008B45) + 옐로우 골드(#FFD200) — 손님 전용 묶음 지갑(10장 이상) */
+    :root {
+      color-scheme: light;
+      --bg: #EAF2EE;
+      --surface: #FFFFFF;
+      --text: #111614;
+      --muted: #58635D;
+      --faint: #849089;
+      --brand: #006F37;
+      --brand-2: #008B45;
+      --brand-soft: rgba(0, 111, 55, .10);
+      --gold: #FFD200;
+      --gold-ink: #063D22;
+      --bad: #C62828;
+      --bad-bg: rgba(198, 40, 40, .10);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo",
+        "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+    body { min-height: 100dvh; }
+    button { font: inherit; color: inherit; }
+    p { margin: 0; }
+    [hidden] { display: none !important; }
+
+    .page {
+      max-width: 420px;
+      margin: 0 auto;
+      padding: calc(16px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 상단 브랜드 */
+    .w-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 2px 2px 0;
+    }
+    .w-head img { width: 36px; height: 36px; border-radius: 9px; display: block; border: 1.5px solid rgba(6, 61, 34, .16); }
+    .w-head-title { display: flex; flex-direction: column; min-width: 0; }
+    .w-head-title strong { font-size: 17.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: #06351F; }
+    .w-head-title span { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+
+    /* 요약 카드 */
+    .w-summary {
+      background: linear-gradient(135deg, #008B45 0%, #006F37 58%, #00582B 100%);
+      border-radius: 20px;
+      padding: 16px 16px 15px;
+      color: #FFFFFF;
+      box-shadow: 0 12px 28px rgba(6, 61, 34, .22);
+    }
+    .w-summary-eyebrow { font-size: 11.5px; font-weight: 800; color: var(--gold); letter-spacing: .02em; }
+    .w-summary-top { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .w-summary-sub { font-size: 13.5px; font-weight: 700; color: rgba(255, 255, 255, .9); margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+    /* 안내(로딩·오류) */
+    .notice {
+      width: 100%;
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 26px 18px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #2A3A33;
+      line-height: 1.6;
+      box-shadow: 0 8px 24px rgba(6, 61, 34, .10);
+    }
+
+    /* 보관증 목록 */
+    .w-list { display: grid; gap: 8px; }
+    .w-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      background: var(--surface);
+      border: 1.5px solid rgba(6, 61, 34, .10);
+      border-radius: 16px;
+      padding: 11px 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(6, 61, 34, .07);
+      transition: transform .12s ease;
+    }
+    .w-item:active { transform: scale(.985); }
+    .w-item.is-used { opacity: .62; }
+    .w-item.is-cancelled { opacity: .55; }
+    .w-item-idx {
+      width: 30px; height: 30px; border-radius: 10px;
+      background: var(--brand-soft); color: var(--brand);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12.5px; font-weight: 900; flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .w-item-main { flex: 1; min-width: 0; }
+    .w-item-amount { font-size: 17px; font-weight: 900; letter-spacing: -0.02em; color: #08381F; font-variant-numeric: tabular-nums; }
+    .w-item-code { font-size: 13.5px; font-weight: 800; color: var(--muted); letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+    .w-item-status {
+      font-size: 11.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+      background: #E4F5EA; color: #006F37; flex-shrink: 0;
+    }
+    .w-item-status.s-used { background: #E9EDEB; color: #4A5550; }
+    .w-item-status.s-cancelled { background: var(--bad-bg); color: var(--bad); }
+    .w-item-arrow { color: var(--faint); font-size: 18px; font-weight: 700; flex-shrink: 0; }
+
+    .refresh-btn {
+      width: 100%;
+      min-height: 52px;
+      border: 0;
+      border-radius: 16px;
+      background: var(--brand);
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(6, 61, 34, .18);
+    }
+    .refresh-btn:active { transform: scale(.98); }
+    .refresh-btn:disabled { opacity: .55; cursor: default; }
+    .w-foot { text-align: center; font-size: 11.5px; color: var(--faint); font-weight: 600; }
+
+    /* 티켓 모달 */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(8, 16, 12, .55);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .sheet {
+      width: 100%; max-width: 420px; max-height: 92dvh; overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--bg);
+      border-radius: 22px 22px 0 0;
+      padding: 8px 14px calc(18px + env(safe-area-inset-bottom));
+      box-shadow: 0 -12px 44px rgba(0, 0, 0, .25);
+    }
+    .sheet-handle { width: 40px; height: 4px; border-radius: 99px; background: rgba(6, 61, 34, .18); margin: 4px auto 10px; }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .sheet-head h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+    .icon-btn { border: 0; background: var(--surface); color: var(--muted); width: 36px; height: 36px; border-radius: 99px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    .open-link {
+      display: block; text-align: center; margin-top: 10px;
+      font-size: 14px; font-weight: 800; color: var(--brand); text-decoration: none;
+      background: var(--surface); border-radius: 14px; padding: 13px 12px;
+    }
+
+    /* 쿠폰 티켓 (coupon.html과 동일한 모양) */
+    .ticket-host { width: 100%; display: flex; justify-content: center; padding: 2px 0; }
+    .ticket {
+      position: relative; width: 100%; max-width: 360px;
+      background: #FFFFFF; border-radius: 22px; overflow: hidden; color: #0F1B16; isolation: isolate;
+      box-shadow: 0 16px 36px rgba(6, 61, 34, .20), 0 2px 6px rgba(6, 61, 34, .10);
+    }
+    .ticket-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 15px 12px; background: linear-gradient(135deg, #008B45 0%, #006F37 58%, #00582B 100%); color: #FFFFFF; }
+    .ticket-brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .ticket-soil { font-size: 11px; font-weight: 900; letter-spacing: .04em; background: var(--gold); color: var(--gold-ink); border-radius: 5px; padding: 2px 5px; line-height: 1.25; flex-shrink: 0; }
+    .ticket-station { font-size: 14.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+    .ticket-kind { font-size: 10.5px; font-weight: 800; letter-spacing: .01em; color: var(--gold-ink); background: var(--gold); border-radius: 999px; padding: 3px 8px; white-space: nowrap; flex-shrink: 0; }
+    .ticket-body { padding: 17px 16px 8px; display: grid; justify-items: center; gap: 5px; text-align: center; }
+    .ticket-amount { display: flex; align-items: baseline; justify-content: center; gap: 3px; color: #08381F; }
+    .ticket-amount-num { font-size: 43px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .ticket-amount-unit { font-size: 20px; font-weight: 800; }
+    .ticket-qr { width: 188px; max-width: 76%; background: #FFFFFF; padding: 6px; border-radius: 12px; border: 1px solid #E1EDE6; margin-top: 5px; }
+    .ticket-qr svg { display: block; width: 100%; height: auto; }
+    .ticket-code { font-size: 31px; font-weight: 900; letter-spacing: .14em; padding-left: .14em; color: #06351F; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 3px; }
+    .ticket-status-row { margin: 1px 0 9px; }
+    .ticket-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 800; padding: 4px 12px; border-radius: 999px; }
+    .ticket-status.status-active { background: #E4F5EA; color: #006F37; }
+    .ticket-status.status-active::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #00A651; }
+    .ticket-status.status-used { background: #E9EDEB; color: #4A5550; }
+    .ticket-status.status-cancelled { background: var(--bad-bg); color: var(--bad); }
+    .ticket-perf { position: relative; height: 0; border-top: 2px dashed #C9DCD2; margin: 4px 14px 0; }
+    .ticket-perf .notch { position: absolute; top: -14px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); }
+    .ticket-perf .notch-l { left: -27px; }
+    .ticket-perf .notch-r { right: -27px; }
+    .ticket-foot { padding: 12px 18px 16px; display: grid; gap: 4px; }
+    .ticket-meta-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .ticket-meta-row .tm-k { flex-shrink: 0; color: var(--faint); font-weight: 700; }
+    .ticket-meta-row .tm-v { color: #1D2B25; font-weight: 700; text-align: right; }
+    .ticket-rule { margin-top: 5px; padding-top: 9px; border-top: 1px solid #EDF3EF; font-size: 11.5px; color: var(--faint); text-align: center; }
+    .ticket-veil { position: absolute; inset: 0; z-index: 2; pointer-events: none; display: none; }
+    .ticket[data-status="used"] .ticket-veil { display: block; background: rgba(96, 106, 101, .24); }
+    .ticket[data-status="cancelled"] .ticket-veil { display: block; background: rgba(120, 60, 60, .14); }
+    .ticket[data-status="used"] .ticket-body, .ticket[data-status="used"] .ticket-foot { opacity: .45; filter: grayscale(.45); }
+    .ticket[data-status="cancelled"] .ticket-body, .ticket[data-status="cancelled"] .ticket-foot { opacity: .55; filter: grayscale(.3); }
+    .ticket-stamp { display: none; position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%) rotate(-13deg); z-index: 3; font-size: 34px; font-weight: 900; letter-spacing: .08em; padding: 5px 16px; border-radius: 12px; border: 4px double currentColor; white-space: nowrap; pointer-events: none; background: rgba(255, 255, 255, .34); }
+    .ticket[data-status="used"] .ticket-stamp { display: block; color: rgba(198, 40, 40, .86); }
+    .ticket[data-status="cancelled"] .ticket-stamp { display: block; color: rgba(198, 40, 40, .84); }
+
+    @media (min-width: 600px) {
+      .modal-backdrop { align-items: center; padding: 20px; }
+      .sheet { border-radius: 22px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page" aria-label="S-OIL 돌고래주유소 디지털 유류보관증 묶음">
+    <div class="w-head">
+      <img src="icons/icon-192.png?v=3" alt="">
+      <div class="w-head-title">
+        <strong>돌고래주유소</strong>
+        <span>디지털 유류보관증 묶음</span>
+      </div>
+    </div>
+
+    <section id="summaryBox" class="w-summary" hidden aria-live="polite">
+      <div class="w-summary-eyebrow">보관증 묶음</div>
+      <div class="w-summary-top" id="wSummaryTop">—</div>
+      <div class="w-summary-sub" id="wSummarySub">—</div>
+    </section>
+
+    <p id="notice" class="notice" role="status" aria-live="polite">보관증 묶음을 불러오는 중…</p>
+
+    <div id="walletList" class="w-list" hidden></div>
+
+    <button id="refreshBtn" class="refresh-btn" type="button" disabled>새로고침</button>
+    <p class="w-foot">보관증을 누르면 쿠폰·QR이 열려요 · 1회용 · 사용 후 자동 잠금</p>
+  </main>
+
+  <!-- ===== 쿠폰 1장 보기 모달 ===== -->
+  <div class="modal-backdrop" id="ticketModal" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle" hidden>
+    <div class="sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="ticketModalTitle">디지털 유류보관증</h2>
+        <button class="icon-btn" id="ticketModalClose" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div id="ticketModalHost" class="ticket-host"></div>
+      <a id="ticketOpenLink" class="open-link" href="#" target="_blank" rel="noopener">쿠폰 페이지에서 크게 보기</a>
+    </div>
+  </div>
+
+  <script src="qrcode.js?v=1" defer></script>
+  <script src="wallet.js?v=1" defer></script>
+</body>
+</html>

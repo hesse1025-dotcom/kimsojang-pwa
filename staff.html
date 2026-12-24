@@ -12,13 +12,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="보관증">
   <meta name="format-detection" content="telephone=no">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/staff-apple-touch-icon.png?v=1">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/staff-favicon-32.png?v=1">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/staff-icon-192.png?v=1">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/staff-apple-touch-icon.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/staff-favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/staff-icon-192.png?v=2">
 
   <link rel="manifest" href="staff-manifest.json?v=1">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=6">
+  <link rel="stylesheet" href="staff.css?v=7">
 </head>
 <body>
   <header class="app-header">
@@ -104,6 +104,29 @@
             <input class="inp custom-amount-inp" type="text" id="customAmount" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="금액 입력 (원)" aria-label="직접입력 금액">
           </div>
           <div class="selected-amount" id="selectedAmount" aria-live="polite">50,000원</div>
+
+          <!-- v0.1.28: 장수(매수) — 1장 기본 · 2/5/10/20장 · 직접입력(1~50) -->
+          <div class="qty-block" id="qtyBlock">
+            <div class="qty-head">
+              <span class="qty-label">장수(매수)</span>
+              <span class="qty-hint">1~50장</span>
+            </div>
+            <div class="qty-grid" id="qtyGrid" role="group" aria-label="장수 선택">
+              <button type="button" data-qty="1" class="active">1장</button>
+              <button type="button" data-qty="2">2장</button>
+              <button type="button" data-qty="5">5장</button>
+              <button type="button" data-qty="10">10장</button>
+              <button type="button" data-qty="20">20장</button>
+              <button type="button" data-qty="custom">직접입력</button>
+            </div>
+            <div class="custom-qty" id="customQtyWrap" hidden>
+              <input class="inp custom-qty-inp" type="number" id="customQty" inputmode="numeric" min="1" max="50" step="1" placeholder="장수 직접입력 (1~50)" aria-label="직접입력 장수">
+            </div>
+            <div class="qty-total" id="qtyTotal" aria-live="polite">
+              <span class="qty-total-eq" id="qtyTotalEq">50,000원 × 1장</span>
+              <strong class="qty-total-sum" id="qtyTotalSum">총 50,000원</strong>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -119,7 +142,17 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">3. 결제 영수증 사진 <span class="opt-mark">선택</span></h2>
+              <h2 class="card-title">3. 손님 휴대폰 번호 <span class="opt-mark">선택</span></h2>
+            </div>
+          </div>
+          <input class="inp phone-inp" type="tel" id="customerPhone" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="010-0000-0000" aria-label="손님 휴대폰 번호 (선택)">
+          <p class="approval-hint" id="customerPhoneHint">비워 두면 링크·이미지로 직접 전달해요. 번호를 넣으면 알림톡 발송을 시도해요.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">4. 결제 영수증 사진 <span class="opt-mark">선택</span></h2>
             </div>
           </div>
           <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
@@ -146,18 +179,53 @@
         <button class="btn btn-primary btn-block big-btn" id="issueBtn" type="button" disabled>보관증 발급</button>
       </div>
 
-      <!-- ---------- 1-결과) 발급 완료 — 손님 전달용 쿠폰 ---------- -->
+      <!-- ---------- 1-결과) 발급 완료 — 1장: 기존 티켓 그대로 / 2~9장: 개별 쿠폰 이미지 / 10장+: 묶음 지갑 링크 ---------- -->
       <div id="issuedPanel" class="panel" hidden>
-        <div id="issuedTicket" class="ticket-host"></div>
-        <p class="issued-meta" id="issuedMeta"></p>
-        <div class="issued-actions">
-          <button class="btn btn-primary btn-block big-btn" id="shareBtn" type="button">쿠폰 이미지 공유</button>
-          <div class="issued-sub-row">
-            <button class="btn btn-secondary" id="savePngBtn" type="button">이미지 저장</button>
-            <button class="btn btn-secondary" id="smsBtn" type="button">쿠폰 링크 문자</button>
-            <button class="btn btn-secondary" id="copyBtn" type="button">링크 복사</button>
+        <div id="issuedSingle">
+          <div id="issuedTicket" class="ticket-host"></div>
+          <p class="issued-meta" id="issuedMeta"></p>
+          <div class="issued-actions">
+            <button class="btn btn-primary btn-block big-btn" id="shareBtn" type="button">쿠폰 이미지 공유</button>
+            <div class="issued-sub-row">
+              <button class="btn btn-secondary" id="savePngBtn" type="button">이미지 저장</button>
+              <button class="btn btn-secondary" id="smsBtn" type="button">쿠폰 링크 문자</button>
+              <button class="btn btn-secondary" id="copyBtn" type="button">링크 복사</button>
+            </div>
           </div>
         </div>
+
+        <!-- 2~9장: 기프티콘처럼 개별 초록색 쿠폰 (좌우/그리드 선택 + 장별 쿠폰 이미지 공유) -->
+        <div id="issuedMulti" hidden>
+          <div class="issued-summary" id="issuedMultiSummary"></div>
+          <div class="layout-toggle seg" id="issuedLayoutToggle" role="group" aria-label="보기 방식">
+            <button type="button" data-layout="grid" class="active">그리드</button>
+            <button type="button" data-layout="row">좌우</button>
+          </div>
+          <div class="issued-grid grid" id="issuedMultiList"></div>
+          <p class="issued-meta" id="issuedMultiMeta"></p>
+        </div>
+
+        <!-- 10장 이상: 묶음 지갑 링크 (wallet.html?batch=BATCH_ID) -->
+        <div id="issuedWallet" hidden>
+          <div class="card wallet-link-card">
+            <div class="wallet-link-head">
+              <span class="wallet-link-icon" aria-hidden="true">🎫</span>
+              <div>
+                <strong class="wallet-link-title">묶음 지갑 링크</strong>
+                <p class="quiet" id="walletSummary">—</p>
+              </div>
+            </div>
+            <a class="wallet-link-url" id="walletLink" href="#" target="_blank" rel="noopener"></a>
+            <div class="issued-sub-row wallet-share-row">
+              <button class="btn btn-primary" id="walletShareBtn" type="button">지갑 링크 공유</button>
+              <button class="btn btn-secondary" id="walletCopyBtn" type="button">링크 복사</button>
+              <button class="btn btn-secondary" id="walletCopyMsgBtn" type="button">링크 문자</button>
+            </div>
+            <p class="footnote">손님은 링크만 누르면 PIN 없이 보관증 20장을 한 번에 보고 1장씩 꺼내 쓸 수 있어요.</p>
+          </div>
+        </div>
+
+        <p class="sms-status" id="smsStatus" role="status" hidden></p>
         <button class="btn btn-secondary btn-block" id="newIssueBtn" type="button">＋ 새 보관증 발급</button>
       </div>
 
@@ -322,6 +390,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=10" defer></script>
+  <script src="staff.js?v=11" defer></script>
 </body>
 </html>

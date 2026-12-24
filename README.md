@@ -16,6 +16,7 @@
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
 | `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.21)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리**·**취소 요청**을 제공. **주민호·안소현 관리자**에게만 **관리자 마감** 탭이 추가로 보인다 |
 | `staff-manifest.json` | 직원용 보관증 PWA 매니페스트 (`start_url: ./staff.html`, 이름 「김소장 보관증 — 직원용」) |
+| `wallet.html` · `wallet.js` | **손님 묶음 지갑 (v0.1.28)** — `wallet.html?batch=BATCH_ID` (10장 이상 묶음 발급용). PIN 없이 요약(`보관증 N장 · 남음 N / 사용 N`)과 목록을 보고 1장씩 초록 쿠폰+QR을 연다 |
 | `qrcode.js` | 오프라인 QR 코드 생성기 (qrcode-generator v2.0.4, MIT, Kazuhiko Arase) — 외부 CDN 의존 없음 |
 | `icons/staff-*` | 직원용 보관증 아이콘 (192/512/apple-touch/32) — S-OIL 딥그린 + 노란「보관증」티켓 |
 | `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `icons/favicon-32.png`, `icons/icon-maskable-512.png` | '김소장' 3D 캐릭터 마스코트 앱 아이콘 (Lanczos 리사이즈·언샤프 보정) |
@@ -105,6 +106,17 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.28 업데이트 (2026-12-24) — 안소현님 전용 보기(`?mode=s`) · 월별 손익 넘겨보기 · 장수(매수)/손님 번호 · 묶음 지갑 · 새 앱 아이콘
+
+- **안소현님 전용 보기 `?mode=s`**: `https://hesse1025-dotcom.github.io/kimsojang-pwa/?mode=s`로 한 번 열면 `localStorage['ksj_view_mode'] = 's'`로 저장돼 **홈 화면 아이콘(기본 URL)으로 다시 열어도 유지**된다(대표님은 `?mode=full`로 해제, 기본값 전체 표시). `mode=s`에서는 `손익·지출` 탭에서 **전쟁지원금·장려금 관련 DOM(통계 카드 `#statWarCard`·`#warRefBox`·판매장려금 행·각주 문구·예정액)을 아예 렌더링하지 않는다**(어느 달을 골라도 동일, 화면·URL에 `숨김`/`전쟁지원금`/`제외` 같은 단어 없음). 순이익 숫자는 그대로이고, 장려금 줄 대신 `유류 차익 · 기타 수익 합계` 한 줄로 합쳐 보여 준다. 다른 탭(현황·주문·입금·보관증·설정)은 동일.
+- **`손익·지출` 월별 넘겨보기 (`◀ 2026년 11월 ▶`)**: `data/live.json`의 `dolgorae.monthlyPnL` 배열로 확장(기존 `store.profit` 필드 하위 호환 유지). `2026-11`(확정 — POS 정밀 순이익 `−135,490원`, 전쟁지원금 예상 `26,064,840원` 그대로), `2026-12`(정산 예정 · 매월 7일 — 확인된 예정 지출 **동양서비스 세차기 수선비 8,906,700원 (청구 · 2026-12-24 세금계산서, 공급가 8,097,000 + VAT 809,700)** 반영, 매출·매입·순이익은 `집계 중`으로 표시하고 추정하지 않음). 월을 넘기면 카드 내용·합계·지출 목록이 즉시 전환된다(기본 표시는 최근 확정월 = 2026년 11월).
+- **직원 `발급` 화면 (`staff.html`·`staff.js`) — 장수(매수) · 손님 휴대폰 번호(선택)**: `1. 결제 금액` 아래 장수 스텝퍼 `1장(기본)·2장·5장·10장·20장·직접입력(1~50)` + 자동 합계(`50,000원 × 20장 → 총 1,000,000원`). `2. 카드 승인번호 뒷 4자리` → **`3. 손님 휴대폰 번호(선택)`**(010 자동 포맷) → `4. 결제 영수증 사진(선택)` 순서. 발급 완료 화면은 장수에 따라 갈린다 — **1장**: 기존 티켓 그대로, **2~9장**: 기프티콘처럼 개별 초록색 쿠폰 카드(그리드/좌우 전환 + 장별 `쿠폰 이미지 공유`·`이미지 저장`), **10장 이상**: 묶음 지갑 링크(`wallet.html?batch=BATCH_ID`) 표시 + 공유·복사·문자. 손님 번호를 넣으면 발급 후 알림톡 발송 상태(`sent`/`pending_approval`/`failed`)를 한 줄로 안내한다.
+- **묶음 지갑 `wallet.html` / `wallet.js` (10장 이상용)**: `wallet.html?batch=BATCH_ID` — PIN 없이 열면 **`보관증 20장 · 남음 20 / 사용 0`** 요약 + 총액·남은 금액, 1장씩 누르면 초록색 쿠폰 + QR 모달(`쿠폰 페이지에서 크게 보기` → `coupon.html?code=…`). 10초 자동 갱신, 공개 API `GET /api/voucher/batch/:batchId`는 공개 필드만 반환.
+- **현황 탭 `일일 판매량 추이` — 최근 7일만 + `전체 보기 ›`**: 카드에는 최근 7일치만 표시하고, 카드 오른쪽 `전체 보기 ›` 버튼을 누르면 전체 기간 일일 판매량 모달이 열려 스크롤로 과거 전체 내역을 본다(유종 필터·드럼/리터 기준 그대로).
+- **새 앱 아이콘**: `downloads/kimsojang_char_l_both.png`(딥그린 배경 · 아이보리/골드 유니폼 · 모자+가슴 `김소장`)로 `icons/` 9개 파일 전부 교체(LANCZOS, maskable 512 포함) + `scripts/generate_icons.py` 기본 원본 변경. `index.html` 좌측 상단 `S-OIL` 텍스트 배지를 `icons/icon-192.png?v=3`(38px, 둥근 모서리 10px)로 교체하고 두 번째 줄은 현재 업장 이름(`돌고래주유소`)으로 표시. 모든 아이콘 참조 캐시버스터 `?v=3`(staff 아이콘 `?v=2`), `og:image`에도 `?v=3`.
+- **캐시**: `APP_VERSION = 'v0.1.28'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.28'`, 쿼리 버전 `styles.css?v=26` · `app.js?v=29` · `staff.css?v=7` · `staff.js?v=11` · `wallet.js?v=1`, `APP_SHELL`에 `wallet.html`·`wallet.js?v=1` 추가(오프라인 폴백도 wallet.html 분기).
+- **Worker API (v0.1.28)**: `POST /api/voucher/issue`에 `count`(1~50)·`customerPhone`(선택) 추가, `GET /api/voucher/batch/:batchId` 공개 조회 추가, `SOLAPI_API_KEY`/`SOLAPI_API_SECRET` Worker Secret + `SOLAPI_PFID`·`SOLAPI_TEMPLATE_ID`·`SOLAPI_ENABLED=false` vars. 실제 알림톡 발송·충전은 하지 않음(코드만 준비).
+
 ### v0.1.27 업데이트 (2026-12-24) — 보관증 화면 유종 UI 제거
 
 - **직원 화면 (`staff.html` · `staff.js`)**: `발급` 화면의 `2. 유종` 카드(경유·휘발유·금액권 버튼)를 제거하고 `2. 카드 승인번호 뒷 4자리`·`3. 결제 영수증 사진`으로 번호를 다시 매겼다. 발급 완료·사용 조회 티켓(HTML)과 PNG 캔버스 티켓에서 유종 배지를 빼고 금액을 정확히 중앙 정렬(캔버스 높이 512/532 → 488/508), `shareText(v)`는 `100,000원`만( `· 경유` 제거), `오늘 내 내역`·`취소 요청` 요약·`마감 확인` 발급 목록에서도 유종 표시를 뺐다.
@@ -172,10 +184,11 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | POST | `/api/admin/push` | 관리자: Web Push 발송 (VAPID ES256 + RFC 8291 aes128gcm) |
 | GET | `/api/voucher/staff` | 직원 이름 + `pinSet` 여부만 (공개) |
 | GET | `/api/voucher/public/:code` | **공개(v0.1.26)**: 손님 쿠폰 페이지용 — 6자리 숫자 코드만, `code`·`fuel`·`amount`·`status`·`issuedAt`·`usedAt`·`cancelledAt` 공개 필드만 반환. IP/코드 5분 20회 오조회 429 |
+| GET | `/api/voucher/batch/:batchId` | **공개(v0.1.28)**: 묶음 지갑(`wallet.html?batch=`)용 — `vouchers[{code,amount,status,issuedAt,usedAt,cancelledAt}]` + `summary` + `batchId`. 직원·승인번호·전화번호 미포함. IP/배치 5분 20회 오조회 429 |
 | POST | `/api/voucher/staff/set-pin` | 최초 1회 본인 4자리 PIN 설정 + 로그인 토큰 발급 |
 | POST | `/api/voucher/staff/login` | 이름 + PIN → 7일 직원 세션 (5회 실패 15분 잠금) |
 | POST | `/api/voucher/admin/login` | 대표님 PIN → 7일 admin 세션 |
-| POST | `/api/voucher/issue` · `/api/voucher/use` · `/api/voucher/lookup` · `/api/voucher/receipt` | 직원·대표: 발급·사용완료·조회·영수증 (모두 인증 필수, 사용완료는 409 중복 차단). 발급은 `approvalLast4`(숫자 4자리) 필수, `photo`(JPEG base64)는 선택 |
+| POST | `/api/voucher/issue` · `/api/voucher/use` · `/api/voucher/lookup` · `/api/voucher/receipt` | 직원·대표: 발급·사용완료·조회·영수증 (모두 인증 필수, 사용완료는 409 중복 차단). 발급은 `approvalLast4`(숫자 4자리) 필수, `photo`(JPEG base64)는 선택. **v0.1.28**: `count`(1~50, 기본 1)·`customerPhone`(010XXXXXXXX, 선택) 선택 입력 → `vouchers[]`·`batchId`·`smsStatus` 반환 |
 | POST | `/api/voucher/request-cancel` | **직원 세션 토큰 전용(v0.1.20)**: `{code, reason}` — active 보관증에 `cancelRequested:true` 기록 + 대표님 폰 Web Push 즉시 발송 |
 | GET | `/api/voucher/closing/preview` | **관리자(주민호·안소현) 또는 대표님 전용(v0.1.21)**: 직전 마감 이후 구간의 발행·사용·취소·순증감·현재 미사용 잔액 미리보기. 일반 직원 403 `manager_only` |
 | POST | `/api/voucher/closing/commit` | **관리자 또는 대표님 전용(v0.1.21)**: `{note?}` → DO에서 원자적으로 마감 스냅샷 저장(`closedBy` 서버 세션명 강제) + `lastClosedAt=periodEnd` |

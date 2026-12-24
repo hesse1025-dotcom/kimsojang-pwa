@@ -1,24 +1,26 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.27 (2026-12-24 보관증 화면 유종 선택·배지 UI 제거 — Worker API·데이터 변경 없음) */
+   캐시 v0.1.28 (2026-12-24 월별 손익 넘겨보기·?mode=s 전용 보기·장수/손님 번호 발급·묶음 지갑 wallet·일일 판매량 전체 보기) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.27';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.28';
 var APP_SHELL = [
   './',
   './index.html',
   './coupon.html',
   './coupon.js?v=3',
+  './wallet.html',
+  './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=25',
-  './app.js?v=28',
+  './styles.css?v=26',
+  './app.js?v=29',
   './manifest.json',
-  './icons/apple-touch-icon.png?v=2',
-  './icons/favicon-32.png?v=2',
-  './icons/icon-192.png?v=2',
-  './icons/icon-512.png?v=2',
-  './icons/icon-maskable-512.png?v=2',
+  './icons/apple-touch-icon.png?v=3',
+  './icons/favicon-32.png?v=3',
+  './icons/icon-192.png?v=3',
+  './icons/icon-512.png?v=3',
+  './icons/icon-maskable-512.png?v=3',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './icons/icon-192.png',
@@ -84,8 +86,10 @@ self.addEventListener('fetch', function (event) {
         } catch (err) { /* ignore */ }
         return res;
       }).catch(function () {
-        // 오프라인: 손님 쿠폰 페이지는 쿠폰 셸로, 나머지는 앱 셸로 폴백
-        var fallback = /\/coupon\.html$/.test(url.pathname) ? './coupon.html' : './index.html';
+        // 오프라인: 손님 쿠폰 페이지는 쿠폰 셸로, 묶음 지갑 페이지는 지갑 셸로, 나머지는 앱 셸로 폴백
+        var fallback = /\/coupon\.html$/.test(url.pathname) ? './coupon.html'
+          : /\/wallet\.html$/.test(url.pathname) ? './wallet.html'
+          : './index.html';
         return caches.match(fallback).then(function (cached) {
           return cached || caches.match('./index.html') || caches.match('./');
         });
