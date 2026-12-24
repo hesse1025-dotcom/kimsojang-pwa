@@ -17,10 +17,10 @@
        저장하므로, 기존에 설치한 아이콘은 삭제 후 다시 추가해야 반영된다.) -->
   <meta name="apple-mobile-web-app-title" content="김소장">
   <meta name="format-detection" content="telephone=no">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
-  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3">
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=3">
 
   <!-- PWA manifest & theme (모든 경로는 상대 경로: GitHub Pages 서브패스에서도 동작) -->
   <link rel="manifest" href="manifest.json?v=2">
@@ -36,10 +36,10 @@
   <header class="app-header">
     <div class="app-header-inner">
       <div class="brand">
-        <span class="soil-badge" aria-hidden="true">S-OIL</span>
+        <img class="brand-icon" src="icons/icon-192.png?v=3" alt="" width="38" height="38">
         <div class="brand-text">
           <h1>김소장</h1>
-          <p>S-OIL 주유소 관리</p>
+          <p id="brandStoreName">돌고래주유소</p>
         </div>
       </div>
       <div class="net-pill" id="netPill" role="status" aria-live="polite">
@@ -90,7 +90,10 @@
               <h2 class="card-title">일일 판매량 추이</h2>
               <p class="quiet">14시 기준 · 드럼</p>
             </div>
-            <span class="quiet sales-updated" id="salesUpdated">—</span>
+            <div class="sales-head-actions">
+              <span class="quiet sales-updated" id="salesUpdated">—</span>
+              <button class="chip-btn sales-all-btn" id="salesAllBtn" type="button">전체 보기 ›</button>
+            </div>
           </div>
 
           <div id="salesBody">
@@ -137,7 +140,7 @@
             </div>
             <div class="sales-chart" id="salesChart" role="img" aria-label="일일 판매량 추이 막대 차트"></div>
 
-            <h3 class="sub-title">일자별 판매량 <span class="quiet">최신순 · 1드럼 = 200L</span></h3>
+            <h3 class="sub-title">일자별 판매량 <span class="quiet">최근 7일 · 최신순 · 1드럼 = 200L</span></h3>
             <div class="sales-list">
               <div class="sales-list-head" aria-hidden="true">
                 <span>날짜</span><span id="salesHeadQty">판매량 (드럼)</span><span>7일 평균 대비</span>
@@ -214,12 +217,21 @@
           <div class="card-head">
             <div>
               <h2 class="card-title" id="profitMonthLabel">2026년 11월 월별 손익</h2>
-              <p class="quiet">POS 실측 기준 · 부가세 반영 공식</p>
+              <p class="quiet" id="profitStatusNote">POS 실측 기준 · 부가세 반영 공식</p>
             </div>
             <div class="seg" id="profitModeSeg" role="group" aria-label="손익 계산 기준">
               <button type="button" class="active" data-mode="pos">POS 정밀</button>
               <button type="button" data-mode="opinet">오피넷 공식</button>
             </div>
+          </div>
+
+          <div class="month-nav" id="profitMonthNav" role="group" aria-label="손익 월 이동">
+            <button class="month-nav-btn" type="button" id="profitPrevBtn" aria-label="이전 달" disabled>◀</button>
+            <div class="month-nav-center">
+              <strong class="month-nav-label" id="profitMonthNavLabel">2026년 11월</strong>
+              <span class="month-status" id="profitStatusLine">확정</span>
+            </div>
+            <button class="month-nav-btn" type="button" id="profitNextBtn" aria-label="다음 달">▶</button>
           </div>
 
           <div id="profitBody">
@@ -242,8 +254,8 @@
                 <span class="stat-label">재고 감소 보정</span>
                 <strong id="statStock">14,611 L</strong>
               </div>
-              <div class="stat stat-hl">
-                <span class="stat-label">전쟁지원금 (별도)</span>
+              <div class="stat stat-hl" id="statWarCard">
+                <span class="stat-label" id="statWarLabel">전쟁지원금 (별도)</span>
                 <strong id="statWar">2,606만</strong>
               </div>
             </div>
@@ -258,7 +270,7 @@
 
             <div class="pnl-list" id="pnlRows"></div>
 
-            <div class="ref-box">
+            <div class="ref-box" id="warRefBox">
               <strong>공식 제외 · 별도 참고</strong>
               <p id="warNote"></p>
             </div>
@@ -285,7 +297,7 @@
             <button class="btn btn-secondary" type="button" id="addExpenseBtn">＋ 항목 추가</button>
             <button class="btn btn-secondary" type="button" id="resetExpensesBtn">기본값 복원</button>
           </div>
-          <p class="footnote">순이익 = (유류 차익 + 판매장려금 − 카드수수료) ÷ 1.1 − 월 고정지출. 지출은 ÷1.1 하지 않고 그대로 차감해요.</p>
+          <p class="footnote" id="expenseFootnote">순이익 = (유류 차익 + 판매장려금 − 카드수수료) ÷ 1.1 − 월 고정지출. 지출은 ÷1.1 하지 않고 그대로 차감해요.</p>
         </div>
       </section>
 
@@ -800,8 +812,33 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 일일 판매량 전체 내역 (현황 탭 '전체 보기 ›') ===== -->
+  <div class="modal-backdrop" id="salesAllModal" role="dialog" aria-modal="true" aria-labelledby="salesAllTitle" hidden>
+    <div class="sheet sales-all-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="salesAllTitle">일일 판매량 전체 내역</h2>
+        <button class="icon-btn" type="button" data-close="salesAllModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="sheet-desc" id="salesAllSummary">—</p>
+      <div class="sales-filter" id="salesAllFilter" role="group" aria-label="유종 선택">
+        <button type="button" class="active" data-fuel="total">전체</button>
+        <button type="button" data-fuel="diesel"><span class="fuel-dot fuel-diesel" aria-hidden="true"></span>경유</button>
+        <button type="button" data-fuel="gasoline"><span class="fuel-dot fuel-gasoline" aria-hidden="true"></span>휘발유</button>
+        <button type="button" data-fuel="premium"><span class="fuel-dot fuel-premium" aria-hidden="true"></span>고급</button>
+        <button type="button" data-fuel="kerosene"><span class="fuel-dot fuel-kerosene" aria-hidden="true"></span>등유</button>
+      </div>
+      <div class="sales-list">
+        <div class="sales-list-head" aria-hidden="true">
+          <span>날짜</span><span id="salesAllHeadQty">판매량 (드럼)</span><span>7일 평균 대비</span>
+        </div>
+        <div class="sales-all-list" id="salesAllRows"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=28" defer></script>
+  <script src="app.js?v=29" defer></script>
 </body>
 </html>

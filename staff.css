@@ -718,6 +718,129 @@ h1, h2, h3, p { margin: 0; }
 .issued-sub-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .issued-sub-row .btn { min-height: 44px; padding: 8px 4px; font-size: 13.5px; white-space: nowrap; }
 
+
+/* ---------- v0.1.28: 장수(매수) · 손님 번호 · 개별 쿠폰 · 묶음 지갑 ---------- */
+.qty-block { margin-top: 13px; }
+.qty-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.qty-label { font-size: 14px; font-weight: 800; color: var(--text); }
+.qty-hint { font-size: 12px; font-weight: 700; color: var(--faint); }
+.qty-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.qty-grid button {
+  appearance: none;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 13px;
+  min-height: 46px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .12s ease;
+}
+.qty-grid button:active { transform: scale(.96); }
+.qty-grid button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.custom-qty { margin-top: 9px; }
+.custom-qty-inp { text-align: right; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.qty-total {
+  margin-top: 11px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.qty-total-eq { font-size: 13.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.qty-total-sum { font-size: 22px; font-weight: 900; letter-spacing: -0.02em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.qty-total.is-invalid .qty-total-sum { color: var(--bad); }
+
+.phone-inp { text-align: center; font-size: 20px; font-weight: 800; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.phone-inp.is-ok { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+
+/* 발급 완료 — 2~9장 개별 쿠폰 */
+.issued-summary {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 13px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.layout-toggle { margin-bottom: 10px; }
+.issued-grid { display: grid; gap: 10px; }
+.issued-grid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.issued-grid.row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.issued-grid.row .cq-card { flex: 0 0 76%; scroll-snap-align: center; }
+.cq-card {
+  background: #FFFFFF;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(6, 61, 34, .14), 0 1px 3px rgba(6, 61, 34, .10);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cq-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 9px;
+  background: linear-gradient(135deg, #008B45 0%, #006F37 58%, #00582B 100%);
+  color: #FFFFFF;
+}
+.cq-soil { font-size: 9.5px; font-weight: 900; background: var(--gold); color: var(--gold-ink); border-radius: 4px; padding: 1px 4px; line-height: 1.25; flex-shrink: 0; }
+.cq-station { font-size: 12px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cq-idx { margin-left: auto; font-size: 10.5px; font-weight: 800; background: rgba(255, 255, 255, .22); border-radius: 999px; padding: 1px 6px; flex-shrink: 0; }
+.cq-amount { display: flex; align-items: baseline; justify-content: center; gap: 2px; padding: 9px 6px 2px; color: #08381F; }
+.cq-amount strong { font-size: 24px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cq-amount span { font-size: 13px; font-weight: 800; }
+.cq-qr { width: 108px; max-width: 72%; margin: 4px auto 2px; padding: 4px; border: 1px solid #E1EDE6; border-radius: 10px; background: #fff; }
+.cq-qr svg { display: block; width: 100%; height: auto; }
+.cq-code { text-align: center; font-size: 20px; font-weight: 900; letter-spacing: .1em; padding-left: .1em; color: #06351F; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.cq-actions { display: grid; gap: 5px; padding: 8px 8px 10px; margin-top: auto; }
+.cq-actions .btn { min-height: 38px; padding: 6px 4px; font-size: 12.5px; border-radius: 11px; white-space: nowrap; }
+.issued-grid.row .cq-qr { width: 128px; }
+.issued-grid.row .cq-amount strong { font-size: 30px; }
+
+/* 10장 이상 묶음 지갑 링크 */
+.wallet-link-card { padding: 14px 14px 12px; border-radius: 18px; }
+.wallet-link-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.wallet-link-icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
+.wallet-link-title { font-size: 16.5px; font-weight: 800; display: block; }
+.wallet-link-url {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 11px;
+  padding: 9px 10px;
+  word-break: break-all;
+  text-decoration: none;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+.wallet-share-row { grid-template-columns: 1.3fr 1fr 1fr; }
+.wallet-share-row .btn { min-height: 46px; font-size: 13.5px; }
+
+.sms-status {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.45;
+}
+.sms-status.is-ok { background: var(--good-bg); color: var(--good); }
+.sms-status.is-bad { background: var(--bad-bg); color: var(--bad); }
+
 @media (max-width: 350px) {
   .ticket-amount-num { font-size: 36px; }
   .ticket-code { font-size: 27px; }
