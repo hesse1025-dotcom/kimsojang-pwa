@@ -1,15 +1,15 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.20 (2026-12-24 카드 승인번호 뒷 4자리 필수 · 영수증 사진 선택 · 직원 취소 요청/대표님 승인·반려 · 직원 세션 7일) */
+   캐시 v0.1.20-2 (2026-12-24 iOS PWA 하단 탭바 수정: flex-column 셸 + .wrap 내부 스크롤, fixed 탭바 제거) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.20';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.20-2';
 var APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=19',
-  './app.js?v=23',
+  './styles.css?v=20',
+  './app.js?v=24',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',

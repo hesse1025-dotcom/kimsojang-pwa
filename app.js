@@ -583,7 +583,10 @@
     });
     try { sessionStorage.setItem('kimsojang.tab', name); } catch (err) { /* ignore */ }
     if (name === 'voucher') loadVoucherTab();
-    window.scrollTo(0, 0);
+    // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
+    var scroller = document.querySelector('.wrap');
+    if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
+    else window.scrollTo(0, 0);
   }
   document.querySelectorAll('.nav-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { activateTab(btn.dataset.tab); });

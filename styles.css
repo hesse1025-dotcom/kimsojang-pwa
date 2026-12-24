@@ -77,7 +77,21 @@ html, body {
   overflow-wrap: break-word;
 }
 
-body { min-height: 100dvh; }
+/* ---------- 앱 셸: flex-column 고정 레이아웃 (v0.1.20 iOS PWA 하단 탭바 수정) ----------
+   iOS 홈 화면 PWA에서 position: fixed 하단 탭바가 스크롤 중 화면 가운데로 떠 블리던 문제를 막기 위해
+   bottom-nav를 fixed가 아닌 flex-column의 맨 아래(flex-shrink:0) 자식으로 두고, .wrap만 내부 스크롤한다.
+   html/body에는 transform·filter·backdrop-filter·will-change·contain 을 넣지 않는다. */
+html, body { height: 100%; }
+html { overflow: hidden; overscroll-behavior: none; }
+body {
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 
 button, input, select { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; }
@@ -161,11 +175,18 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- 레이아웃 ---------- */
 .wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 12px 14px calc(92px + env(safe-area-inset-bottom));
+  padding: 12px 14px calc(20px + env(safe-area-inset-bottom));
   padding-left: calc(14px + env(safe-area-inset-left));
   padding-right: calc(14px + env(safe-area-inset-right));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 main { display: block; }
 
@@ -861,12 +882,13 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .step-list li strong { display: block; font-size: 14px; }
 .step-list li span { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 
-/* ---------- 하단 고정 5탭 네비게이션 (v0.1.19 보관증 탭 추가) ---------- */
+/* ---------- 하단 5탭 네비게이션 (v0.1.19 추가, v0.1.20 flex 끝에 고정) ----------
+   position: fixed를 쓰지 않는다: body(flex column)의 마지막 자식으로 스크롤 영역(.wrap) 밖에 있어
+   스크롤 위치와 무관하게 항상 화면 맨 아래에 붙는다. 좌우·상단 fixed 규칙 없음. */
 .bottom-nav {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
   z-index: 40;
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -1370,9 +1392,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 @media (min-width: 760px) {
   .wrap { padding-bottom: 18px; }
   .bottom-nav {
-    position: static;
     max-width: 430px;
-    margin: 0 auto 18px;
+    margin: 16px auto 18px;
     border: 1px solid var(--line);
     border-radius: 18px;
     padding: 6px;
