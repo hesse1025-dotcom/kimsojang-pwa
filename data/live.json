@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "description": "김소장 PWA 실시간 동기화 데이터 — 하이레벨 재고·오피넷 유가·e-Biz 여신·주문·입고. 공개 저장소이므로 계좌번호·사업자번호·전화번호·비밀번호·실제 주문/배차번호는 포함하지 않는다.",
   "dolgorae": {
-    "updated": "12/24 11:10",
-    "syncedAt": "2026-12-24T11:18:00+09:00",
+    "updated": "12/24 14:18",
+    "syncedAt": "2026-12-24T14:20:00+09:00",
     "tanks": [
       {
         "id": "T1",
         "label": "경유주",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 39085,
+        "vol": 36004,
         "cap": 50000
       },
       {
@@ -18,7 +18,7 @@
         "label": "휘발주",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 45881,
+        "vol": 43902,
         "cap": 50000
       },
       {
@@ -26,7 +26,7 @@
         "label": "고급",
         "fuel": "premium",
         "role": "premium",
-        "vol": 10680,
+        "vol": 10342,
         "cap": 50000
       },
       {
@@ -42,7 +42,7 @@
         "label": "휘발",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 28088,
+        "vol": 27400,
         "cap": 50000
       },
       {
@@ -50,7 +50,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 11053,
+        "vol": 10290,
         "cap": 50000
       },
       {
@@ -58,15 +58,15 @@
         "label": "등유",
         "fuel": "kerosene",
         "role": "kerosene",
-        "vol": 7584,
+        "vol": 7492,
         "cap": 50000
       }
     ],
     "dailyAvg": {
-      "diesel": 21582,
-      "gasoline": 15792,
-      "premium": 1422,
-      "kerosene": 441
+      "diesel": 21740,
+      "gasoline": 15686,
+      "premium": 1508,
+      "kerosene": 537
     },
     "dailySalesHistory": [
       {
@@ -140,6 +140,15 @@
         "premium": 1102,
         "kerosene": 606,
         "total": 38869
+      },
+      {
+        "date": "2026-12-24",
+        "period": "12/23 14:12 → 12/24 14:18",
+        "diesel": 23430,
+        "gasoline": 13890,
+        "premium": 1753,
+        "kerosene": 977,
+        "total": 40050
       }
     ],
     "prices": {
