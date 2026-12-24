@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.20';
+  var APP_VERSION = 'v0.1.21';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -1986,7 +1986,10 @@
     items: [], summary: null, todayKst: null,
     loaded: false, loading: false, error: null,
     staffFilter: 'all', statusFilter: 'all',
-    staffInfo: null, resetBusy: null
+    staffInfo: null, resetBusy: null,
+    // v0.1.21: 관리자 마감 정산
+    closingPreview: null, closingHistory: [], closingLoaded: false,
+    closingLoading: false, closingError: null, closingSubmitting: false
   };
 
   function loadVoucherToken() {
@@ -2020,6 +2023,12 @@
     voucherState.summary = null;
     voucherState.loaded = false;
     voucherState.error = null;
+    voucherState.closingPreview = null;
+    voucherState.closingHistory = [];
+    voucherState.closingLoaded = false;
+    voucherState.closingLoading = false;
+    voucherState.closingError = null;
+    voucherState.closingSubmitting = false;
     try { localStorage.removeItem(VOUCHER_TOKEN_KEY); } catch (err) { /* ignore */ }
   }
 
@@ -2088,10 +2097,14 @@
     var unlocked = !!voucherState.token;
     lockCard.hidden = unlocked;
     $('voucherSummaryCard').hidden = !unlocked;
+    $('voucherClosingCard').hidden = !unlocked;
+    $('voucherClosingHistoryCard').hidden = !unlocked;
     $('voucherListCard').hidden = !unlocked;
     $('voucherStaffCard').hidden = !unlocked;
     if (!unlocked) { updateVoucherReqBadge(); return; }
     renderVoucherSummary();
+    renderVoucherClosing();
+    renderVoucherClosingHistory();
     renderVoucherFiltersState();
     renderVoucherList();
     renderVoucherStaffCard();
@@ -2241,6 +2254,7 @@
       voucherState.loading = false;
       voucherState.error = null;
       renderVoucherTab();
+      loadVoucherClosing();
       return voucherApi('/api/voucher/staff-list').then(function (s) {
         voucherState.staffInfo = Array.isArray(s.staff) ? s.staff : null;
         renderVoucherStaffCard();
@@ -2253,6 +2267,147 @@
         renderVoucherList();
         if (!(err && err.status === 401)) toast('보관증 내역을 불러오지 못했어요');
       }
+    });
+  }
+
+  /* ---------- v0.1.21: 관리자 마감 정산 (미리보기 · 이력 · 마감 확정) ---------- */
+  function fmtVoucherSigned(n) {
+    var v = Math.round(Number(n) || 0);
+    if (!v) return '±0원';
+    return (v > 0 ? '+' : '-') + fmt(Math.abs(v)) + '원';
+  }
+
+  function loadVoucherClosing() {
+    if (!voucherState.token) return;
+    voucherState.closingLoading = true;
+    renderVoucherClosing();
+    voucherApi('/api/voucher/closing/preview').then(function (data) {
+      voucherState.closingPreview = data || null;
+      voucherState.closingLoaded = true;
+      voucherState.closingLoading = false;
+      voucherState.closingError = null;
+      renderVoucherClosing();
+      return voucherApi('/api/voucher/closing/history').then(function (h) {
+        voucherState.closingHistory = Array.isArray(h.closings) ? h.closings : [];
+        renderVoucherClosingHistory();
+      }).catch(function () { renderVoucherClosingHistory(); });
+    }).catch(function (err) {
+      voucherState.closingLoading = false;
+      if (err && err.status === 401) return;
+      voucherState.closingError = (err && err.status) ? ('HTTP ' + err.status) : 'network';
+      renderVoucherClosing();
+    });
+  }
+
+  function renderVoucherClosing() {
+    var lastEl = $('voucherClosingLast');
+    if (!lastEl) return;
+    var p = voucherState.closingPreview;
+    if (voucherState.closingLoading && !p) lastEl.textContent = '불러오는 중…';
+    else if (voucherState.closingError && !p) lastEl.textContent = '마감 정보를 불러오지 못했어요 · ↻를 눌러 주세요';
+    else if (p) {
+      if (p.lastClosedAt) {
+        lastEl.textContent = '직전 마감: ' + fmtVoucherDateTime(p.lastClosedAt) + (p.lastClosedBy ? ' (' + p.lastClosedBy + ')' : '');
+      } else {
+        lastEl.textContent = '아직 마감 기록 없음 · 처음부터 전체 집계';
+      }
+    }
+    if (p) {
+      $('voucherClosingIssued').textContent = '+' + fmt(p.issuedAmount) + '원';
+      $('voucherClosingIssuedCount').textContent = fmt(p.issuedCount) + '건';
+      $('voucherClosingUsed').textContent = '-' + fmt(p.usedAmount) + '원';
+      $('voucherClosingUsedCount').textContent = fmt(p.usedCount) + '건';
+      var net = Number(p.netChange) || 0;
+      var netEl = $('voucherClosingNet');
+      netEl.textContent = fmtVoucherSigned(net);
+      netEl.classList.toggle('is-plus', net > 0);
+      netEl.classList.toggle('is-minus', net < 0);
+      $('voucherClosingCancelled').textContent = '취소 ' + fmt(p.cancelledCount) + '건 · ' + fmt(p.cancelledAmount) + '원';
+      $('voucherClosingPeriod').textContent = '집계 구간 · ' + (p.periodStart ? fmtVoucherDateTime(p.periodStart) : '처음') + ' → ' + fmtVoucherDateTime(p.periodEnd) + ' · 미사용 잔액 ' + fmt(p.currentActiveAmount) + '원 (' + fmt(p.currentActiveCount) + '건)';
+      $('voucherClosingBtn').textContent = '마감하기';
+    } else {
+      $('voucherClosingIssued').textContent = '—';
+      $('voucherClosingIssuedCount').textContent = '—';
+      $('voucherClosingUsed').textContent = '—';
+      $('voucherClosingUsedCount').textContent = '—';
+      $('voucherClosingNet').textContent = '—';
+      $('voucherClosingNet').classList.remove('is-plus', 'is-minus');
+      $('voucherClosingCancelled').textContent = '—';
+      $('voucherClosingPeriod').textContent = '—';
+    }
+    $('voucherClosingBtn').disabled = !p || voucherState.closingSubmitting || voucherState.closingLoading;
+  }
+
+  function renderVoucherClosingHistory() {
+    var host = $('voucherClosingHistory');
+    if (!host) return;
+    var list = voucherState.closingHistory || [];
+    $('voucherClosingHistoryCount').textContent = list.length ? ('최근 ' + list.length + '건 · 최신순') : '마감 기록 없음';
+    if (!list.length) {
+      host.innerHTML = '<p class="voucher-empty">아직 마감한 기록이 없어요.</p>';
+      return;
+    }
+    host.innerHTML = list.map(function (c) {
+      return '<div class="closing-history-item" data-closing-id="' + esc(c.id) + '">' +
+        '<div class="closing-history-top"><strong>' + esc(fmtVoucherDateTime(c.periodEnd)) + ' 마감</strong><span class="closing-history-by">' + esc(c.closedBy || '대표') + '</span></div>' +
+        '<div class="voucher-meta">구간 ' + esc(c.periodStart ? fmtVoucherDateTime(c.periodStart) : '처음') + ' → ' + esc(fmtVoucherDateTime(c.periodEnd)) + '</div>' +
+        '<div class="closing-history-nums">발행 +' + esc(fmt(c.issuedAmount)) + '원 (' + esc(fmt(c.issuedCount)) + '건) · 사용 -' + esc(fmt(c.usedAmount)) + '원 (' + esc(fmt(c.usedCount)) + '건) · 순증감 ' + esc(fmtVoucherSigned(c.netChange)) + '</div>' +
+        '<div class="voucher-meta">마감 후 미사용 잔액 ' + esc(fmt(c.activeBalanceAfter)) + '원 (' + esc(fmt(c.activeCountAfter)) + '건)' + (c.note ? ' · 메모 ' + esc(c.note) : '') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function openVoucherClosingModal() {
+    var p = voucherState.closingPreview;
+    if (!p || voucherState.closingSubmitting) return;
+    $('voucherClosingModalDesc').textContent = '집계 구간 ' + (p.periodStart ? fmtVoucherDateTime(p.periodStart) : '처음') + ' → ' + fmtVoucherDateTime(p.periodEnd) + ' 내용으로 마감을 확정할까요? 마감 뒤에는 같은 내역이 다음 구간에 다시 잡히지 않아요.';
+    $('voucherClosingModalSummary').innerHTML =
+      '<div class="closing-modal-row"><span>기간 발행</span><span>+' + esc(fmt(p.issuedAmount)) + '원 (' + esc(fmt(p.issuedCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>기간 사용</span><span>-' + esc(fmt(p.usedAmount)) + '원 (' + esc(fmt(p.usedCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>기간 취소</span><span>-' + esc(fmt(p.cancelledAmount)) + '원 (' + esc(fmt(p.cancelledCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>순증감</span><span>' + esc(fmtVoucherSigned(p.netChange)) + '</span></div>' +
+      '<div class="closing-modal-row"><span>마감 후 미사용 잔액</span><span>' + esc(fmt(p.currentActiveAmount)) + '원 (' + esc(fmt(p.currentActiveCount)) + '건)</span></div>';
+    var issued = (p.issued && p.issued.items) || [];
+    $('voucherClosingModalIssuedCount').textContent = String(issued.length);
+    if (!issued.length) {
+      $('voucherClosingModalIssued').innerHTML = '<p class="closing-modal-empty">이 구간에 발행된 보관증이 없어요.</p>';
+    } else {
+      $('voucherClosingModalIssued').innerHTML = issued.map(function (it) {
+        var st = it.status === 'used' ? '사용완료' : it.status === 'cancelled' ? '취소' : '미사용';
+        var appr = it.approvalLast4 ? '****' + esc(String(it.approvalLast4).replace(/[^0-9]/g, '')) : '정보 없음';
+        return '<div class="closing-issued-row">' +
+          '<div class="closing-issued-main"><strong>' + esc(fmtVoucherCode(it.code)) + '</strong><span class="closing-issued-amt">' + esc(fmt(it.amount)) + '원</span></div>' +
+          '<div class="voucher-meta">' + esc(VOUCHER_FUELS[it.fuel] || '금액권') + ' · 승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+    $('voucherClosingNote').value = '';
+    $('voucherClosingMsg').hidden = true;
+    $('voucherClosingConfirmBtn').disabled = false;
+    openModal('voucherClosingModal');
+  }
+
+  function confirmVoucherClosing() {
+    if (voucherState.closingSubmitting || !voucherState.token) return;
+    var note = ($('voucherClosingNote').value || '').trim();
+    var btn = $('voucherClosingConfirmBtn');
+    voucherState.closingSubmitting = true;
+    btn.disabled = true;
+    $('voucherClosingMsg').hidden = true;
+    voucherApi('/api/voucher/closing/commit', { method: 'POST', body: { note: note } }).then(function (data) {
+      voucherState.closingSubmitting = false;
+      btn.disabled = false;
+      closeModal('voucherClosingModal');
+      var c = data && data.closing;
+      toast(c ? (fmtVoucherDateTime(c.periodEnd) + ' 마감 확정 · ' + (c.closedBy || '') + ' · 순증감 ' + fmtVoucherSigned(c.netChange)) : '마감을 확정했어요');
+      loadVoucherTab();
+    }).catch(function (err) {
+      voucherState.closingSubmitting = false;
+      btn.disabled = false;
+      if (err && err.status === 401) return;
+      var m = $('voucherClosingMsg');
+      m.textContent = '마감을 확정하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      m.hidden = false;
     });
   }
 
@@ -2408,6 +2563,8 @@
     });
     $('voucherPinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') voucherSubmitUnlock(); });
     $('voucherRefreshBtn').addEventListener('click', function () { loadVoucherTab(); });
+    $('voucherClosingBtn').addEventListener('click', openVoucherClosingModal);
+    $('voucherClosingConfirmBtn').addEventListener('click', confirmVoucherClosing);
     $('voucherReqBanner').addEventListener('click', function () {
       voucherState.staffFilter = 'all';
       voucherState.statusFilter = 'cancelreq';

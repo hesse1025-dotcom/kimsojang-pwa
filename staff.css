@@ -702,6 +702,42 @@ h1, h2, h3, p { margin: 0; }
 .cancel-req-actions { margin-top: 14px; }
 .cancel-req-actions .btn { flex: 1; }
 
+/* ---------- v0.1.21: 관리자 마감 (주민호·안소현 전용) ---------- */
+.mode-seg.has-closing { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mode-seg.has-closing button { font-size: 13.5px; padding-left: 4px; padding-right: 4px; }
+.closing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+.closing-cell { background: var(--surface-2); border-radius: 12px; padding: 8px 8px; display: grid; gap: 1px; min-width: 0; }
+.closing-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+.closing-cell strong { font-size: 13.5px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.closing-sub { font-size: 10.5px; font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.closing-cell strong.is-plus { color: var(--good); }
+.closing-cell strong.is-minus { color: var(--bad); }
+.closing-period { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.45; }
+.closing-active { margin-top: 3px; font-size: 13px; font-weight: 800; color: var(--text); }
+.closing-btn { margin-top: 10px; }
+.closing-history { display: grid; gap: 8px; }
+.closing-history-item { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; display: grid; gap: 3px; }
+.closing-history-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.closing-history-top strong { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.closing-history-by { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); white-space: nowrap; }
+.closing-history-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.closing-history-nums { font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.45; }
+.closing-modal-desc { margin: 6px 0 10px; }
+.closing-modal-summary { display: grid; gap: 5px; background: var(--surface-2); border-radius: 14px; padding: 11px 12px; margin-bottom: 12px; }
+.closing-modal-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 700; }
+.closing-modal-row span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+.closing-modal-issued-wrap { margin-bottom: 4px; }
+.closing-modal-subtitle { font-size: 13.5px; font-weight: 800; margin: 2px 0 6px; }
+.closing-modal-issued { display: grid; gap: 6px; max-height: 30dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.closing-issued-row { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
+.closing-issued-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.closing-issued-main strong { font-size: 15px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.closing-issued-amt { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.closing-issued-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.closing-modal-empty { font-size: 12.5px; color: var(--muted); padding: 8px 2px; text-align: center; }
+.closing-modal-actions { margin-top: 14px; }
+.closing-modal-actions .btn { flex: 1; }
+
 @media (max-width: 350px) {
   .ticket-amount-num { font-size: 36px; }
   .ticket-code { font-size: 27px; }

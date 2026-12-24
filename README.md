@@ -14,7 +14,7 @@
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`). 서비스 워커가 캐시하지 않는 network-only 파일 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
-| `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.20)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리**·**취소 요청**만 제공 |
+| `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.21)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리**·**취소 요청**을 제공. **주민호·안소현 관리자**에게만 **관리자 마감** 탭이 추가로 보인다 |
 | `staff-manifest.json` | 직원용 보관증 PWA 매니페스트 (`start_url: ./staff.html`, 이름 「김소장 보관증 — 직원용」) |
 | `qrcode.js` | 오프라인 QR 코드 생성기 (qrcode-generator v2.0.4, MIT, Kazuhiko Arase) — 외부 CDN 의존 없음 |
 | `icons/staff-*` | 직원용 보관증 아이콘 (192/512/apple-touch/32) — S-OIL 딥그린 + 노란「보관증」티켓 |
@@ -105,6 +105,18 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.21 업데이트 (2026-12-24) — 관리자 마감 정산 · 주민호·안소현 공동 관리자
+
+- **관리자 정의**: **`주민호`·`안소현`** 두 명만 마감 권한을 가진 공동 관리자다(직원 세션 `isManager:true`). 일반 직원 4명(`박재선`·`김동기`·`천봉진`·`박진석`)은 `발급`·`사용완료`·`취소 요청`만 가능하고 마감 UI가 아예 보이지 않으며, Worker `closing/*` API도 **HTTP 403 `manager_only`**로 막는다. 대표님(owner 세션/`ADMIN_SECRET`)은 기존처럼 마감할 수 있다.
+- **Worker API (Durable Object `VoucherMutex` 직렬·원자 처리)**:
+  - `GET /api/voucher/closing/preview` — 직전 마감 시각(`lastClosedAt`, 없으면 `null`=처음부터) 초과 ~ 현재(now, KST 기준 시각) 구간의 **기간 발행**(`issued`: 건수·금액·각 건 `code`·`amount`·`issuedBy`·`issuedAt`·`approvalLast4`·`status`), **기간 사용**(`used`: 건수·금액·각 건 `code`·`amount`·`usedBy`·`usedAt`), **기간 취소**(`cancelled`: 건수·금액), **순증감**(`netChange = issuedAmount − usedAmount − cancelledAmount`), **현재 미사용 총잔액**(`currentActiveAmount`·`currentActiveCount`)를 돌려준다.
+  - `POST /api/voucher/closing/commit` — `{ note? }`. 서버가 DO 안에서 스냅샷을 `closings`(`c:<id>` 레코드)에 영구 저장한다: `{ id, closedBy, periodStart, periodEnd, issuedCount, issuedAmount, usedCount, usedAmount, cancelledCount, cancelledAmount, netChange, activeBalanceAfter, activeCountAfter, note }`. **`closedBy`는 클라이언트 본문을 무시하고 서버 세션 사용자명으로 강제 기록**한다. 동시에 `lastClosedAt = periodEnd`로 갱신해 다음 마감은 정확히 그 시각 **이후**(`>` 비교)부터 집계하므로 1초도 겹치지 않는다.
+  - `GET /api/voucher/closing/history` — 최근 마감 이력(최신순, 최대 50건)과 `lastClosedAt`·`lastClosedBy`.
+  - `POST /api/admin/voucher/closing/delete-test` — `ADMIN_SECRET`(secret) 전용. `{ id }`·`{ ids }`·`{ all:true }`로 테스트 마감 레코드를 삭제하고 `lastClosedAt`을 남은 최신 마감 기준으로 되돌린다.
+- **대표님 `김소장` 앱 (`index.html`, 보관증 탭)**: 요약 카드 아래 **`마감 정산`** 카드(직전 마감 `MM/DD HH:MM (안소현)` 또는 `아직 마감 기록 없음`, 기간 발행 `+XXX원 (N건)` · 기간 사용 `-XXX원 (N건)` · 순증감 `±XXX원` · 집계 구간 · 미사용 잔액)와 **`마감하기`** 버튼 → 확인 모달(**기간 발행 승인번호 목록** `승인 ****1234`·금액·유종·발행자·시각·상태, 선택 메모) → **`마감 확정`**. 이어 **`최근 마감 이력`** 카드(누가 언제 마감했는지, 구간 `MM/DD HH:MM → MM/DD HH:MM`, 발행/사용/순증감/마감 후 잔액).
+- **직원 화면 (`staff.html`)**: 로그인한 사람이 **주민호 또는 안소현**일 때만 상단 모드 전환에 **`관리자 마감`** 탭이 나타나 같은 `미리보기 → 확인 모달 → 마감 확정 → 마감 이력`을 쓸 수 있다. 일반 직원 4명에게는 탭·패널·모달이 숨겨지고, 설령 API를 직접 호출해도 403이다.
+- **레이아웃**: 기존 flex-column 고정 셸(하단 5탭 `.bottom-nav`, `23ba4d1`)은 그대로 유지. 캐시 버스트: `styles.css?v=21` · `app.js?v=25` · `staff.css?v=3` · `staff.js?v=6` · `sw.js` 캐시 `kimsojang-pwa-v0.1.21`.
+
 ### v0.1.20 업데이트 (2026-12-24) — 결제 증빙 개편 · 취소 요청
 
 - **발급 화면 결제 증빙 개편 (`staff.html`)**: `카드/현금` 토글 없이 **`카드 승인번호 뒷 4자리`**(`inputmode="numeric"`, `maxlength="4"`, 숫자 4자리 정확히)를 **필수**로 받는다. **결제 영수증 사진 1장은 선택(선택 촬영 · 사진 빼기 가능)**으로 바꿔 사진 없이도 발급된다.
@@ -132,6 +144,10 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | POST | `/api/voucher/admin/login` | 대표님 PIN → 7일 admin 세션 |
 | POST | `/api/voucher/issue` · `/api/voucher/use` · `/api/voucher/lookup` · `/api/voucher/receipt` | 직원·대표: 발급·사용완료·조회·영수증 (모두 인증 필수, 사용완료는 409 중복 차단). 발급은 `approvalLast4`(숫자 4자리) 필수, `photo`(JPEG base64)는 선택 |
 | POST | `/api/voucher/request-cancel` | **직원 세션 토큰 전용(v0.1.20)**: `{code, reason}` — active 보관증에 `cancelRequested:true` 기록 + 대표님 폰 Web Push 즉시 발송 |
+| GET | `/api/voucher/closing/preview` | **관리자(주민호·안소현) 또는 대표님 전용(v0.1.21)**: 직전 마감 이후 구간의 발행·사용·취소·순증감·현재 미사용 잔액 미리보기. 일반 직원 403 `manager_only` |
+| POST | `/api/voucher/closing/commit` | **관리자 또는 대표님 전용(v0.1.21)**: `{note?}` → DO에서 원자적으로 마감 스냅샷 저장(`closedBy` 서버 세션명 강제) + `lastClosedAt=periodEnd` |
+| GET | `/api/voucher/closing/history` | **관리자 또는 대표님 전용(v0.1.21)**: 최근 마감 이력(최신순) |
+| POST | `/api/admin/voucher/closing/delete-test` | **ADMIN_SECRET(secret) 전용(v0.1.21)**: `{id}`·`{ids}`·`{all:true}` 테스트 마감 레코드 정리 |
 | GET | `/api/voucher/my` | 직원: 오늘 본인 발행·사용·취소요청 내역 |
 | GET | `/api/voucher/list` · POST `/api/voucher/cancel` · `/api/voucher/restore` · GET `/api/voucher/staff-list` | 대표님(admin) 전용. list summary에 `cancelRequestedCount`·`cancelRequestedAmount` 포함 |
 | POST | `/api/admin/voucher/dismiss-cancel` | **대표님(v0.1.20)**: `{code}` 취소 요청 반려 → `cancelRequested:false` 복귀 |
