@@ -1,10 +1,10 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.34 (2026-12-25 주간 유류 수급보고 완료 팝업 · 보관증 UI 숨김(4탭) · 일일 판매량 증감색을 주식 관례(+빨강/−파랑)로) */
+   캐시 v0.1.35 (2026-12-25 주간 수급보고 팝업 — 일평균 드럼 히어로 + 유종별 1주일 요약, 현황 탭 '주간 수급보고' 카드 · 주차별 이력 모달) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.34';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.35';
 var APP_SHELL = [
   './',
   './index.html',
@@ -13,8 +13,8 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=28',
-  './app.js?v=35',
+  './styles.css?v=29',
+  './app.js?v=36',
   './manifest.json',
   './icons/header-avatar.png?v=1',
   './icons/apple-touch-icon.png?v=5',
