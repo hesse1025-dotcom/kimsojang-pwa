@@ -1318,30 +1318,29 @@
       if (p.lastClosedAt) {
         lastEl.textContent = '직전 마감: ' + fmtDateTime(p.lastClosedAt) + (p.lastClosedBy ? ' (' + p.lastClosedBy + ')' : '');
       } else {
-        lastEl.textContent = '아직 마감 기록 없음 · 처음부터 전체 집계';
+        lastEl.textContent = '아직 마감 기록 없음';
       }
     }
     if (p) {
       $('closingIssued').textContent = '+' + fmt(p.issuedAmount) + '원';
-      $('closingIssuedCount').textContent = fmt(p.issuedCount) + '건';
-      $('closingUsed').textContent = '-' + fmt(p.usedAmount) + '원';
-      $('closingUsedCount').textContent = fmt(p.usedCount) + '건';
-      var net = Number(p.netChange) || 0;
-      var netEl = $('closingNet');
-      netEl.textContent = fmtSigned(net);
-      netEl.classList.toggle('is-plus', net > 0);
-      netEl.classList.toggle('is-minus', net < 0);
-      $('closingCancelled').textContent = '취소 ' + fmt(p.cancelledCount) + '건 · ' + fmt(p.cancelledAmount) + '원';
+      $('closingIssuedCount').textContent = '카드 결제받고 끊어 준 돈 · ' + fmt(p.issuedCount) + '건';
+      $('closingUsed').textContent = fmt(p.usedAmount) + '원';
+      $('closingUsedCount').textContent = '기름 넣고 돌아온 돈 · ' + fmt(p.usedCount) + '건';
+      var cancelEl = $('closingCancelled');
+      if (cancelEl) {
+        var hasCancel = Number(p.cancelledCount) > 0;
+        cancelEl.hidden = !hasCancel;
+        cancelEl.textContent = hasCancel ? ('취소 ' + fmt(p.cancelledCount) + '건 · ' + fmt(p.cancelledAmount) + '원') : '';
+      }
       $('closingPeriod').textContent = '집계 구간 · ' + (p.periodStart ? fmtDateTime(p.periodStart) : '처음') + ' → ' + fmtDateTime(p.periodEnd);
-      $('closingActive').textContent = '현재 미사용 잔액 ' + fmt(p.currentActiveAmount) + '원 (' + fmt(p.currentActiveCount) + '건)';
+      $('closingActive').textContent = '아직 안 쓴 총 잔액: ' + fmt(p.currentActiveAmount) + '원 (' + fmt(p.currentActiveCount) + '건)';
     } else {
       $('closingIssued').textContent = '—';
-      $('closingIssuedCount').textContent = '—';
+      $('closingIssuedCount').textContent = '카드 결제받고 끊어 준 돈';
       $('closingUsed').textContent = '—';
-      $('closingUsedCount').textContent = '—';
-      $('closingNet').textContent = '—';
-      $('closingNet').classList.remove('is-plus', 'is-minus');
-      $('closingCancelled').textContent = '—';
+      $('closingUsedCount').textContent = '기름 넣고 돌아온 돈';
+      var cancelEl2 = $('closingCancelled');
+      if (cancelEl2) { cancelEl2.hidden = true; cancelEl2.textContent = ''; }
       $('closingPeriod').textContent = '—';
       $('closingActive').textContent = '—';
     }
@@ -1358,11 +1357,11 @@
       return;
     }
     host.innerHTML = list.map(function (c) {
+      var cancelNote = Number(c.cancelledCount) > 0 ? ' · 취소 ' + esc(fmt(c.cancelledCount)) + '건 ' + esc(fmt(c.cancelledAmount)) + '원' : '';
       return '<div class="closing-history-item" data-closing-id="' + esc(c.id) + '">' +
         '<div class="closing-history-top"><strong>' + esc(fmtDateTime(c.periodEnd)) + ' 마감</strong><span class="closing-history-by">' + esc(c.closedBy || '대표') + '</span></div>' +
-        '<div class="closing-history-meta">구간 ' + esc(c.periodStart ? fmtDateTime(c.periodStart) : '처음') + ' → ' + esc(fmtDateTime(c.periodEnd)) + '</div>' +
-        '<div class="closing-history-nums">발행 +' + esc(fmt(c.issuedAmount)) + '원 (' + esc(fmt(c.issuedCount)) + '건) · 사용 -' + esc(fmt(c.usedAmount)) + '원 (' + esc(fmt(c.usedCount)) + '건) · 순증감 ' + esc(fmtSigned(c.netChange)) + '</div>' +
-        '<div class="closing-history-meta">마감 후 미사용 잔액 ' + esc(fmt(c.activeBalanceAfter)) + '원 (' + esc(fmt(c.activeCountAfter)) + '건)' + (c.note ? ' · 메모 ' + esc(c.note) : '') + '</div>' +
+        '<div class="closing-history-nums">새로 발행 +' + esc(fmt(c.issuedAmount)) + '원 (' + esc(fmt(c.issuedCount)) + '건) · 주유 사용 ' + esc(fmt(c.usedAmount)) + '원 (' + esc(fmt(c.usedCount)) + '건)' + cancelNote + '</div>' +
+        '<div class="closing-history-meta">아직 안 쓴 잔액 ' + esc(fmt(c.activeBalanceAfter)) + '원 (' + esc(fmt(c.activeCountAfter)) + '건)' + (c.note ? ' · 메모 ' + esc(c.note) : '') + '</div>' +
       '</div>';
     }).join('');
   }
@@ -1370,17 +1369,19 @@
   function openClosingModal() {
     var p = state.closingPreview;
     if (!p || state.closingSubmitting) return;
-    $('closingModalDesc').textContent = '집계 구간 ' + (p.periodStart ? fmtDateTime(p.periodStart) : '처음') + ' → ' + fmtDateTime(p.periodEnd) + ' 내용으로 마감을 확정할까요? 마감 뒤에는 같은 내역이 다음 구간에 다시 잡히지 않아요.';
-    $('closingModalSummary').innerHTML =
-      '<div class="closing-modal-row"><span>기간 발행</span><span>+' + esc(fmt(p.issuedAmount)) + '원 (' + esc(fmt(p.issuedCount)) + '건)</span></div>' +
-      '<div class="closing-modal-row"><span>기간 사용</span><span>-' + esc(fmt(p.usedAmount)) + '원 (' + esc(fmt(p.usedCount)) + '건)</span></div>' +
-      '<div class="closing-modal-row"><span>기간 취소</span><span>-' + esc(fmt(p.cancelledAmount)) + '원 (' + esc(fmt(p.cancelledCount)) + '건)</span></div>' +
-      '<div class="closing-modal-row"><span>순증감</span><span>' + esc(fmtSigned(p.netChange)) + '</span></div>' +
-      '<div class="closing-modal-row"><span>마감 후 미사용 잔액</span><span>' + esc(fmt(p.currentActiveAmount)) + '원 (' + esc(fmt(p.currentActiveCount)) + '건)</span></div>';
+    $('closingModalDesc').textContent = '집계 구간 ' + (p.periodStart ? fmtDateTime(p.periodStart) : '처음') + ' → ' + fmtDateTime(p.periodEnd) + '. 이 내용으로 마감할까요?';
+    var summaryHtml =
+      '<div class="closing-modal-row"><span>새로 발행</span><span>+' + esc(fmt(p.issuedAmount)) + '원 (' + esc(fmt(p.issuedCount)) + '건)</span></div>' +
+      '<div class="closing-modal-row"><span>주유 사용</span><span>' + esc(fmt(p.usedAmount)) + '원 (' + esc(fmt(p.usedCount)) + '건)</span></div>';
+    if (Number(p.cancelledCount) > 0) {
+      summaryHtml += '<div class="closing-modal-row"><span>취소</span><span>' + esc(fmt(p.cancelledAmount)) + '원 (' + esc(fmt(p.cancelledCount)) + '건)</span></div>';
+    }
+    summaryHtml += '<div class="closing-modal-row"><span>아직 안 쓴 총 잔액</span><span>' + esc(fmt(p.currentActiveAmount)) + '원 (' + esc(fmt(p.currentActiveCount)) + '건)</span></div>';
+    $('closingModalSummary').innerHTML = summaryHtml;
     var issued = (p.issued && p.issued.items) || [];
     $('closingModalIssuedCount').textContent = String(issued.length);
     if (!issued.length) {
-      $('closingModalIssued').innerHTML = '<p class="closing-modal-empty">이 구간에 발행된 보관증이 없어요.</p>';
+      $('closingModalIssued').innerHTML = '<p class="closing-modal-empty">새로 발행한 보관증이 없어요.</p>';
     } else {
       $('closingModalIssued').innerHTML = issued.map(function (it) {
         var st = it.status === 'used' ? '사용완료' : it.status === 'cancelled' ? '취소' : '미사용';
@@ -1416,7 +1417,7 @@
       btn.disabled = false;
       closeClosingModal();
       var c = data && data.closing;
-      toast(c ? (fmtTime(c.periodEnd) + ' 마감 확정 · ' + (c.closedBy || '') + ' · 순증감 ' + fmtSigned(c.netChange)) : '마감을 확정했어요');
+      toast(c ? (fmtTime(c.periodEnd) + ' 마감 확정 · ' + (c.closedBy || '') + ' · 새로 발행 +' + fmt(c.issuedAmount) + '원 · 주유 사용 ' + fmt(c.usedAmount) + '원') : '마감을 확정했어요');
       loadClosing();
       loadMyHistory();
     }).catch(function (err) {
