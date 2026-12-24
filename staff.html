@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=2">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=8">
+  <link rel="stylesheet" href="staff.css?v=9">
 </head>
 <body>
   <header class="app-header">
@@ -136,11 +136,9 @@
             </div>
           </div>
           <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
-          <input type="file" id="photoAlbumInput" accept="image/*" hidden>
           <div class="photo-area" id="photoArea">
             <div class="photo-pick-row" id="photoPickRow">
-              <button class="btn btn-secondary btn-block photo-btn" id="photoPickBtn" type="button">📷 영수증 사진 찍기</button>
-              <button class="btn btn-secondary btn-block photo-btn" id="photoAlbumBtn" type="button">🖼 앨범에서 선택</button>
+              <button class="btn btn-primary btn-block photo-btn photo-btn-single" id="photoPickBtn" type="button">📷 영수증 사진 찍기</button>
             </div>
             <div class="photo-preview" id="photoPreview" hidden>
               <img id="photoImg" alt="결제 영수증 사진 미리보기">
@@ -149,7 +147,8 @@
                 <button class="btn btn-secondary" id="photoClearBtn" type="button">사진 빼기</button>
               </div>
             </div>
-            <p class="photo-required-hint" id="photoReqHint" role="alert">결제 영수증 사진은 필수예요. 영수증을 찍거나 앨범에서 선택해 주세요.</p>
+            <p class="photo-required-hint" id="photoReqHint" role="alert">결제 영수증 사진은 필수예요. 카메라로 영수증을 찍어 주세요.</p>
+            <p class="photo-dup-warn" id="photoDupWarn" role="alert" hidden></p>
             <p class="photo-status quiet" id="photoStatus"></p>
           </div>
         </div>
@@ -176,6 +175,10 @@
 
       <!-- ---------- 1-결과) 발급 완료 — 1장: 기존 티켓 그대로 / 2~9장: 개별 쿠폰 이미지 / 10장+: 묶음 지갑 링크 ---------- -->
       <div id="issuedPanel" class="panel" hidden>
+        <div class="issued-topbar">
+          <span class="issued-topbar-label">보관증 발급 완료</span>
+          <button class="issued-close-btn" id="issuedCloseBtn" type="button" aria-label="새 발급 화면으로 돌아가기">닫기 ✕</button>
+        </div>
         <div id="issuedSingle">
           <div id="issuedTicket" class="ticket-host"></div>
           <p class="issued-meta" id="issuedMeta"></p>
@@ -217,7 +220,6 @@
         </div>
 
         <p class="sms-status" id="smsStatus" role="status" hidden></p>
-        <button class="btn btn-secondary btn-block" id="newIssueBtn" type="button">＋ 새 보관증 발급</button>
       </div>
 
       <!-- ---------- 2) 사용완료 처리 ---------- -->
@@ -381,6 +383,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=12" defer></script>
+  <script src="staff.js?v=13" defer></script>
 </body>
 </html>

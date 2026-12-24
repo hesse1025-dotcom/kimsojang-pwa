@@ -6,6 +6,7 @@
    - v0.1.27: 유종 선택·표시 UI 제거 — Worker 스키마 호환용으로 발급 시 fuel:'diesel'만 조용히 전송
    - v0.1.28: 장수(매수 1~50)·손님 휴대폰 번호(선택) 추가 — 1~9장은 개별 초록 쿠폰 이미지, 10장 이상은 묶음 지갑 링크(wallet.html?batch=)
    - v0.1.30: 2~9장 그리드↔좌우 토글 제거(항상 2열 그리드) · 카드 승인번호 입력 제거 · 결제 영수증 사진 필수
+   - v0.1.31: 영수증 사진 중복(409 duplicate_receipt) 안내 · 앨범 선택 제거(카메라 직찍 1버튼) · 발급 완료 화면 닫기/탭 재선택으로 새 발급 복귀
    - 공개 저장소에는 PIN·시크릿 등 민감정보가 없다. 모든 동적 값은 이스케이프해 렌더링.
    ========================================================================== */
 (function () {
@@ -102,13 +103,13 @@
   }
 
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     var el = $('toast');
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2200);
   }
 
   /* ------------------------------------------------------------------ */
@@ -522,13 +523,20 @@
     $('photoImg').removeAttribute('src');
     $('photoStatus').textContent = '';
     $('photoInput').value = '';
-    if ($('photoAlbumInput')) $('photoAlbumInput').value = '';
     if ($('photoReqHint')) $('photoReqHint').hidden = false;
+    hideDuplicateReceiptWarn();
     renderAmountState();
     renderPhoneState();
   }
 
-  function clearPhoto() {
+  function hideDuplicateReceiptWarn() {
+    var el = $('photoDupWarn');
+    if (!el) return;
+    el.hidden = true;
+    el.textContent = '';
+  }
+
+  function clearPhoto(keepDupWarn) {
     state.photoDataUrl = null;
     state.photoBytes = 0;
     $('photoPreview').hidden = true;
@@ -536,9 +544,29 @@
     $('photoImg').removeAttribute('src');
     $('photoStatus').textContent = '';
     $('photoInput').value = '';
-    if ($('photoAlbumInput')) $('photoAlbumInput').value = '';
     if ($('photoReqHint')) $('photoReqHint').hidden = false;
+    if (keepDupWarn !== true) hideDuplicateReceiptWarn();
     updateIssueButton();
+  }
+
+  // v0.1.31: 서버 409 duplicate_receipt — 이미 다른 보관증에 쓰인 영수증 사진 안내 + 바로 다시 찍게 비운다.
+  function showDuplicateReceiptWarn(d) {
+    var ex = (d && d.existingVoucher) || {};
+    var when = '';
+    if (ex.issuedAt) {
+      try {
+        var dt = new Date(ex.issuedAt);
+        when = (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
+      } catch (err) { when = ''; }
+    }
+    var code = ex.code ? fmtCodeSpaced(digitsOnly(ex.code)) : '';
+    var msg = '이미 사용된 영수증 사진이에요! 방금 찍은 새 영수증으로 다시 올려 주세요.';
+    if (code) msg += ' (기존 보관증 ' + code + (when ? ' · ' + when + ' 발행' : '') + ')';
+    var el = $('photoDupWarn');
+    if (el) { el.textContent = msg; el.hidden = false; }
+    toast(msg, 3800);
+    clearPhoto(true);
+    try { $('photoArea').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* ignore */ }
   }
 
   function compressImage(file) {
@@ -583,6 +611,7 @@
     compressImage(file).then(function (out) {
       state.photoDataUrl = out.dataUrl;
       state.photoBytes = out.bytes;
+      hideDuplicateReceiptWarn();
       $('photoImg').src = out.dataUrl;
       $('photoPreview').hidden = false;
       if ($('photoPickRow')) $('photoPickRow').hidden = true;
@@ -650,6 +679,7 @@
         updateIssueButton();
         if (onAuthFailure(err)) return;
         var d = (err && err.data) || {};
+        if (d.error === 'duplicate_receipt') { showDuplicateReceiptWarn(d); return; }
         if (d.error === 'receipt_required' || d.error === 'invalid_photo') toast('결제 영수증 사진을 찍어 주세요 (필수)');
         else if (d.error === 'invalid_count') toast('장수는 1~50장까지 가능해요');
         else if (d.error === 'invalid_customer_phone') toast('손님 휴대폰 번호를 확인해 주세요 (010-0000-0000)');
@@ -1720,6 +1750,13 @@
       var btn = e.target && e.target.closest ? e.target.closest('button[data-mode]') : null;
       if (!btn) return;
       if (btn.dataset.mode === 'closing') { setMode('closing'); return; }
+      // v0.1.31: 이미 발급 탭 + 발급 완료 화면이면 '발급' 탭을 다시 누를 때 폼을 초기화하고 새 발급으로 복귀
+      if (btn.dataset.mode === 'issue' && state.mode === 'issue' && state.issued) {
+        resetIssueForm();
+        setMode('issue');
+        loadMyHistory();
+        return;
+      }
       setMode(btn.dataset.mode);
       loadMyHistory();
     });
@@ -1765,11 +1802,9 @@
     $('customerPhone').addEventListener('input', renderPhoneState);
     $('customerPhone').addEventListener('blur', renderPhoneState);
     $('photoPickBtn').addEventListener('click', function () { $('photoInput').click(); });
-    if ($('photoAlbumBtn')) $('photoAlbumBtn').addEventListener('click', function () { $('photoAlbumInput').click(); });
     $('photoRetakeBtn').addEventListener('click', function () { $('photoInput').click(); });
-    $('photoClearBtn').addEventListener('click', clearPhoto);
+    $('photoClearBtn').addEventListener('click', function () { clearPhoto(false); });
     $('photoInput').addEventListener('change', onPhotoPicked);
-    if ($('photoAlbumInput')) $('photoAlbumInput').addEventListener('change', onPhotoPicked);
     $('issueBtn').addEventListener('click', submitIssue);
 
     // 발급 완료
@@ -1823,7 +1858,7 @@
       var sep = /Android/i.test(navigator.userAgent || '') ? '?body=' : '&body=';
       location.href = 'sms:' + sep + encodeURIComponent(walletShareText());
     });
-    $('newIssueBtn').addEventListener('click', function () {
+    $('issuedCloseBtn').addEventListener('click', function () {
       resetIssueForm();
       setMode('issue');
     });
