@@ -142,7 +142,7 @@ h1, h2, h3, p { margin: 0; }
   justify-content: space-between;
   gap: 12px;
 }
-.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .soil-badge {
   width: 42px;
   height: 42px;
@@ -157,17 +157,17 @@ h1, h2, h3, p { margin: 0; }
   letter-spacing: -0.04em;
   flex-shrink: 0;
 }
-/* v0.1.28: 좌측 상단 S-OIL 텍스트 배지 → 새 김소장 캐릭터 아이콘 */
+/* v0.1.29: 좌측 상단 헤더 아이콘 → 동그란 얼굴 확대 아바타 + 골드 테두리 (사용자 선택 A안) */
 .brand-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
   display: block;
   background: #006B3F;
-  border: 1.5px solid rgba(255, 255, 255, .35);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+  border: 2px solid #e6c460;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
 }
 .brand-text h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .brand-text p { font-size: 13px; color: rgba(255, 255, 255, .82); margin-top: 1px; }
