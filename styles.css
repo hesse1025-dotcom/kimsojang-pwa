@@ -451,15 +451,17 @@ main { display: block; }
 .price-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; line-height: 1.25; }
 .price-name .mine-dot { width: 6px; height: 6px; border-radius: 99px; background: var(--brand); flex-shrink: 0; }
 .price-val { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
-.price-val.is-best { color: var(--brand); font-weight: 800; }
+.price-val.is-best { position: relative; color: var(--brand); font-weight: 800; }
 .price-val.is-best::after {
   content: "최저";
+  position: absolute;
+  top: -8px;
+  right: 0;
   display: inline-block;
-  margin-left: 2px;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0;
-  vertical-align: 1px;
+  line-height: 1.15;
   padding: 0 2px;
   border-radius: 4px;
   background: var(--good-bg);
