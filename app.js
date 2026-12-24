@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.23';
+  var APP_VERSION = 'v0.1.27';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -2055,7 +2055,6 @@
   /* ------------------------------------------------------------------ */
   var VOUCHER_TOKEN_KEY = 'kimsojang.voucher.admin';
   var VOUCHER_STAFF = ['주민호', '안소현', '박재선', '김동기', '천봉진', '박진석'];
-  var VOUCHER_FUELS = { diesel: '경유', gasoline: '휘발유', gift: '금액권' };
   var voucherState = {
     token: null, exp: 0,
     items: [], summary: null, todayKst: null,
@@ -2290,7 +2289,7 @@
         : '<span class="tag ' + voucherStatusTagClass(st) + '">' + esc(voucherStatusLabel(st)) + '</span>';
       return '<div class="voucher-item' + (req ? ' is-cancel-req' : '') + '" data-code="' + esc(code) + '">' +
         '<div class="voucher-item-top"><strong class="voucher-code">' + esc(fmtVoucherCode(code)) + '</strong>' + tagHtml + '</div>' +
-        '<div class="voucher-amount">' + esc(fmt(it.amount)) + '원<span class="voucher-fuel">' + esc(VOUCHER_FUELS[it.fuel] || '금액권') + '</span></div>' +
+        '<div class="voucher-amount">' + esc(fmt(it.amount)) + '원</div>' +
         lines + reqBox +
         (actions ? '<div class="voucher-actions">' + actions + '</div>' : '') +
       '</div>';
@@ -2464,7 +2463,7 @@
         var appr = it.approvalLast4 ? '****' + esc(String(it.approvalLast4).replace(/[^0-9]/g, '')) : '정보 없음';
         return '<div class="closing-issued-row">' +
           '<div class="closing-issued-main"><strong>' + esc(fmtVoucherCode(it.code)) + '</strong><span class="closing-issued-amt">' + esc(fmt(it.amount)) + '원</span></div>' +
-          '<div class="voucher-meta">' + esc(VOUCHER_FUELS[it.fuel] || '금액권') + ' · 승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
+          '<div class="voucher-meta">승인 ' + appr + ' · ' + esc(it.issuedBy || '') + ' ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(st) + '</div>' +
         '</div>';
       }).join('');
     }

@@ -1,18 +1,18 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.26 (2026-12-24 손님 전용 coupon.html/coupon.js 추가 · 링크·이미지 공유 개선) */
+   캐시 v0.1.27 (2026-12-24 보관증 화면 유종 선택·배지 UI 제거 — Worker API·데이터 변경 없음) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.26';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.27';
 var APP_SHELL = [
   './',
   './index.html',
   './coupon.html',
-  './coupon.js?v=2',
+  './coupon.js?v=3',
   './qrcode.js?v=1',
-  './styles.css?v=24',
-  './app.js?v=27',
+  './styles.css?v=25',
+  './app.js?v=28',
   './manifest.json',
   './icons/apple-touch-icon.png?v=2',
   './icons/favicon-32.png?v=2',
