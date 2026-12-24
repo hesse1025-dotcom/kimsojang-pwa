@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.18';
+  var APP_VERSION = 'v0.1.19';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -582,6 +582,7 @@
       p.classList.toggle('active', p.id === 'tab-' + name);
     });
     try { sessionStorage.setItem('kimsojang.tab', name); } catch (err) { /* ignore */ }
+    if (name === 'voucher') loadVoucherTab();
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('.nav-btn').forEach(function (btn) {
@@ -1970,16 +1971,418 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* 보관증 탭 (v0.1.19) — 대표님 전용 관리                               */
+  /* 대표님 PIN으로 받은 admin 토큰(7일, localStorage)으로만 동작한다.     */
+  /* 공개 저장소에는 PIN·시크릿 평문이 없고, PIN 해시는 Worker KV에만 있다. */
+  /* ------------------------------------------------------------------ */
+  var VOUCHER_TOKEN_KEY = 'kimsojang.voucher.admin';
+  var VOUCHER_STAFF = ['주민호', '안소현', '박재선', '김동기', '천봉진', '박진석'];
+  var VOUCHER_FUELS = { diesel: '경유', gasoline: '휘발유', gift: '금액권' };
+  var voucherState = {
+    token: null, exp: 0,
+    items: [], summary: null, todayKst: null,
+    loaded: false, loading: false, error: null,
+    staffFilter: 'all', statusFilter: 'all',
+    staffInfo: null, resetBusy: null
+  };
+
+  function loadVoucherToken() {
+    try {
+      var raw = localStorage.getItem(VOUCHER_TOKEN_KEY);
+      if (!raw) return false;
+      var t = JSON.parse(raw);
+      if (t && t.token && t.exp && Number(t.exp) > Date.now()) {
+        voucherState.token = t.token;
+        voucherState.exp = Number(t.exp);
+        return true;
+      }
+      localStorage.removeItem(VOUCHER_TOKEN_KEY);
+    } catch (err) { /* ignore */ }
+    voucherState.token = null;
+    voucherState.exp = 0;
+    return false;
+  }
+
+  function saveVoucherToken(token, expiresAt) {
+    var exp = expiresAt ? Date.parse(expiresAt) : (Date.now() + 7 * 24 * 3600 * 1000);
+    voucherState.token = token;
+    voucherState.exp = exp;
+    try { localStorage.setItem(VOUCHER_TOKEN_KEY, JSON.stringify({ token: token, exp: exp })); } catch (err) { /* ignore */ }
+  }
+
+  function clearVoucherToken() {
+    voucherState.token = null;
+    voucherState.exp = 0;
+    voucherState.items = [];
+    voucherState.summary = null;
+    voucherState.loaded = false;
+    voucherState.error = null;
+    try { localStorage.removeItem(VOUCHER_TOKEN_KEY); } catch (err) { /* ignore */ }
+  }
+
+  function voucherApi(path, options) {
+    var opts = options || {};
+    var headers = Object.assign({}, opts.headers || {}, { 'Authorization': 'Bearer ' + voucherState.token });
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    return apiFetch(path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
+    }).catch(function (err) {
+      if (err && err.status === 401) {
+        clearVoucherToken();
+        renderVoucherTab();
+        toast('대표님 PIN이 만료됐어요. 다시 입력해 주세요');
+      }
+      throw err;
+    });
+  }
+
+  function fmtVoucherCode(code) {
+    var d = String(code == null ? '' : code).replace(/[^0-9]/g, '');
+    return d.length === 6 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+  }
+  function fmtVoucherDateTime(iso) {
+    var d = new Date(iso || '');
+    if (isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function voucherStatusLabel(s) {
+    return s === 'active' ? '미사용' : s === 'used' ? '사용완료' : s === 'cancelled' ? '취소' : String(s || '');
+  }
+  function voucherStatusTagClass(s) {
+    return s === 'active' ? 'tag-ok' : s === 'used' ? 'tag-neutral' : 'tag-warn';
+  }
+
+  function renderVoucherTab() {
+    var lockCard = $('voucherLockCard');
+    if (!lockCard) return;
+    var unlocked = !!voucherState.token;
+    lockCard.hidden = unlocked;
+    $('voucherSummaryCard').hidden = !unlocked;
+    $('voucherListCard').hidden = !unlocked;
+    $('voucherStaffCard').hidden = !unlocked;
+    if (!unlocked) return;
+    renderVoucherSummary();
+    renderVoucherFiltersState();
+    renderVoucherList();
+    renderVoucherStaffCard();
+  }
+
+  function renderVoucherSummary() {
+    var s = voucherState.summary;
+    if (!s) {
+      $('voucherStatActive').textContent = '—';
+      $('voucherStatActiveCount').textContent = '—';
+      $('voucherStatIssued').textContent = '—';
+      $('voucherStatIssuedCount').textContent = '—';
+      $('voucherStatUsed').textContent = '—';
+      $('voucherStatUsedCount').textContent = '—';
+    } else {
+      $('voucherStatActive').textContent = fmt(s.activeAmount) + '원';
+      $('voucherStatActiveCount').textContent = fmt(s.activeCount) + '건 미사용';
+      $('voucherStatIssued').textContent = fmt(s.todayIssuedAmount) + '원';
+      $('voucherStatIssuedCount').textContent = fmt(s.todayIssuedCount) + '건 발행';
+      $('voucherStatUsed').textContent = fmt(s.todayUsedAmount) + '원';
+      $('voucherStatUsedCount').textContent = fmt(s.todayUsedCount) + '건 사용';
+    }
+    var upd = $('voucherUpdated');
+    if (voucherState.loading) upd.textContent = '불러오는 중…';
+    else if (voucherState.error) upd.textContent = '불러오지 못했어요 · 잠시 후 ↻를 눌러 주세요';
+    else if (voucherState.loaded) upd.textContent = '오늘(' + (voucherState.todayKst || '') + ') 기준 · Worker 실시간 조회';
+    else upd.textContent = '—';
+  }
+
+  function renderVoucherFiltersState() {
+    document.querySelectorAll('#voucherStaffFilter button').forEach(function (b) {
+      var on = (b.dataset.vstaff || 'all') === voucherState.staffFilter;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#voucherStatusFilter button').forEach(function (b) {
+      var on = (b.dataset.vstatus || 'all') === voucherState.statusFilter;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function filteredVoucherItems() {
+    return (voucherState.items || []).filter(function (it) {
+      if (voucherState.staffFilter !== 'all' && it.issuedBy !== voucherState.staffFilter) return false;
+      if (voucherState.statusFilter !== 'all' && it.status !== voucherState.statusFilter) return false;
+      return true;
+    });
+  }
+
+  function renderVoucherList() {
+    var host = $('voucherList');
+    if (!host) return;
+    var total = (voucherState.items || []).length;
+    var list = filteredVoucherItems();
+    $('voucherListCount').textContent = voucherState.loading && !total ? '불러오는 중…' : ('전체 ' + total + '건 · 표시 ' + list.length + '건');
+    if (voucherState.error && !total) {
+      host.innerHTML = '<p class="voucher-empty">보관증 내역을 불러오지 못했어요.<br>잠시 후 ↻를 눌러 주세요.</p>';
+      return;
+    }
+    if (!list.length) {
+      host.innerHTML = '<p class="voucher-empty">' + (total ? '조건에 맞는 보관증이 없어요.' : '아직 발급된 보관증이 없어요.') + '</p>';
+      return;
+    }
+    host.innerHTML = list.map(function (it) {
+      var st = it.status === 'used' ? 'used' : it.status === 'cancelled' ? 'cancelled' : 'active';
+      var code = String(it.code || '').replace(/[^0-9]/g, '').slice(0, 6);
+      var lines = '';
+      lines += '<div class="voucher-meta">발행 ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(it.issuedBy || '') + '</div>';
+      if (st === 'used') lines += '<div class="voucher-meta">사용 ' + esc(fmtVoucherDateTime(it.usedAt)) + ' · ' + esc(it.usedBy || '') + '</div>';
+      else if (st === 'cancelled') lines += '<div class="voucher-meta">취소 ' + esc(fmtVoucherDateTime(it.cancelledAt)) + ' · ' + esc(it.cancelledBy || '') + '</div>';
+      else lines += '<div class="voucher-meta">아직 사용 전</div>';
+      if (it.memo) lines += '<div class="voucher-meta voucher-memo">메모 · ' + esc(it.memo) + '</div>';
+      var actions = '<button class="btn btn-secondary" type="button" data-vaction="receipt" data-code="' + esc(code) + '">영수증 보기</button>';
+      if (st === 'active') actions += '<button class="btn btn-danger" type="button" data-vaction="cancel" data-code="' + esc(code) + '">취소</button>';
+      if (st === 'cancelled') actions += '<button class="btn btn-secondary" type="button" data-vaction="restore" data-code="' + esc(code) + '">복구</button>';
+      return '<div class="voucher-item" data-code="' + esc(code) + '">' +
+        '<div class="voucher-item-top"><strong class="voucher-code">' + esc(fmtVoucherCode(code)) + '</strong><span class="tag ' + voucherStatusTagClass(st) + '">' + esc(voucherStatusLabel(st)) + '</span></div>' +
+        '<div class="voucher-amount">' + esc(fmt(it.amount)) + '원<span class="voucher-fuel">' + esc(VOUCHER_FUELS[it.fuel] || '금액권') + '</span></div>' +
+        lines +
+        '<div class="voucher-actions">' + actions + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderVoucherStaffCard() {
+    var host = $('voucherStaffList');
+    if (!host) return;
+    var info = voucherState.staffInfo;
+    var map = {};
+    if (info) info.forEach(function (s) { map[s.name] = s; });
+    var setCount = 0;
+    host.innerHTML = VOUCHER_STAFF.map(function (name) {
+      var set = info ? !!(map[name] && map[name].pinSet) : null;
+      if (set) setCount++;
+      var badge = set === true ? '<span class="voucher-pin-done">PIN 설정완료</span>'
+        : set === false ? '<span class="voucher-pin-none">미설정</span>'
+        : '<span class="tag tag-neutral">확인 중</span>';
+      var meta = '';
+      if (set === true && map[name] && map[name].updatedAt) meta = '설정 ' + esc(fmtVoucherDateTime(map[name].updatedAt));
+      else if (set === false) meta = '첫 접속 때 본인이 PIN을 직접 설정해요';
+      var busy = voucherState.resetBusy === name;
+      return '<div class="voucher-staff-row">' +
+        '<div class="voucher-staff-main"><div class="voucher-staff-name">' + esc(name) + badge + '</div>' +
+        (meta ? '<div class="voucher-staff-meta">' + meta + '</div>' : '') + '</div>' +
+        '<button class="btn btn-secondary" type="button" data-vreset="' + esc(name) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '초기화 중…' : 'PIN 초기화') + '</button>' +
+      '</div>';
+    }).join('');
+    $('voucherStaffCount').textContent = info ? (setCount + '/' + VOUCHER_STAFF.length + ' 설정완료') : (VOUCHER_STAFF.length + '명');
+  }
+
+  function loadVoucherTab() {
+    if (!voucherState.token) { renderVoucherTab(); return; }
+    if (voucherState.loading) return;
+    voucherState.loading = true;
+    voucherState.error = null;
+    renderVoucherSummary();
+    renderVoucherList();
+    voucherApi('/api/voucher/list').then(function (data) {
+      voucherState.items = Array.isArray(data.items) ? data.items : [];
+      voucherState.summary = data.summary || null;
+      voucherState.todayKst = data.todayKst || null;
+      voucherState.loaded = true;
+      voucherState.loading = false;
+      voucherState.error = null;
+      renderVoucherTab();
+      return voucherApi('/api/voucher/staff-list').then(function (s) {
+        voucherState.staffInfo = Array.isArray(s.staff) ? s.staff : null;
+        renderVoucherStaffCard();
+      }).catch(function () { /* 목록은 이미 표시됨 */ });
+    }).catch(function (err) {
+      voucherState.loading = false;
+      if (voucherState.token) {
+        voucherState.error = (err && err.status) ? ('HTTP ' + err.status) : 'network';
+        renderVoucherSummary();
+        renderVoucherList();
+        if (!(err && err.status === 401)) toast('보관증 내역을 불러오지 못했어요');
+      }
+    });
+  }
+
+  function voucherSubmitUnlock() {
+    var inp = $('voucherPinInput');
+    var msg = $('voucherPinMsg');
+    var pin = digitsOnly(inp.value);
+    if (pin.length < 4) { msg.textContent = '대표님 PIN을 입력해 주세요.'; msg.hidden = false; return; }
+    var btn = $('voucherUnlockBtn');
+    btn.disabled = true;
+    apiFetch('/api/voucher/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin })
+    }).then(function (data) {
+      btn.disabled = false;
+      inp.value = '';
+      msg.hidden = true;
+      saveVoucherToken(data.token, data.expiresAt);
+      toast('보관증 관리 잠금을 해제했어요');
+      renderVoucherTab();
+      loadVoucherTab();
+    }).catch(function (err) {
+      btn.disabled = false;
+      inp.value = '';
+      var d = (err && err.data) || {};
+      if (err && err.status === 429) msg.textContent = 'PIN을 여러 번 틀려 잠겼어요. ' + Math.ceil((Number(d.retryAfter) || 60) / 60) + '분 뒤에 다시 시도해 주세요.';
+      else msg.textContent = 'PIN이 맞지 않아요. (5회 연속 틀리면 15분 잠겨요)';
+      msg.hidden = false;
+    });
+  }
+
+  function openVoucherReceipt(code) {
+    var img = $('voucherReceiptImg');
+    var st = $('voucherReceiptState');
+    $('voucherReceiptTitle').textContent = '결제 영수증 · ' + fmtVoucherCode(code);
+    $('voucherReceiptDesc').textContent = '';
+    img.hidden = true;
+    img.removeAttribute('src');
+    st.hidden = false;
+    st.textContent = '사진을 불러오는 중…';
+    openModal('voucherReceiptModal');
+    voucherApi('/api/voucher/receipt?code=' + encodeURIComponent(code)).then(function (data) {
+      img.src = 'data:' + (data.contentType === 'image/png' ? 'image/png' : 'image/jpeg') + ';base64,' + data.dataBase64;
+      img.hidden = false;
+      st.hidden = true;
+    }).catch(function (err) {
+      if (err && err.status === 401) { closeModal('voucherReceiptModal'); return; }
+      st.textContent = '영수증 사진을 불러오지 못했어요';
+    });
+  }
+
+  function applyVoucherUpdate(v) {
+    if (!v || !v.code || !voucherState.items) return;
+    for (var i = 0; i < voucherState.items.length; i++) {
+      var it = voucherState.items[i];
+      if (it.code === v.code) {
+        it.status = v.status;
+        it.usedBy = v.usedBy || null;
+        it.usedAt = v.usedAt || null;
+        it.cancelledBy = v.cancelledBy || null;
+        it.cancelledAt = v.cancelledAt || null;
+        break;
+      }
+    }
+    renderVoucherList();
+  }
+
+  function voucherAction(action, code) {
+    if (!code) return;
+    if (action === 'receipt') { openVoucherReceipt(code); return; }
+    if (action === 'cancel') {
+      var item = null;
+      for (var i = 0; i < voucherState.items.length; i++) {
+        if (voucherState.items[i].code === code) { item = voucherState.items[i]; break; }
+      }
+      var label = item
+        ? (fmt(item.amount) + '원 보관증(' + fmtVoucherCode(code) + ')을 취소할까요?\n취소하면 손님이 사용할 수 없고, 필요하면 다시 복구할 수 있어요.')
+        : '이 보관증을 취소할까요?';
+      if (!window.confirm(label)) return;
+      voucherApi('/api/voucher/cancel', { method: 'POST', body: { code: code } }).then(function (data) {
+        applyVoucherUpdate(data.voucher);
+        toast('보관증을 취소했어요');
+        loadVoucherTab();
+      }).catch(function (err) {
+        if (err && err.status === 401) return;
+        if (err && err.status === 409 && err.data && err.data.voucher) applyVoucherUpdate(err.data.voucher);
+        var e = (err && err.data && err.data.error) || '';
+        toast(e === 'already_used' ? '이미 사용된 보관증은 취소할 수 없어요' : '취소하지 못했어요. 잠시 후 다시 시도해 주세요');
+        loadVoucherTab();
+      });
+      return;
+    }
+    if (action === 'restore') {
+      if (!window.confirm(fmtVoucherCode(code) + ' 보관증을 다시 사용할 수 있게 복구할까요?')) return;
+      voucherApi('/api/voucher/restore', { method: 'POST', body: { code: code } }).then(function (data) {
+        applyVoucherUpdate(data.voucher);
+        toast('보관증을 복구했어요');
+        loadVoucherTab();
+      }).catch(function (err) {
+        if (err && err.status === 401) return;
+        toast('복구하지 못했어요. 잠시 후 다시 시도해 주세요');
+        loadVoucherTab();
+      });
+    }
+  }
+
+  function voucherResetPin(name) {
+    if (voucherState.resetBusy) return;
+    if (!window.confirm(name + ' 님의 PIN을 초기화할까요?\n지금 로그인된 기기(90일 자동 로그인 포함)도 즉시 끊기고, 다음 접속 때 본인이 새 PIN을 설정해요.')) return;
+    voucherState.resetBusy = name;
+    renderVoucherStaffCard();
+    voucherApi('/api/admin/voucher/staff/reset-pin', { method: 'POST', body: { name: name } }).then(function () {
+      voucherState.resetBusy = null;
+      toast(name + ' 님 PIN을 초기화했어요');
+      return voucherApi('/api/voucher/staff-list').then(function (s) {
+        voucherState.staffInfo = Array.isArray(s.staff) ? s.staff : null;
+        renderVoucherStaffCard();
+      }).catch(function () { renderVoucherStaffCard(); });
+    }).catch(function (err) {
+      voucherState.resetBusy = null;
+      renderVoucherStaffCard();
+      if (!(err && err.status === 401)) toast('PIN을 초기화하지 못했어요');
+    });
+  }
+
+  if ($('voucherUnlockBtn')) {
+    $('voucherUnlockBtn').addEventListener('click', voucherSubmitUnlock);
+    $('voucherPinInput').addEventListener('input', function () {
+      var el = $('voucherPinInput');
+      el.value = digitsOnly(el.value).slice(0, 8);
+    });
+    $('voucherPinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') voucherSubmitUnlock(); });
+    $('voucherRefreshBtn').addEventListener('click', function () { loadVoucherTab(); });
+    $('voucherLockBtn').addEventListener('click', function () {
+      clearVoucherToken();
+      renderVoucherTab();
+      toast('보관증 관리를 잠갔어요');
+    });
+    $('voucherStaffFilter').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-vstaff]') : null;
+      if (!btn) return;
+      voucherState.staffFilter = btn.dataset.vstaff || 'all';
+      renderVoucherFiltersState();
+      renderVoucherList();
+    });
+    $('voucherStatusFilter').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-vstatus]') : null;
+      if (!btn) return;
+      voucherState.statusFilter = btn.dataset.vstatus || 'all';
+      renderVoucherFiltersState();
+      renderVoucherList();
+    });
+    $('voucherList').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-vaction]') : null;
+      if (!btn) return;
+      voucherAction(btn.dataset.vaction, btn.dataset.code);
+    });
+    $('voucherStaffList').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-vreset]') : null;
+      if (!btn) return;
+      voucherResetPin(btn.dataset.vreset);
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   applyTheme();
   updateNet();
   renderStore();
+  loadVoucherToken();
+  renderVoucherTab();
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
   syncLive(false);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') { syncLive(false); fetchServerState(); }
+    if (document.visibilityState === 'visible') {
+      syncLive(false);
+      fetchServerState();
+      if (voucherState.token && $('tab-voucher') && $('tab-voucher').classList.contains('active')) loadVoucherTab();
+    }
   });
   window.addEventListener('online', function () { syncLive(false); fetchServerState(); });
   window.addEventListener('focus', function () { fetchServerState(); });

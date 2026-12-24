@@ -1,0 +1,1190 @@
+/* ==========================================================================
+   김소장 보관증 — 직원 전용 (staff.html)
+   - 본인 이름 + 개인 4자리 PIN (처음 1회 본인 설정 → 90일 장기 세션 자동 로그인)
+   - 딱 2가지 기능: ① 보관증 발급(금액 → 유종 → 영수증 사진 → 발급 → 1회용 번호/QR)
+                    ② 사용완료 처리(6자리 번호 조회 → 1터치 사용완료 → 영구 잠금)
+   - 공개 저장소에는 PIN·시크릿 등 민감정보가 없다. 모든 동적 값은 이스케이프해 렌더링.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
+  var SESSION_KEY = 'kimsojang.staff.session';
+  var DEFAULT_STAFF = ['주민호', '안소현', '박재선', '김동기', '천봉진', '박진석'];
+  var FUEL_KEYS = ['diesel', 'gasoline', 'gift'];
+  var FUEL_LABEL = { diesel: '경유', gasoline: '휘발유', gift: '금액권' };
+  var MIN_AMOUNT = 1000;
+  var MAX_AMOUNT = 2000000;
+  var PHOTO_MAX_WIDTH = 900;
+  var PHOTO_JPEG_QUALITY = 0.72;
+
+  var state = {
+    token: null,
+    name: null,
+    exp: 0,
+    staffList: DEFAULT_STAFF.map(function (n) { return { name: n, pinSet: false }; }),
+    selectedName: null,
+    loginMode: null, // 'login' | 'setup'
+    mode: 'issue',   // 'issue' | 'use'
+    amountPreset: 50000,
+    amountCustom: false,
+    fuel: 'diesel',
+    photoDataUrl: null,
+    photoBytes: 0,
+    issued: null,     // 발급된 voucher
+    useVoucher: null, // 조회된 voucher
+    useReceiptUrl: null,
+    busy: false,
+    pendingCode: null
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* 유틸                                                                */
+  /* ------------------------------------------------------------------ */
+  function $(id) { return document.getElementById(id); }
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(n) {
+    var v = Math.round(Number(n) || 0);
+    return v.toLocaleString('ko-KR');
+  }
+  function digitsOnly(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+  function fmtCodeSpaced(code) {
+    var d = digitsOnly(code).slice(0, 6);
+    return d.length > 3 ? d.slice(0, 3) + ' - ' + d.slice(3) : d;
+  }
+  function fmtDateTime(iso) {
+    var d = new Date(iso || '');
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtTime(iso) {
+    var d = new Date(iso || '');
+    if (isNaN(d.getTime())) return '';
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fuelLabel(fuel) { return FUEL_LABEL[fuel] || '금액권'; }
+  function fuelClass(fuel) {
+    return fuel === 'diesel' ? 'fuel-diesel' : fuel === 'gasoline' ? 'fuel-gasoline' : 'fuel-gift';
+  }
+  function ticketStatus(v) {
+    return v && v.status === 'used' ? 'used' : v && v.status === 'cancelled' ? 'cancelled' : 'active';
+  }
+  function ticketStatusLabel(v) {
+    var s = ticketStatus(v);
+    return s === 'active' ? '사용 가능' : s === 'used' ? '사용 완료' : '취소됨';
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* API                                                                 */
+  /* ------------------------------------------------------------------ */
+  function api(path, opts) {
+    var o = opts || {};
+    var headers = {};
+    if (o.body != null) headers['Content-Type'] = 'application/json';
+    if (o.auth !== false && state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    return fetch(API_BASE + path, {
+      method: o.method || 'GET',
+      headers: headers,
+      body: o.body != null ? JSON.stringify(o.body) : undefined,
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var e = new Error('HTTP ' + res.status);
+          e.status = res.status;
+          e.data = data || {};
+          throw e;
+        }
+        return data;
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 세션 (90일 localStorage 자동 로그인)                               */
+  /* ------------------------------------------------------------------ */
+  function loadSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (s && s.token && s.name && s.exp && Number(s.exp) > Date.now()) return s;
+      localStorage.removeItem(SESSION_KEY);
+    } catch (err) { /* ignore */ }
+    return null;
+  }
+  function saveSession(token, name, expiresAt) {
+    var exp = expiresAt ? Date.parse(expiresAt) : (Date.now() + 90 * 24 * 3600 * 1000);
+    state.token = token;
+    state.name = name;
+    state.exp = exp;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: token, name: name, exp: exp })); } catch (err) { /* ignore */ }
+  }
+  function clearSession(message) {
+    state.token = null;
+    state.name = null;
+    state.exp = 0;
+    state.issued = null;
+    state.useVoucher = null;
+    state.selectedName = null;
+    state.loginMode = null;
+    try { localStorage.removeItem(SESSION_KEY); } catch (err) { /* ignore */ }
+    showLogin(message || '');
+  }
+
+  function onAuthFailure(err) {
+    if (err && err.status === 401) {
+      clearSession('로그인이 만료됐어요. 다시 PIN을 설정하거나 입력해 주세요.');
+      return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 로그인 / 최초 PIN 설정                                              */
+  /* ------------------------------------------------------------------ */
+  function renderNameGrid() {
+    var grid = $('nameGrid');
+    if (!grid) return;
+    grid.innerHTML = state.staffList.map(function (s) {
+      var active = state.selectedName === s.name;
+      var badge = s.pinSet ? 'PIN 로그인' : '처음 설정';
+      return '<button type="button" class="name-btn' + (active ? ' is-active' : '') + '" data-name="' + esc(s.name) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+        esc(s.name) + '<span class="name-state">' + badge + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function fetchStaffList() {
+    return api('/api/voucher/staff', { auth: false }).then(function (data) {
+      if (data && Array.isArray(data.staff) && data.staff.length) {
+        state.staffList = data.staff.map(function (s) {
+          return { name: String(s.name || ''), pinSet: !!s.pinSet };
+        }).filter(function (s) { return s.name; });
+        renderNameGrid();
+      }
+      return state.staffList;
+    }).catch(function () { return state.staffList; });
+  }
+
+  function setLoginMessage(id, text) {
+    var el = $(id);
+    if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function selectName(name) {
+    state.selectedName = name;
+    var entry = null;
+    for (var i = 0; i < state.staffList.length; i++) {
+      if (state.staffList[i].name === name) { entry = state.staffList[i]; break; }
+    }
+    state.loginMode = entry && entry.pinSet ? 'login' : 'setup';
+    renderNameGrid();
+    $('pinLoginBlock').hidden = state.loginMode !== 'login';
+    $('pinSetupBlock').hidden = state.loginMode !== 'setup';
+    setLoginMessage('loginMsg', '');
+    setLoginMessage('setupMsg', '');
+    $('loginPin').value = '';
+    $('setupPin').value = '';
+    $('setupPin2').value = '';
+    if (state.loginMode === 'setup') {
+      $('setupHint').innerHTML = '<strong>' + esc(name) + '</strong> 님, 처음 방문이시네요. 본인만 사용할 <strong>4자리 PIN</strong>을 정해 주세요.';
+      try { $('setupPin').focus(); } catch (err) { /* ignore */ }
+    } else {
+      try { $('loginPin').focus(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function submitLogin() {
+    var name = state.selectedName;
+    if (!name) { toast('본인 이름을 먼저 골라 주세요'); return; }
+    var pin = digitsOnly($('loginPin').value);
+    if (pin.length !== 4) { setLoginMessage('loginMsg', 'PIN 4자리를 입력해 주세요.'); return; }
+    if (state.busy) return;
+    state.busy = true;
+    $('loginBtn').disabled = true;
+    api('/api/voucher/staff/login', { method: 'POST', auth: false, body: { name: name, pin: pin } })
+      .then(function (data) {
+        state.busy = false;
+        $('loginBtn').disabled = false;
+        saveSession(data.token, data.name || name, data.expiresAt);
+        enterApp();
+      })
+      .catch(function (err) {
+        state.busy = false;
+        $('loginBtn').disabled = false;
+        $('loginPin').value = '';
+        var d = (err && err.data) || {};
+        if (err && err.status === 429) {
+          var sec = Number(d.retryAfter) || 60;
+          setLoginMessage('loginMsg', 'PIN을 여러 번 틀려 잠겼어요. ' + Math.ceil(sec / 60) + '분 뒤에 다시 시도해 주세요.');
+        } else if (d.error === 'pin_not_set') {
+          fetchStaffList().then(function () { selectName(name); });
+          setLoginMessage('setupMsg', '아직 PIN을 설정하지 않았어요. 새 PIN을 정해 주세요.');
+        } else {
+          setLoginMessage('loginMsg', 'PIN이 맞지 않아요. 5회 연속 틀리면 15분 동안 잠겨요.');
+        }
+      });
+  }
+
+  function submitSetup() {
+    var name = state.selectedName;
+    if (!name) { toast('본인 이름을 먼저 골라 주세요'); return; }
+    var pin = digitsOnly($('setupPin').value);
+    var pin2 = digitsOnly($('setupPin2').value);
+    if (pin.length !== 4) { setLoginMessage('setupMsg', '숫자 4자리 PIN을 입력해 주세요.'); return; }
+    if (/^(\d)\1{3}$/.test(pin)) { setLoginMessage('setupMsg', '같은 숫자 4개는 쓸 수 없어요. 다른 PIN을 정해 주세요.'); return; }
+    if (pin !== pin2) { setLoginMessage('setupMsg', '두 번 입력한 PIN이 서로 달라요.'); return; }
+    if (state.busy) return;
+    state.busy = true;
+    $('setupBtn').disabled = true;
+    api('/api/voucher/staff/set-pin', { method: 'POST', auth: false, body: { name: name, pin: pin, confirm: pin2 } })
+      .then(function (data) {
+        state.busy = false;
+        $('setupBtn').disabled = false;
+        saveSession(data.token, data.name || name, data.expiresAt);
+        toast('PIN을 설정했어요. 다음부터는 PIN으로 로그인해요');
+        enterApp();
+      })
+      .catch(function (err) {
+        state.busy = false;
+        $('setupBtn').disabled = false;
+        var d = (err && err.data) || {};
+        if (err && err.status === 409 || d.error === 'already_set') {
+          fetchStaffList().then(function () {
+            state.loginMode = 'login';
+            renderNameGrid();
+            $('pinLoginBlock').hidden = false;
+            $('pinSetupBlock').hidden = true;
+            setLoginMessage('loginMsg', '이미 PIN이 설정돼 있어요. 본인 PIN을 입력해 주세요.');
+          });
+        } else {
+          setLoginMessage('setupMsg', 'PIN을 설정하지 못했어요. 잠시 후 다시 시도해 주세요.');
+        }
+      });
+  }
+
+  function logout() {
+    var token = state.token;
+    if (token) {
+      api('/api/voucher/logout', { method: 'POST', body: {} }).catch(function () { /* ignore */ });
+    }
+    clearSession('');
+    toast('로그아웃했어요');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 화면 전환                                                           */
+  /* ------------------------------------------------------------------ */
+  function showLogin(message) {
+    $('appView').hidden = true;
+    $('loginView').hidden = false;
+    renderNameGrid();
+    $('pinLoginBlock').hidden = true;
+    $('pinSetupBlock').hidden = true;
+    setLoginMessage('loginNotice', message || '');
+    setLoginMessage('loginMsg', '');
+    fetchStaffList();
+  }
+
+  function enterApp() {
+    $('loginView').hidden = true;
+    $('appView').hidden = false;
+    $('whoName').textContent = state.name || '';
+    resetIssueForm();
+    setMode('issue');
+    loadMyHistory();
+    if (state.pendingCode) {
+      var code = state.pendingCode;
+      state.pendingCode = null;
+      setMode('use');
+      $('useCodeInput').value = fmtCodeSpaced(code);
+      lookupCode();
+    }
+  }
+
+  function setMode(mode) {
+    state.mode = mode === 'use' ? 'use' : 'issue';
+    document.querySelectorAll('#modeSeg button').forEach(function (b) {
+      var on = b.dataset.mode === state.mode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $('issuePanel').hidden = state.mode !== 'issue' || !!state.issued;
+    $('issuedPanel').hidden = state.mode !== 'issue' || !state.issued;
+    $('usePanel').hidden = state.mode !== 'use';
+    window.scrollTo(0, 0);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 1) 보관증 발급                                                      */
+  /* ------------------------------------------------------------------ */
+  function currentAmount() {
+    if (state.amountCustom) return Number(digitsOnly($('customAmount').value)) || 0;
+    return state.amountPreset;
+  }
+
+  function renderAmountState() {
+    document.querySelectorAll('#amountGrid button').forEach(function (b) {
+      var on = state.amountCustom ? b.dataset.amount === 'custom' : Number(b.dataset.amount) === state.amountPreset;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $('customAmountWrap').hidden = !state.amountCustom;
+    var amount = currentAmount();
+    var el = $('selectedAmount');
+    var valid = amount >= MIN_AMOUNT && amount <= MAX_AMOUNT;
+    if (amount <= 0) {
+      el.textContent = state.amountCustom ? '금액을 입력해 주세요' : '금액을 선택해 주세요';
+      el.classList.add('is-invalid');
+    } else if (!valid) {
+      el.textContent = fmt(amount) + '원 · ' + fmt(MIN_AMOUNT) + '~' + fmt(MAX_AMOUNT) + '원만 발급할 수 있어요';
+      el.classList.add('is-invalid');
+    } else {
+      el.textContent = fmt(amount) + '원';
+      el.classList.remove('is-invalid');
+    }
+    updateIssueButton();
+  }
+
+  function renderFuelState() {
+    document.querySelectorAll('#fuelSeg button').forEach(function (b) {
+      var on = b.dataset.fuel === state.fuel;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function canIssue() {
+    var amount = currentAmount();
+    return !state.busy && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && !!state.photoDataUrl;
+  }
+  function updateIssueButton() {
+    var btn = $('issueBtn');
+    if (btn) btn.disabled = !canIssue();
+  }
+
+  function resetIssueForm() {
+    state.issued = null;
+    state.photoDataUrl = null;
+    state.photoBytes = 0;
+    state.amountPreset = 50000;
+    state.amountCustom = false;
+    state.fuel = 'diesel';
+    $('customAmount').value = '';
+    $('memoInput').value = '';
+    $('memoDetails').open = false;
+    $('photoPreview').hidden = true;
+    $('photoPickBtn').hidden = false;
+    $('photoImg').removeAttribute('src');
+    $('photoStatus').textContent = '';
+    $('photoInput').value = '';
+    renderAmountState();
+    renderFuelState();
+  }
+
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w0 = img.naturalWidth || img.width;
+          var h0 = img.naturalHeight || img.height;
+          if (!w0 || !h0) { URL.revokeObjectURL(url); reject(new Error('empty_image')); return; }
+          var scale = Math.min(1, PHOTO_MAX_WIDTH / w0);
+          var w = Math.max(1, Math.round(w0 * scale));
+          var h = Math.max(1, Math.round(h0 * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          var dataUrl = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
+          URL.revokeObjectURL(url);
+          if (!/^data:image\/jpeg;base64,/.test(dataUrl)) { reject(new Error('encode_failed')); return; }
+          resolve({ dataUrl: dataUrl, width: w, height: h, bytes: Math.round((dataUrl.length - 23) * 0.75) });
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image_load_failed')); };
+      img.src = url;
+    });
+  }
+
+  function onPhotoPicked() {
+    var input = $('photoInput');
+    var file = input.files && input.files[0];
+    if (!file) return;
+    $('photoStatus').textContent = '사진을 줄이는 중…';
+    compressImage(file).then(function (out) {
+      state.photoDataUrl = out.dataUrl;
+      state.photoBytes = out.bytes;
+      $('photoImg').src = out.dataUrl;
+      $('photoPreview').hidden = false;
+      $('photoPickBtn').hidden = true;
+      $('photoStatus').textContent = '영수증 사진 준비 완료 · ' + out.width + '×' + out.height + ' · 약 ' + Math.max(1, Math.round(out.bytes / 1024)) + 'KB';
+      updateIssueButton();
+    }).catch(function () {
+      state.photoDataUrl = null;
+      state.photoBytes = 0;
+      $('photoStatus').textContent = '사진을 읽지 못했어요. 다시 찍어 주세요.';
+      updateIssueButton();
+    });
+  }
+
+  function submitIssue() {
+    if (!canIssue()) { toast('금액과 영수증 사진을 확인해 주세요'); return; }
+    var payload = {
+      amount: currentAmount(),
+      fuel: state.fuel,
+      memo: ($('memoInput').value || '').trim().slice(0, 80),
+      photo: state.photoDataUrl
+    };
+    state.busy = true;
+    updateIssueButton();
+    $('issueBtn').textContent = '발급 중…';
+    api('/api/voucher/issue', { method: 'POST', body: payload })
+      .then(function (data) {
+        state.busy = false;
+        $('issueBtn').textContent = '보관증 발급';
+        if (!data || !data.voucher) throw new Error('empty');
+        state.issued = data.voucher;
+        renderIssued();
+        setMode('issue');
+        loadMyHistory();
+        toast('보관증을 발급했어요');
+      })
+      .catch(function (err) {
+        state.busy = false;
+        $('issueBtn').textContent = '보관증 발급';
+        updateIssueButton();
+        if (onAuthFailure(err)) return;
+        var d = (err && err.data) || {};
+        if (d.error === 'photo_too_large') toast('사진 용량이 너무 커요. 다시 찍어 주세요');
+        else if (err && err.status === 429) toast('잠시 후 다시 시도해 주세요');
+        else toast('발급하지 못했어요. 잠시 후 다시 시도해 주세요');
+      });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 쿠폰 티켓 (손님 전달용 디지털 보관증)                                */
+  /* ------------------------------------------------------------------ */
+  function pageBase() {
+    try { return new URL('./', location.href).href; } catch (err) { return ''; }
+  }
+  function qrContent(code) {
+    return pageBase() + 'staff.html?code=' + digitsOnly(code).slice(0, 6);
+  }
+
+  function makeQr(text) {
+    if (typeof window.qrcode !== 'function') return null;
+    try {
+      var qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      return qr;
+    } catch (err) { return null; }
+  }
+
+  function qrSvg(text) {
+    var qr = makeQr(text);
+    if (!qr) return '<p class="quiet">QR을 불러오지 못했어요</p>';
+    return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true, alt: '1회용 보관증 QR 코드' });
+  }
+
+  function ticketHtml(v) {
+    var st = ticketStatus(v);
+    var code = digitsOnly(v.code).slice(0, 6);
+    var rows = '';
+    rows += '<div class="ticket-meta-row"><span class="tm-k">발행</span><span class="tm-v">' + esc(fmtDateTime(v.issuedAt)) + ' · ' + esc(v.issuedBy || '') + '</span></div>';
+    if (st === 'used' && v.usedAt) {
+      rows += '<div class="ticket-meta-row"><span class="tm-k">사용</span><span class="tm-v">' + esc(fmtDateTime(v.usedAt)) + ' · ' + esc(v.usedBy || '') + '</span></div>';
+    }
+    if (st === 'cancelled' && v.cancelledAt) {
+      rows += '<div class="ticket-meta-row"><span class="tm-k">취소</span><span class="tm-v">' + esc(fmtDateTime(v.cancelledAt)) + ' · ' + esc(v.cancelledBy || '') + '</span></div>';
+    }
+    var stamp = st === 'used' ? '사용 완료' : st === 'cancelled' ? '취소됨' : '';
+    return '<div class="ticket" data-status="' + st + '" data-code="' + esc(code) + '">' +
+      '<div class="ticket-top">' +
+        '<div class="ticket-brand"><span class="ticket-soil">S-OIL</span><span class="ticket-station">돌고래주유소</span></div>' +
+        '<span class="ticket-kind">디지털 유류보관증</span>' +
+      '</div>' +
+      '<div class="ticket-body">' +
+        '<div class="ticket-amount"><span class="ticket-amount-num">' + esc(fmt(v.amount)) + '</span><span class="ticket-amount-unit">원</span></div>' +
+        '<span class="ticket-fuel ' + fuelClass(v.fuel) + '">' + esc(fuelLabel(v.fuel)) + '</span>' +
+        '<div class="ticket-qr" role="img" aria-label="1회용 보관증 QR 코드">' + qrSvg(qrContent(code)) + '</div>' +
+        '<div class="ticket-code" aria-label="1회용 번호 ' + esc(code) + '">' + esc(fmtCodeSpaced(code)) + '</div>' +
+        '<div class="ticket-status-row"><span class="ticket-status status-' + st + '">' + esc(ticketStatusLabel(v)) + '</span></div>' +
+      '</div>' +
+      '<div class="ticket-perf" aria-hidden="true"><span class="notch notch-l"></span><span class="notch notch-r"></span></div>' +
+      '<div class="ticket-foot">' + rows +
+        '<div class="ticket-rule">1회용 · 사용 후 자동 잠금</div>' +
+      '</div>' +
+      '<div class="ticket-veil" aria-hidden="true"></div>' +
+      (stamp ? '<div class="ticket-stamp" aria-hidden="true">' + stamp + '</div>' : '') +
+    '</div>';
+  }
+
+  function renderIssued() {
+    var v = state.issued;
+    if (!v) return;
+    $('issuedTicket').innerHTML = ticketHtml(v);
+    $('savePngBtn').disabled = false;
+  }
+
+  function shareText(v) {
+    var code = digitsOnly(v.code).slice(0, 6);
+    return '[S-OIL 돌고래주유소] 디지털 유류보관증\n' +
+      fmt(v.amount) + '원 · ' + fuelLabel(v.fuel) + '\n' +
+      '1회용 번호: ' + fmtCodeSpaced(code) + '\n' +
+      qrContent(code) + '\n\n' +
+      '주유하실 때 직원에게 이 번호(또는 QR)를 보여 주세요. 1회용이며 사용 후 잠깁니다.';
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return false; });
+    }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      ta.remove();
+      return Promise.resolve(ok);
+    } catch (err) { return Promise.resolve(false); }
+  }
+
+  /* ---------- PNG 이미지 저장 (Canvas로 티켓 그대로 그리기) ---------- */
+  function rrPath(ctx, x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function drawTicketCanvas(v) {
+    var W = 360;
+    var H = 612;
+    var S = 2;
+    var canvas = document.createElement('canvas');
+    canvas.width = W * S;
+    canvas.height = H * S;
+    var ctx = canvas.getContext('2d');
+    ctx.scale(S, S);
+    var FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+
+    var st = ticketStatus(v);
+    var code = digitsOnly(v.code).slice(0, 6);
+
+    // 흰 카드 바탕 (둥근 모서리)
+    ctx.save();
+    rrPath(ctx, 0, 0, W, H, 22);
+    ctx.clip();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+
+    // 상단 딥그린 헤더
+    var grad = ctx.createLinearGradient(0, 0, W, 56);
+    grad.addColorStop(0, '#008B45');
+    grad.addColorStop(0.58, '#006F37');
+    grad.addColorStop(1, '#00582B');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, 56);
+
+    // S-OIL 노란 배지 + 돌고래주유소
+    ctx.fillStyle = '#FFD200';
+    rrPath(ctx, 15, 18, 47, 20, 5);
+    ctx.fill();
+    ctx.fillStyle = '#063D22';
+    ctx.font = '900 11px ' + FONT;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('S-OIL', 20, 28.5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 15px ' + FONT;
+    ctx.fillText('돌고래주유소', 68, 28.5);
+
+    // 우측 노란 배지: 디지털 유류보관증
+    ctx.font = '800 10.5px ' + FONT;
+    var kindText = '디지털 유류보관증';
+    var kw = ctx.measureText(kindText).width + 14;
+    ctx.fillStyle = '#FFD200';
+    rrPath(ctx, W - 15 - kw, 17.5, kw, 21, 10.5);
+    ctx.fill();
+    ctx.fillStyle = '#063D22';
+    ctx.textAlign = 'center';
+    ctx.fillText(kindText, W - 15 - kw / 2, 28.5);
+
+    // 금액
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#08381F';
+    ctx.font = '900 42px ' + FONT;
+    var amtText = fmt(v.amount);
+    var amtY = 102;
+    var aw = ctx.measureText(amtText).width;
+    ctx.fillText(amtText, W / 2 - 8, amtY);
+    ctx.font = '800 19px ' + FONT;
+    ctx.fillText('원', W / 2 - 8 + aw / 2 + 12, amtY + 8);
+
+    // 유종 배지
+    var fuel = fuelLabel(v.fuel);
+    ctx.font = '800 12.5px ' + FONT;
+    var fw = ctx.measureText(fuel).width + 24;
+    var fuelBg = v.fuel === 'diesel' ? '#E7EFFC' : v.fuel === 'gasoline' ? '#FFF4C2' : '#E4F2EA';
+    var fuelFg = v.fuel === 'diesel' ? '#1E4FA8' : v.fuel === 'gasoline' ? '#7A5A00' : '#006F37';
+    ctx.fillStyle = fuelBg;
+    rrPath(ctx, W / 2 - fw / 2, 120, fw, 21, 10.5);
+    ctx.fill();
+    ctx.fillStyle = fuelFg;
+    ctx.fillText(fuel, W / 2, 131);
+
+    // QR 코드
+    var qrBox = 176;
+    var qx = (W - qrBox) / 2;
+    var qy = 150;
+    ctx.fillStyle = '#FFFFFF';
+    rrPath(ctx, qx - 1, qy - 1, qrBox + 2, qrBox + 2, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#E1EDE6';
+    ctx.lineWidth = 1;
+    rrPath(ctx, qx - 0.5, qy - 0.5, qrBox + 1, qrBox + 1, 12);
+    ctx.stroke();
+    var qr = makeQr(qrContent(code));
+    if (qr) {
+      var n = qr.getModuleCount();
+      var pad = 10;
+      var cell = (qrBox - pad * 2) / n;
+      ctx.fillStyle = '#0B1B14';
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(qx + pad + c * cell, qy + pad + r * cell, cell + 0.45, cell + 0.45);
+        }
+      }
+    }
+
+    // 6자리 번호
+    ctx.fillStyle = '#06351F';
+    ctx.font = '900 30px ' + FONT;
+    ctx.fillText(fmtCodeSpaced(code), W / 2 + 2, qy + qrBox + 34);
+
+    // 상태 배지
+    var slabel = ticketStatusLabel(v);
+    ctx.font = '800 12.5px ' + FONT;
+    var sw = ctx.measureText(slabel).width + (st === 'active' ? 38 : 24);
+    var sy = qy + qrBox + 52;
+    ctx.fillStyle = st === 'active' ? '#E4F5EA' : st === 'used' ? '#E9EDEB' : '#FBE4E4';
+    rrPath(ctx, W / 2 - sw / 2, sy, sw, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = st === 'active' ? '#006F37' : st === 'used' ? '#4A5550' : '#C62828';
+    if (st === 'active') {
+      ctx.beginPath();
+      ctx.arc(W / 2 - sw / 2 + 15, sy + 11, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#00A651';
+      ctx.fill();
+      ctx.fillStyle = '#006F37';
+      ctx.fillText(slabel, W / 2 + 6, sy + 11.5);
+    } else {
+      ctx.fillText(slabel, W / 2, sy + 11.5);
+    }
+
+    // 절취선
+    var perfY = sy + 44;
+    ctx.strokeStyle = '#C9DCD2';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(14, perfY);
+    ctx.lineTo(W - 14, perfY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 좌우 반원 홈 (투명하게 뚫기)
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(0, perfY, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(W, perfY, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+
+    // 하단 메타
+    var fy = perfY + 26;
+    ctx.font = '700 12px ' + FONT;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#849089';
+    ctx.fillText('발행', 18, fy);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#1D2B25';
+    ctx.fillText(fmtDateTime(v.issuedAt) + ' · ' + (v.issuedBy || ''), W - 18, fy);
+    if (st === 'used' && v.usedAt) {
+      fy += 20;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#849089';
+      ctx.fillText('사용', 18, fy);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1D2B25';
+      ctx.fillText(fmtDateTime(v.usedAt) + ' · ' + (v.usedBy || ''), W - 18, fy);
+    }
+    if (st === 'cancelled' && v.cancelledAt) {
+      fy += 20;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#849089';
+      ctx.fillText('취소', 18, fy);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1D2B25';
+      ctx.fillText(fmtDateTime(v.cancelledAt) + ' · ' + (v.cancelledBy || ''), W - 18, fy);
+    }
+    ctx.strokeStyle = '#EDF3EF';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(18, fy + 18);
+    ctx.lineTo(W - 18, fy + 18);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#849089';
+    ctx.font = '600 11.5px ' + FONT;
+    ctx.fillText('1회용 · 사용 후 자동 잠금', W / 2, fy + 38);
+
+    // 사용완료/취소 반투명 처리 + 기울어진 스탬프
+    if (st !== 'active') {
+      ctx.fillStyle = st === 'used' ? 'rgba(96,106,101,0.26)' : 'rgba(120,60,60,0.14)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.translate(W / 2, H * 0.46);
+      ctx.rotate(-13 * Math.PI / 180);
+      var stampText = st === 'used' ? '사용 완료' : '취소됨';
+      ctx.font = '900 34px ' + FONT;
+      var stw = ctx.measureText(stampText).width + 30;
+      ctx.fillStyle = 'rgba(255,255,255,0.34)';
+      rrPath(ctx, -stw / 2, -28, stw, 56, 12);
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = st === 'used' ? 'rgba(52,64,59,0.72)' : 'rgba(198,40,40,0.86)';
+      rrPath(ctx, -stw / 2, -28, stw, 56, 12);
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      rrPath(ctx, -stw / 2 + 4, -24, stw - 8, 48, 9);
+      ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stampText, 0, 2);
+      ctx.restore();
+    }
+    ctx.restore();
+    return canvas;
+  }
+
+  function downloadBlob(blob, code) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '보관증_' + code + '.png';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+
+  function saveTicketPng() {
+    var v = state.issued;
+    if (!v) return;
+    var btn = $('savePngBtn');
+    btn.disabled = true;
+    try {
+      var canvas = drawTicketCanvas(v);
+      canvas.toBlob(function (blob) {
+        btn.disabled = false;
+        if (!blob) { toast('이미지를 만들지 못했어요'); return; }
+        var code = digitsOnly(v.code);
+        var file = null;
+        try { file = new File([blob], '보관증_' + code + '.png', { type: 'image/png' }); } catch (err) { file = null; }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          navigator.share({ files: [file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: shareText(v) })
+            .then(function () { toast('보관증 이미지를 공유했어요'); })
+            .catch(function (err) {
+              if (err && err.name === 'AbortError') return;
+              downloadBlob(blob, code);
+            });
+        } else {
+          downloadBlob(blob, code);
+          toast('보관증 이미지를 저장했어요');
+        }
+      }, 'image/png');
+    } catch (err) {
+      btn.disabled = false;
+      toast('이미지를 만들지 못했어요');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 2) 사용완료 처리                                                    */
+  /* ------------------------------------------------------------------ */
+  function formatCodeInput() {
+    var el = $('useCodeInput');
+    var d = digitsOnly(el.value).slice(0, 6);
+    el.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+  }
+
+  function setUseMessage(text) {
+    var el = $('useMsg');
+    if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function hideUseResult() {
+    state.useVoucher = null;
+    $('useResultWrap').hidden = true;
+    $('useTicket').innerHTML = '';
+  }
+
+  function lookupCode() {
+    var code = digitsOnly($('useCodeInput').value);
+    if (code.length !== 6) { setUseMessage('6자리 숫자를 모두 입력해 주세요.'); return; }
+    setUseMessage('');
+    if (state.busy) return;
+    state.busy = true;
+    $('lookupBtn').disabled = true;
+    api('/api/voucher/lookup?code=' + encodeURIComponent(code))
+      .then(function (data) {
+        state.busy = false;
+        $('lookupBtn').disabled = false;
+        if (!data || !data.voucher) throw new Error('empty');
+        renderUseResult(data.voucher);
+      })
+      .catch(function (err) {
+        state.busy = false;
+        $('lookupBtn').disabled = false;
+        if (onAuthFailure(err)) return;
+        hideUseResult();
+        var d = (err && err.data) || {};
+        if (err && err.status === 404) setUseMessage('그런 번호의 보관증이 없어요. 번호를 다시 확인해 주세요.');
+        else if (err && err.status === 429) setUseMessage('번호를 너무 여러 번 조회했어요. ' + Math.ceil((Number(d.retryAfter) || 60) / 60) + '분 뒤에 다시 시도해 주세요.');
+        else if (err && err.status === 400) setUseMessage('6자리 숫자를 입력해 주세요.');
+        else setUseMessage('조회하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      });
+  }
+
+  function renderUseResult(v) {
+    state.useVoucher = v;
+    var st = ticketStatus(v);
+    $('useTicket').innerHTML = ticketHtml(v);
+    var memo = $('useMemo');
+    if (v.memo) { memo.textContent = '메모 · ' + v.memo; memo.hidden = false; } else { memo.hidden = true; memo.textContent = ''; }
+    var btn = $('useBtn');
+    var hint = $('useHint');
+    if (st === 'active') {
+      btn.hidden = false;
+      btn.disabled = false;
+      hint.textContent = '누르면 이 보관증은 영구히 사용완료로 잠기고, 같은 번호로 다시 사용할 수 없어요.';
+      $('useReceiptBtn').hidden = false;
+    } else if (st === 'used') {
+      btn.hidden = true;
+      hint.textContent = '이미 사용된 보관증이에요. ' + (v.usedBy || '') + ' 님이 ' + fmtDateTime(v.usedAt) + '에 처리했어요.';
+      $('useReceiptBtn').hidden = false;
+    } else {
+      btn.hidden = true;
+      hint.textContent = '취소된 보관증이에요. 사용할 수 없어요.';
+      $('useReceiptBtn').hidden = false;
+    }
+    $('useResultWrap').hidden = false;
+  }
+
+  function submitUse() {
+    var v = state.useVoucher;
+    if (!v || ticketStatus(v) !== 'active') return;
+    if (state.busy) return;
+    var code = digitsOnly(v.code);
+    var ok = window.confirm(fmt(v.amount) + '원 보관증(' + fmtCodeSpaced(code) + ')을 사용완료 처리할까요?\n처리 후에는 되돌릴 수 없어요.');
+    if (!ok) return;
+    state.busy = true;
+    $('useBtn').disabled = true;
+    $('useBtn').textContent = '처리 중…';
+    api('/api/voucher/use', { method: 'POST', body: { code: code } })
+      .then(function (data) {
+        state.busy = false;
+        $('useBtn').textContent = '사용완료 처리';
+        if (!data || !data.voucher) throw new Error('empty');
+        renderUseResult(data.voucher);
+        toast('사용완료 처리했어요');
+        loadMyHistory();
+      })
+      .catch(function (err) {
+        state.busy = false;
+        $('useBtn').textContent = '사용완료 처리';
+        $('useBtn').disabled = false;
+        if (onAuthFailure(err)) return;
+        var d = (err && err.data) || {};
+        if (err && err.status === 409 && d.voucher) {
+          renderUseResult(d.voucher);
+          setUseMessage(d.error === 'already_used' ? '이미 사용된 보관증이에요. 중복 사용할 수 없어요.' : d.error === 'cancelled' ? '취소된 보관증이에요.' : '사용할 수 없는 상태예요.');
+          toast('이미 처리된 보관증이에요');
+          loadMyHistory();
+        } else if (err && err.status === 404) {
+          hideUseResult();
+          setUseMessage('그런 번호의 보관증이 없어요.');
+        } else if (err && err.status === 429) {
+          setUseMessage('잠시 후 다시 시도해 주세요. (' + (Number(d.retryAfter) || 60) + '초)');
+        } else {
+          toast('처리하지 못했어요. 잠시 후 다시 시도해 주세요');
+        }
+      });
+  }
+
+  /* ---------- 영수증 크게 보기 ---------- */
+  function openReceiptModal(code) {
+    code = digitsOnly(code).slice(0, 6);
+    if (code.length !== 6) return;
+    var modal = $('receiptModal');
+    var img = $('receiptModalImg');
+    var st = $('receiptModalState');
+    img.hidden = true;
+    img.removeAttribute('src');
+    st.hidden = false;
+    st.textContent = '사진을 불러오는 중…';
+    $('receiptModalTitle').textContent = '결제 영수증 · ' + fmtCodeSpaced(code);
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    api('/api/voucher/receipt?code=' + encodeURIComponent(code))
+      .then(function (data) {
+        img.src = 'data:' + (data.contentType === 'image/png' ? 'image/png' : 'image/jpeg') + ';base64,' + data.dataBase64;
+        img.hidden = false;
+        st.hidden = true;
+      })
+      .catch(function (err) {
+        if (onAuthFailure(err)) { closeReceiptModal(); return; }
+        st.textContent = '영수증 사진을 불러오지 못했어요';
+      });
+  }
+  function closeReceiptModal() {
+    $('receiptModal').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 오늘 내 내역                                                        */
+  /* ------------------------------------------------------------------ */
+  function loadMyHistory() {
+    if (!state.token) return;
+    api('/api/voucher/my').then(function (data) {
+      renderMyHistory(data && data.events ? data.events : [], data && data.summary ? data.summary : null);
+    }).catch(function (err) {
+      if (onAuthFailure(err)) return;
+      $('historyList').innerHTML = '<p class="empty-line">내역을 불러오지 못했어요</p>';
+    });
+  }
+
+  function renderMyHistory(events, summary) {
+    if (summary) {
+      $('historySummary').textContent = '오늘 발행 ' + (Number(summary.issuedCount) || 0) + '건 ' + fmt(summary.issuedAmount) + '원 · 사용 ' + (Number(summary.usedCount) || 0) + '건 ' + fmt(summary.usedAmount) + '원';
+    }
+    if (!events.length) {
+      $('historyList').innerHTML = '<p class="empty-line">오늘 발행하거나 사용완료 처리한 보관증이 없어요.</p>';
+      return;
+    }
+    $('historyList').innerHTML = events.map(function (e) {
+      var isIssued = e.type === 'issued';
+      var statusText = e.status === 'active' ? '미사용' : e.status === 'used' ? '사용완료' : e.status === 'cancelled' ? '취소' : '';
+      return '<div class="history-row">' +
+        '<div class="history-main">' +
+          '<div class="history-title"><span class="history-badge ' + (isIssued ? 'hb-issued' : 'hb-used') + '">' + (isIssued ? '발행' : '사용') + '</span>' + esc(fmtCodeSpaced(e.code)) + '</div>' +
+          '<div class="history-desc">' + esc(fmtTime(e.at)) + ' · ' + esc(fuelLabel(e.fuel)) + '</div>' +
+        '</div>' +
+        '<div><div class="history-amount">' + esc(fmt(e.amount)) + '원</div><div class="history-status">' + esc(statusText) + '</div></div>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 이벤트 연결                                                         */
+  /* ------------------------------------------------------------------ */
+  function bindEvents() {
+    $('nameGrid').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.name-btn') : null;
+      if (!btn) return;
+      selectName(btn.dataset.name);
+    });
+    $('loginBtn').addEventListener('click', submitLogin);
+    $('setupBtn').addEventListener('click', submitSetup);
+    $('loginPin').addEventListener('input', function () {
+      var el = $('loginPin');
+      el.value = digitsOnly(el.value).slice(0, 4);
+      if (el.value.length === 4 && !state.busy) submitLogin();
+    });
+    $('loginPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitLogin(); });
+    $('setupPin2').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitSetup(); });
+    ['setupPin', 'setupPin2'].forEach(function (id) {
+      $(id).addEventListener('input', function () { $(id).value = digitsOnly($(id).value).slice(0, 4); });
+    });
+    $('logoutBtn').addEventListener('click', logout);
+
+    $('modeSeg').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-mode]') : null;
+      if (!btn) return;
+      setMode(btn.dataset.mode);
+      loadMyHistory();
+    });
+
+    // 발급 화면
+    $('amountGrid').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-amount]') : null;
+      if (!btn) return;
+      if (btn.dataset.amount === 'custom') {
+        state.amountCustom = true;
+      } else {
+        state.amountCustom = false;
+        state.amountPreset = Number(btn.dataset.amount) || 0;
+      }
+      renderAmountState();
+      if (state.amountCustom) { try { $('customAmount').focus(); } catch (err) { /* ignore */ } }
+    });
+    $('customAmount').addEventListener('input', function () {
+      var el = $('customAmount');
+      var d = digitsOnly(el.value).replace(/^0+(?=\d)/, '');
+      el.value = d ? Number(d).toLocaleString('ko-KR') : '';
+      renderAmountState();
+    });
+    $('fuelSeg').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-fuel]') : null;
+      if (!btn) return;
+      state.fuel = FUEL_KEYS.indexOf(btn.dataset.fuel) >= 0 ? btn.dataset.fuel : 'diesel';
+      renderFuelState();
+    });
+    $('photoPickBtn').addEventListener('click', function () { $('photoInput').click(); });
+    $('photoRetakeBtn').addEventListener('click', function () { $('photoInput').click(); });
+    $('photoInput').addEventListener('change', onPhotoPicked);
+    $('issueBtn').addEventListener('click', submitIssue);
+
+    // 발급 완료
+    $('smsBtn').addEventListener('click', function () {
+      if (!state.issued) return;
+      var sep = /Android/i.test(navigator.userAgent || '') ? '?body=' : '&body=';
+      location.href = 'sms:' + sep + encodeURIComponent(shareText(state.issued));
+    });
+    $('shareBtn').addEventListener('click', function () {
+      if (!state.issued) return;
+      var text = shareText(state.issued);
+      if (navigator.share) {
+        navigator.share({ title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
+          .then(function () { toast('보관증을 공유했어요'); })
+          .catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요' : '공유하지 못했어요'); });
+          });
+      } else {
+        copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요. 카톡·문자에 붙여넣어 주세요' : '공유하지 못했어요'); });
+      }
+    });
+    $('savePngBtn').addEventListener('click', saveTicketPng);
+    $('newIssueBtn').addEventListener('click', function () {
+      resetIssueForm();
+      setMode('issue');
+    });
+
+    // 사용완료 처리
+    $('useCodeInput').addEventListener('input', formatCodeInput);
+    $('useCodeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lookupCode(); } });
+    $('lookupBtn').addEventListener('click', lookupCode);
+    $('useBtn').addEventListener('click', submitUse);
+    $('useReceiptBtn').addEventListener('click', function () {
+      if (state.useVoucher) openReceiptModal(state.useVoucher.code);
+    });
+    $('receiptCloseBtn').addEventListener('click', closeReceiptModal);
+    $('receiptModal').addEventListener('click', function (e) { if (e.target === $('receiptModal')) closeReceiptModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('receiptModal').hidden) closeReceiptModal(); });
+
+    $('historyRefreshBtn').addEventListener('click', function () { loadMyHistory(); });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && state.token) loadMyHistory();
+    });
+    window.addEventListener('online', updateNet);
+    window.addEventListener('offline', updateNet);
+  }
+
+  function updateNet() {
+    var pill = $('netPill');
+    var txt = $('netText');
+    if (!pill || !txt) return;
+    var on = navigator.onLine !== false;
+    pill.classList.toggle('is-off', !on);
+    txt.textContent = on ? '온라인' : '오프라인';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 시작                                                                */
+  /* ------------------------------------------------------------------ */
+  function init() {
+    bindEvents();
+    updateNet();
+    try {
+      var params = new URLSearchParams(location.search);
+      var code = digitsOnly(params.get('code') || '');
+      if (code.length === 6) state.pendingCode = code;
+    } catch (err) { /* ignore */ }
+
+    var sess = loadSession();
+    if (sess) {
+      state.token = sess.token;
+      state.name = sess.name;
+      state.exp = sess.exp;
+      enterApp();
+      // 저장된 세션 검증 (PIN 초기화·만료 시 즉시 로그아웃)
+      api('/api/voucher/me').then(function (data) {
+        if (data && data.role === 'staff' && data.name && data.name !== state.name) {
+          state.name = data.name;
+          $('whoName').textContent = state.name;
+        }
+      }).catch(function (err) {
+        if (err && err.status === 401) {
+          clearSession('PIN이 초기화됐어요. 새 PIN을 설정하거나 다시 로그인해 주세요.');
+        }
+      });
+    } else {
+      showLogin('');
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
