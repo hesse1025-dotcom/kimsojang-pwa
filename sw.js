@@ -9,7 +9,7 @@ var APP_SHELL = [
   './',
   './index.html',
   './coupon.html',
-  './coupon.js?v=1',
+  './coupon.js?v=2',
   './qrcode.js?v=1',
   './styles.css?v=24',
   './app.js?v=27',

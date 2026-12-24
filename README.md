@@ -111,7 +111,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **링크 미리보기(카톡)**: `<title>`·`og:title` = `S-OIL 돌고래주유소 디지털 유류보관증`, `og:description` = `주유하실 때 이 화면을 직원에게 보여 주세요. (1회용 · 사용 후 자동 잠금)`, `og:image` = `icons/icon-512.png`.
 - **공개 조회 API `GET /api/voucher/public/:code`** (Worker): 인증 없이 6자리 숫자 코드만 조회. 반환은 `code`·`fuel`·`amount`·`status`·`issuedAt`·`usedAt`·`cancelledAt` 공개 필드뿐(직원명·승인번호·영수증·메모·취소요청 절대 미포함). IP/코드 기준 5분 20회 오조회 제한(429).
 - **직원 화면 공유 개선 (`staff.js`·`staff.html`)**: 문자·복사에 나가는 링크를 `staff.html?code=…` → **`coupon.html?code=…`** 로 변경(QR 내부 값은 직원용 `staff.html?code=…` 유지). **`쿠폰 이미지 공유`** 는 `navigator.share({ files: [file] })`로 **파일만** 전달해 iOS 카톡/문자가 텍스트만 가져가고 이미지를 버리는 문제를 막았다(`canShare({files})` 미지원 시에만 텍스트 폴백). 보조 버튼 명칭: `이미지 저장` · `쿠폰 링크 문자` · `링크 복사`.
-- **캐시**: `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.26'`, APP_SHELL에 `coupon.html`·`coupon.js?v=1`·`qrcode.js?v=1` 추가, `staff.html`은 `staff.js?v=9`.
+- **캐시**: `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.26'`, APP_SHELL에 `coupon.html`·`coupon.js?v=2`·`qrcode.js?v=1` 추가, `staff.html`은 `staff.js?v=9`.
 
 ### v0.1.23 업데이트 (2026-12-24) — 설정 탭 통합 개편
 
