@@ -309,7 +309,8 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- 영수증 사진 ---------- */
 .photo-pick-row { display: grid; gap: 8px; }
-.photo-btn { min-height: 52px; font-size: 15.5px; }
+.photo-btn { min-height: 56px; font-size: 16px; font-weight: 800; }
+.photo-btn-single { min-height: 62px; font-size: 17.5px; font-weight: 900; border-radius: 16px; letter-spacing: -0.01em; }
 .photo-preview { display: grid; gap: 8px; }
 .photo-preview img {
   width: 100%;
@@ -327,6 +328,17 @@ h1, h2, h3, p { margin: 0; }
   font-weight: 700;
   color: var(--bad);
   line-height: 1.4;
+}
+.photo-dup-warn {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.45;
 }
 
 /* ---------- 메모 ---------- */
@@ -614,6 +626,22 @@ h1, h2, h3, p { margin: 0; }
 .approval-hint.is-ok { color: var(--brand); }
 .approval-hint.is-bad { color: var(--bad); }
 .photo-preview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.issued-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.issued-topbar-label { font-size: 13px; font-weight: 800; color: var(--muted); letter-spacing: -0.01em; }
+.issued-close-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(8, 40, 26, .06);
+  -webkit-tap-highlight-color: transparent;
+}
+.issued-close-btn:active { background: var(--surface-2); }
 .issued-meta {
   text-align: center;
   font-size: 13px;

@@ -106,6 +106,14 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.31 업데이트 (2026-12-24) — 영수증 사진 중복 발행 차단(SHA-256) · 카메라 직찍 1버튼 · 발급 완료 화면 닫기/새 발급 복귀
+
+- **영수증 사진 중복 차단 (Worker v0.1.31)**: `POST /api/voucher/issue`가 업로드된 JPEG 원본 바이트의 **SHA-256(hex)**를 계산해 보관증 레코드에 `receiptHash`로 저장하고, DO `VoucherMutex` 안에서 원자적으로 중복을 검사한다. 이미 다른 보관증(`active`·`used`) 발행에 쓰인 사진이면 **409 `duplicate_receipt`** — 메시지 `이미 다른 보관증 발행에 사용된 영수증 사진이에요. (기존 보관증 123-456 · 2026-12-24 23:40 KST 발행 · 사용 가능)` + `existingVoucher{code, amount, fuel, status, issuedAt, issuedBy, batchId}`를 돌려준다. `cancelled` 보관증은 제외하며, 취소·삭제로 같은 사진의 유효 보관증이 없어지면 해시 인덱스(`rh:<hash>`)가 해제돼 재발행할 수 있다. 다중 발급(`count > 1`)은 한 요청의 모든 코드가 같은 사진을 공유하므로 내부 중복으로 걸리지 않는다. `ocr` 확장 필드(기본 `null`) 자리만 열어 두고 외부 OCR API는 호출하지 않는다. 기존 보관증 데이터는 그대로(신규 발급부터 `receiptHash` 기록).
+- **중복 영수증 안내 (`staff.html` · `staff.js` · `staff.css`)**: 409 `duplicate_receipt`를 받으면 사진 카드 안에 빨간 인라인 경고(`이미 사용된 영수증 사진이에요! 방금 찍은 새 영수증으로 다시 올려 주세요. (기존 보관증 000-000 · M/D HH:MM 발행)`)와 토스트를 함께 띄우고, 선택돼 있던 사진을 비워 바로 새 영수증을 찍게 한다.
+- **앨범 선택 제거 — 카메라 직찍 1버튼**: `🖼 앨범에서 선택`(`#photoAlbumInput`·`#photoAlbumBtn`·리스너)을 완전히 제거하고 **`📷 영수증 사진 찍기`**(`#photoInput`, `accept="image/*" capture="environment"`, 큰 primary 버튼) 1개만 남겼다. 사진은 직원 폰 앨범에 저장되지 않고 촬영→압축→업로드만 된다.
+- **발급 완료 화면 UX**: 발급 완료 영역(1장·2~9장·10장+ 공통) 맨 위 우측에 **`닫기 ✕`**(`#issuedCloseBtn`) 버튼을 추가하고, 맨 아래 `＋ 새 보관증 발급`(`#newIssueBtn`) 버튼은 제거했다. 상단 **`발급` 탭을 다시 누를 때**(이미 발급 탭 + 발급 완료 화면이면)에도 폼을 초기화하고 새 발급 화면으로 바로 돌아간다.
+- **캐시**: `APP_VERSION = 'v0.1.31'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.31'`, 쿼리 버전 `staff.css?v=9` · `staff.js?v=13` · `app.js?v=32`, 아이콘 `?v=5`.
+
 ### v0.1.30 업데이트 (2026-12-24) — 직원 보관증 2열 그리드 고정 · 헤더 아바타 통일 · 영수증 사진 필수(승인번호 입력 제거)
 
 - **그리드/좌우 토글 제거 (`staff.html` · `staff.js` · `staff.css`)**: 2~9장 발급 완료 화면의 `그리드 | 좌우` 전환 토글(`#issuedLayoutToggle`)과 좌우 슬라이드(carousel) 보기 모드·관련 CSS(`.layout-toggle`, `.issued-grid.row`, `.issued-grid.grid`)를 제거했다. 이제 항상 2열 그리드(`.issued-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }`)로만 내려오고, 요약 배지(`50,000원 × 5장 · 총 250,000원`) 아래 여백을 12px로 맞췄다. 장별 `쿠폰 이미지 공유`/`이미지 저장`, 1장 단일 발급, 10장+ 묶음 지갑(`wallet.html`), `사용`/`관리자 마감` 기능은 그대로.
