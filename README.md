@@ -113,6 +113,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **대표님 `보관증` 탭**: 상단 **`⚠ 취소 요청 N건`** 강조 배너 + 상태 필터 `⚠ 취소 요청 N` 칩 + 하단 탭 빨간 점. 취소 요청 건은 빨간 테두리 카드에 **`취소 요청 · 사유 · 요청자 · 시각`**을 표시하고 **`취소 승인`**(기존 `cancel`로 `cancelled` 전환 + `cancelRequested:false` 정리) / **`요청 반려`**(`POST /api/admin/voucher/dismiss-cancel`로 `cancelRequested:false` 복귀) 1터치 버튼을 둔다. 푸시를 누르면 `./?tab=voucher`로 보관증 탭이 바로 열린다.
 - **직원 화면 경고**: 취소 요청 중인 보관증을 조회하면 티켓 위에 큰 빨간 배너 **`⚠ 취소 요청 중`**(요청자·시각·사유)을 띄워 실수로 사용완료 처리하지 않게 경고한다. 사용완료 확인창에도 경고 문구가 붙는다.
 - **내역/목록**: 직원 `오늘 내 내역`에 `취소요청` 이벤트와 `취소 요청 중` 표시가 추가된다. 대표님 목록에는 `결제 승인 · 승인 ****1234 · 영수증 없음` 메타 줄이 추가된다.
+- **iPad/iPhone PWA 하단 탭바 수정 (v0.1.20-2, 2026-12-24 스크롤 중 탭바가 화면 가운데로 뜨는 버그)**: `body`를 flex-column 고정 셸(`height: 100dvh; overflow: hidden`)로 바꾸고, 스크롤은 `.wrap` 내부(`flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain`)에서만 하도록 변경했다. 하단 5탭 `.bottom-nav`는 `position: fixed`를 제거하고 flex 맨 아래 `flex: 0 0 auto` 자식으로 두어 **스크롤 위치와 무관하게 항상 화면 맨 아래에 고정**된다(하단 `env(safe-area-inset-bottom)` 패딩 유지). `html/body`에는 transform·filter·backdrop-filter·will-change·contain을 쓰지 않는다. 탭 전환 시 스크롤 초기화는 `.wrap.scrollTo(0,0)`으로 처리. 캐시: `styles.css?v=20` · `app.js?v=24` · `sw.js` 캐시 `kimsojang-pwa-v0.1.20-2`.
 
 ### Worker API 요약
 
