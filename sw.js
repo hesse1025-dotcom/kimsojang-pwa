@@ -1,10 +1,10 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.32 (2026-12-24 직원 보관증 결제 금액 30,000원·50,000원·100,000원 3버튼 고정 — 직접입력·기타 금액 제거) */
+   캐시 v0.1.33 (2026-12-24 직원 보관증 발급 완료 화면 공유·저장·링크 버튼 제거 — QR·6자리 코드 안내만) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.32';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.33';
 var APP_SHELL = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ var APP_SHELL = [
   './wallet.js?v=1',
   './qrcode.js?v=1',
   './styles.css?v=27',
-  './app.js?v=33',
+  './app.js?v=34',
   './manifest.json',
   './icons/header-avatar.png?v=1',
   './icons/apple-touch-icon.png?v=5',

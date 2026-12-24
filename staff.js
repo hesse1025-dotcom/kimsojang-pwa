@@ -8,6 +8,7 @@
    - v0.1.30: 2~9장 그리드↔좌우 토글 제거(항상 2열 그리드) · 카드 승인번호 입력 제거 · 결제 영수증 사진 필수
    - v0.1.31: 영수증 사진 중복(409 duplicate_receipt) 안내 · 앨범 선택 제거(카메라 직찍 1버튼) · 발급 완료 화면 닫기/탭 재선택으로 새 발급 복귀
    - v0.1.32: 결제 금액을 30,000원 · 50,000원 · 100,000원 3버튼 고정(기본 50,000원) — 직접입력·기타 금액 제거, 장수·자동 합계 유지
+   - v0.1.33: 직원 발급 완료 화면에서 쿠폰 이미지 공유·이미지 저장·링크 복사·문자·지갑 링크 공유를 전부 제거 — QR·6자리 코드 안내만 유지, 알림톡 자동 발송 안내로 교체
    - 공개 저장소에는 PIN·시크릿 등 민감정보가 없다. 모든 동적 값은 이스케이프해 렌더링.
    ========================================================================== */
 (function () {
@@ -40,9 +41,7 @@
     qtyCustom: false,
     customerPhone: '',
     issuedList: [],     // v0.1.28: 한 번에 발급된 보관증 전체
-    issuedBatchId: null,
     smsStatus: null,
-    walletUrl: '',
     photoDataUrl: null,
     photoBytes: 0,
     issued: null,     // 발급된 voucher
@@ -479,7 +478,7 @@
     el.classList.remove('is-ok', 'is-bad');
     if (hint) hint.classList.remove('is-ok', 'is-bad');
     if (!d.length) {
-      if (hint) hint.textContent = '비워 두면 링크·이미지로 직접 전달해요. 번호를 넣으면 알림톡 발송을 시도해요.';
+      if (hint) hint.textContent = '비워 두면 화면의 QR·6자리 코드로 안내해요. 번호를 넣으면 알림톡 발송을 시도해요.';
     } else if (!/^010\d{8}$/.test(d)) {
       el.classList.add('is-bad');
       if (hint) { hint.textContent = '010으로 시작하는 휴대폰 번호 11자리를 입력해 주세요 (' + d.length + '/11)'; hint.classList.add('is-bad'); }
@@ -500,7 +499,6 @@
 
   function resetIssueForm() {
     state.issued = null;
-    clearTicketPng();
     state.photoDataUrl = null;
     state.photoBytes = 0;
     state.amountPreset = 50000;
@@ -508,9 +506,7 @@
     state.qtyCustom = false;
     state.customerPhone = '';
     state.issuedList = [];
-    state.issuedBatchId = null;
     state.smsStatus = null;
-    state.walletUrl = '';
     if ($('customQty')) $('customQty').value = '';
     if ($('customerPhone')) $('customerPhone').value = '';
     $('memoInput').value = '';
@@ -662,9 +658,7 @@
         if (!vouchers.length) throw new Error('empty');
         state.issuedList = vouchers;
         state.issued = vouchers[0];
-        state.issuedBatchId = (data && data.batchId) || null;
         state.smsStatus = (data && data.smsStatus) || null;
-        state.walletUrl = state.issuedBatchId ? walletLink(state.issuedBatchId) : '';
         renderIssued();
         setMode('issue');
         loadMyHistory();
@@ -696,23 +690,6 @@
   // QR 내부 값은 직원이 찍는 용도이므로 그대로 staff.html?code=XXXXXX 유지한다.
   function qrContent(code) {
     return pageBase() + 'staff.html?code=' + digitsOnly(code).slice(0, 6);
-  }
-  // v0.1.26: 손님에게 나가는 링크·문자 공유는 로그인 없는 손님 전용 coupon.html?code=XXXXXX
-  function couponLink(code) {
-    return pageBase() + 'coupon.html?code=' + digitsOnly(code).slice(0, 6);
-  }
-  // v0.1.28: 10장 이상 묶음 지갑 링크 — 로그인 없이 보관증 전체를 보고 1장씩 꺼내 쓰는 wallet.html?batch=
-  function walletLink(batchId) {
-    return pageBase() + 'wallet.html?batch=' + encodeURIComponent(String(batchId || ''));
-  }
-  function walletShareText() {
-    var list = state.issuedList || [];
-    var total = list.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
-    var unit = list.length ? list[0].amount : 0;
-    return '[S-OIL 돌고래주유소] 디지털 유류보관증 ' + list.length + '장\n' +
-      '총 ' + fmt(total) + '원 (' + fmt(unit) + '원 × ' + list.length + '장)\n' +
-      (state.walletUrl || walletLink(state.issuedBatchId || '')) + '\n\n' +
-      '링크를 누르면 보관증을 한 번에 보고 1장씩 꺼내 쓸 수 있어요.\n주유하실 때 직원에게 이 화면(또는 QR)을 보여 주세요. 1회용이며 사용 후 잠깁니다.';
   }
 
   function makeQr(text) {
@@ -783,9 +760,9 @@
         smsEl.textContent = '손님 번호로 알림톡 발송을 완료했어요';
         smsEl.classList.add('is-ok');
       } else if (st === 'pending_approval') {
-        smsEl.textContent = '알림톡 준비 중(템플릿 승인·충전 후 자동 발송) — 지금은 링크·이미지로 먼저 전달해 주세요';
+        smsEl.textContent = '알림톡 승인·충전 후 손님 번호로 자동 발송돼요. 번호가 없는 손님께는 위 화면의 QR·6자리 코드를 안내해 주세요.';
       } else if (st === 'failed') {
-        smsEl.textContent = '알림톡 발송에 실패했어요 — 링크·이미지로 전달해 주세요';
+        smsEl.textContent = '알림톡 발송에 실패했어요 — 손님 번호를 확인하거나 위 화면의 QR·6자리 코드를 안내해 주세요.';
         smsEl.classList.add('is-bad');
       } else {
         smsEl.hidden = true;
@@ -797,463 +774,35 @@
       $('issuedTicket').innerHTML = ticketHtml(v);
       var appr1 = approvalLabel(v);
       $('issuedMeta').textContent = '직원 확인용' + (appr1 ? ' · ' + appr1 : '') + ' · ' + (v.hasReceipt ? '영수증 있음' : '영수증 없음');
-      $('savePngBtn').disabled = false;
-      // v0.1.25: 발급 완료 화면이 열리는 순간 쿠폰 PNG를 미리 만들어 둔다 (iPhone Safari user-activation 대비)
-      prepareTicketPng(v);
     } else if (n <= 9) {
       var total = list.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
       $('issuedMultiSummary').textContent = fmt(v.amount) + '원 × ' + n + '장 · 총 ' + fmt(total) + '원';
       var apprM = approvalLabel(v);
-      $('issuedMultiMeta').textContent = '직원 확인용' + (apprM ? ' · ' + apprM : '') + ' · 장별 쿠폰 이미지를 손님에게 하나씩 보내 주세요';
-      renderIssuedMultiList();
-      list.forEach(function (x) { prepareTicketPng(x); });
+      $('issuedMultiMeta').textContent = '직원 확인용' + (apprM ? ' · ' + apprM : '') + ' · 손님에게는 각 쿠폰의 QR·6자리 코드를 안내해 주세요';
+      renderCouponList($('issuedMultiList'), list);
     } else {
       var totalW = list.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
       $('walletSummary').textContent = '보관증 ' + n + '장 · 총 ' + fmt(totalW) + '원 (' + fmt(v.amount) + '원 × ' + n + '장)';
-      var wurl = state.walletUrl || (state.issuedBatchId ? walletLink(state.issuedBatchId) : '');
-      state.walletUrl = wurl;
-      var linkEl = $('walletLink');
-      if (linkEl) { linkEl.textContent = wurl; linkEl.href = wurl || '#'; }
+      renderCouponList($('issuedWalletList'), list);
     }
   }
 
-  function renderIssuedMultiList() {
-    var list = state.issuedList || [];
-    var host = $('issuedMultiList');
+  // v0.1.33: 2~9장 그리드·10장 이상 묶음 보관증 공통 카드 — 금액 · 순번 · QR · 6자리 코드만 표시(저장·공유 버튼 없음)
+  function couponCardHtml(v, i, total) {
+    var code = digitsOnly(v.code).slice(0, 6);
+    return '<div class="cq-card" data-code="' + esc(code) + '">' +
+      '<div class="cq-top"><span class="cq-soil">S-OIL</span><span class="cq-station">돌고래주유소</span><span class="cq-idx">' + (i + 1) + '/' + total + '</span></div>' +
+      '<div class="cq-amount"><strong>' + esc(fmt(v.amount)) + '</strong><span>원</span></div>' +
+      '<div class="cq-qr" role="img" aria-label="1회용 보관증 QR 코드">' + qrSvg(qrContent(code)) + '</div>' +
+      '<div class="cq-code">' + esc(fmtCodeSpaced(code)) + '</div>' +
+    '</div>';
+  }
+
+  function renderCouponList(host, list) {
     if (!host) return;
     host.className = 'issued-grid';
-    host.innerHTML = list.map(function (v, i) {
-      var code = digitsOnly(v.code).slice(0, 6);
-      return '<div class="cq-card" data-code="' + esc(code) + '">' +
-        '<div class="cq-top"><span class="cq-soil">S-OIL</span><span class="cq-station">돌고래주유소</span><span class="cq-idx">' + (i + 1) + '/' + list.length + '</span></div>' +
-        '<div class="cq-amount"><strong>' + esc(fmt(v.amount)) + '</strong><span>원</span></div>' +
-        '<div class="cq-qr" role="img" aria-label="1회용 보관증 QR 코드">' + qrSvg(qrContent(code)) + '</div>' +
-        '<div class="cq-code">' + esc(fmtCodeSpaced(code)) + '</div>' +
-        '<div class="cq-actions">' +
-          '<button class="btn btn-primary cq-share" type="button" data-cq-share="' + esc(code) + '">쿠폰 이미지 공유</button>' +
-          '<button class="btn btn-secondary cq-save" type="button" data-cq-save="' + esc(code) + '">이미지 저장</button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
+    host.innerHTML = list.map(function (v, i) { return couponCardHtml(v, i, list.length); }).join('');
   }
-
-  function findIssuedByCode(code) {
-    var list = state.issuedList || [];
-    for (var i = 0; i < list.length; i++) {
-      if (digitsOnly(list[i].code).slice(0, 6) === digitsOnly(code).slice(0, 6)) return list[i];
-    }
-    return null;
-  }
-
-  function shareText(v) {
-    var code = digitsOnly(v.code).slice(0, 6);
-    return '[S-OIL 돌고래주유소] 디지털 유류보관증\n' +
-      fmt(v.amount) + '원\n' +
-      '1회용 번호: ' + fmtCodeSpaced(code) + '\n' +
-      couponLink(code) + '\n\n' +
-      '주유하실 때 직원에게 이 번호(또는 QR)를 보여 주세요. 1회용이며 사용 후 잠깁니다.';
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return false; });
-    }
-    try {
-      var ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      var ok = document.execCommand('copy');
-      ta.remove();
-      return Promise.resolve(ok);
-    } catch (err) { return Promise.resolve(false); }
-  }
-
-  /* ---------- PNG 이미지 저장 (Canvas로 티켓 그대로 그리기) ---------- */
-  function rrPath(ctx, x, y, w, h, r) {
-    var rad = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.lineTo(x + w - rad, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-    ctx.lineTo(x + w, y + h - rad);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-    ctx.lineTo(x + rad, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-    ctx.lineTo(x, y + rad);
-    ctx.quadraticCurveTo(x, y, x + rad, y);
-    ctx.closePath();
-  }
-
-  function drawTicketCanvas(v) {
-    var W = 360;
-    var S = 2;
-    var st = ticketStatus(v);
-    // v0.1.27: 유종 배지가 빠진 만큼 QR 이하를 24px 위로 올리고 캔버스 높이도 줄였다.
-    var H = st === 'active' ? 488 : 508;
-    var canvas = document.createElement('canvas');
-    canvas.width = W * S;
-    canvas.height = H * S;
-    var ctx = canvas.getContext('2d');
-    ctx.scale(S, S);
-    var FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
-
-    var code = digitsOnly(v.code).slice(0, 6);
-
-    // 흰 카드 바탕 (둥근 모서리)
-    ctx.save();
-    rrPath(ctx, 0, 0, W, H, 22);
-    ctx.clip();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, W, H);
-
-    // 상단 딥그린 헤더
-    var grad = ctx.createLinearGradient(0, 0, W, 56);
-    grad.addColorStop(0, '#008B45');
-    grad.addColorStop(0.58, '#006F37');
-    grad.addColorStop(1, '#00582B');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, 56);
-
-    // S-OIL 노란 배지 + 돌고래주유소
-    ctx.fillStyle = '#FFD200';
-    rrPath(ctx, 15, 18, 47, 20, 5);
-    ctx.fill();
-    ctx.fillStyle = '#063D22';
-    ctx.font = '900 11px ' + FONT;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillText('S-OIL', 20, 28.5);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 15px ' + FONT;
-    ctx.fillText('돌고래주유소', 68, 28.5);
-
-    // 우측 노란 배지: 디지털 유류보관증
-    ctx.font = '800 10.5px ' + FONT;
-    var kindText = '디지털 유류보관증';
-    var kw = ctx.measureText(kindText).width + 14;
-    ctx.fillStyle = '#FFD200';
-    rrPath(ctx, W - 15 - kw, 17.5, kw, 21, 10.5);
-    ctx.fill();
-    ctx.fillStyle = '#063D22';
-    ctx.textAlign = 'center';
-    ctx.fillText(kindText, W - 15 - kw / 2, 28.5);
-
-    // 금액 (v0.1.27: 유종 배지 없이 금액+단위를 정확히 가운데 정렬)
-    ctx.fillStyle = '#08381F';
-    var amtText = fmt(v.amount);
-    var amtY = 98;
-    ctx.font = '900 42px ' + FONT;
-    var aw = ctx.measureText(amtText).width;
-    ctx.font = '800 19px ' + FONT;
-    var uw = ctx.measureText('원').width;
-    var amtGap = 5;
-    var groupX = (W - (aw + amtGap + uw)) / 2;
-    ctx.textAlign = 'left';
-    ctx.font = '900 42px ' + FONT;
-    ctx.fillText(amtText, groupX, amtY);
-    ctx.font = '800 19px ' + FONT;
-    ctx.fillText('원', groupX + aw + amtGap, amtY + 8);
-    ctx.textAlign = 'center';
-
-    // QR 코드
-    var qrBox = 176;
-    var qx = (W - qrBox) / 2;
-    var qy = 126;
-    ctx.fillStyle = '#FFFFFF';
-    rrPath(ctx, qx - 1, qy - 1, qrBox + 2, qrBox + 2, 12);
-    ctx.fill();
-    ctx.strokeStyle = '#E1EDE6';
-    ctx.lineWidth = 1;
-    rrPath(ctx, qx - 0.5, qy - 0.5, qrBox + 1, qrBox + 1, 12);
-    ctx.stroke();
-    var qr = makeQr(qrContent(code));
-    if (qr) {
-      var n = qr.getModuleCount();
-      var pad = 10;
-      var cell = (qrBox - pad * 2) / n;
-      ctx.fillStyle = '#0B1B14';
-      for (var r = 0; r < n; r++) {
-        for (var c = 0; c < n; c++) {
-          if (qr.isDark(r, c)) ctx.fillRect(qx + pad + c * cell, qy + pad + r * cell, cell + 0.45, cell + 0.45);
-        }
-      }
-    }
-
-    // 6자리 번호
-    ctx.fillStyle = '#06351F';
-    ctx.font = '900 30px ' + FONT;
-    ctx.fillText(fmtCodeSpaced(code), W / 2 + 2, qy + qrBox + 34);
-
-    // 상태 배지
-    var slabel = ticketStatusLabel(v);
-    ctx.font = '800 12.5px ' + FONT;
-    var sw = ctx.measureText(slabel).width + (st === 'active' ? 38 : 24);
-    var sy = qy + qrBox + 52;
-    ctx.fillStyle = st === 'active' ? '#E4F5EA' : st === 'used' ? '#E9EDEB' : '#FBE4E4';
-    rrPath(ctx, W / 2 - sw / 2, sy, sw, 22, 11);
-    ctx.fill();
-    ctx.fillStyle = st === 'active' ? '#006F37' : st === 'used' ? '#4A5550' : '#C62828';
-    if (st === 'active') {
-      ctx.beginPath();
-      ctx.arc(W / 2 - sw / 2 + 15, sy + 11, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#00A651';
-      ctx.fill();
-      ctx.fillStyle = '#006F37';
-      ctx.fillText(slabel, W / 2 + 6, sy + 11.5);
-    } else {
-      ctx.fillText(slabel, W / 2, sy + 11.5);
-    }
-
-    // 절취선
-    var perfY = sy + 44;
-    ctx.strokeStyle = '#C9DCD2';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    ctx.moveTo(14, perfY);
-    ctx.lineTo(W - 14, perfY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 좌우 반원 홈 (투명하게 뚫기)
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(0, perfY, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(W, perfY, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-
-    // 하단 메타
-    var fy = perfY + 26;
-    ctx.font = '700 12px ' + FONT;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#849089';
-    ctx.fillText('발행', 18, fy);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#1D2B25';
-    ctx.fillText(fmtDateTime(v.issuedAt) + ' · ' + (v.issuedBy || ''), W - 18, fy);
-    if (st === 'used' && v.usedAt) {
-      fy += 20;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#849089';
-      ctx.fillText('사용', 18, fy);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#1D2B25';
-      ctx.fillText(fmtDateTime(v.usedAt) + ' · ' + (v.usedBy || ''), W - 18, fy);
-    }
-    if (st === 'cancelled' && v.cancelledAt) {
-      fy += 20;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#849089';
-      ctx.fillText('취소', 18, fy);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#1D2B25';
-      ctx.fillText(fmtDateTime(v.cancelledAt) + ' · ' + (v.cancelledBy || ''), W - 18, fy);
-    }
-    ctx.strokeStyle = '#EDF3EF';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(18, fy + 18);
-    ctx.lineTo(W - 18, fy + 18);
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#849089';
-    ctx.font = '600 11.5px ' + FONT;
-    ctx.fillText('1회용 · 사용 후 자동 잠금', W / 2, fy + 38);
-
-    // 사용완료/취소 반투명 처리 + 기울어진 스탬프
-    if (st !== 'active') {
-      ctx.fillStyle = st === 'used' ? 'rgba(96,106,101,0.26)' : 'rgba(120,60,60,0.14)';
-      ctx.fillRect(0, 0, W, H);
-      ctx.save();
-      ctx.translate(W / 2, H * 0.46);
-      ctx.rotate(-13 * Math.PI / 180);
-      var stampText = st === 'used' ? '사용 완료' : '취소됨';
-      ctx.font = '900 34px ' + FONT;
-      var stw = ctx.measureText(stampText).width + 30;
-      ctx.fillStyle = 'rgba(255,255,255,0.34)';
-      rrPath(ctx, -stw / 2, -28, stw, 56, 12);
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = st === 'used' ? 'rgba(52,64,59,0.72)' : 'rgba(198,40,40,0.86)';
-      rrPath(ctx, -stw / 2, -28, stw, 56, 12);
-      ctx.stroke();
-      ctx.lineWidth = 1.5;
-      rrPath(ctx, -stw / 2 + 4, -24, stw - 8, 48, 9);
-      ctx.stroke();
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(stampText, 0, 2);
-      ctx.restore();
-    }
-    ctx.restore();
-    return canvas;
-  }
-
-  function downloadBlob(blob, code) {
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = '보관증_' + code + '.png';
-    a.rel = 'noopener';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-  }
-
-  function isMobileDevice() {
-    var ua = navigator.userAgent || '';
-    return /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  }
-
-  /* ---------- v0.1.25: 쿠폰 PNG 미리 생성·캐시 (이미지 공유용) ----------
-     iPhone Safari는 탭 순간의 user-activation(제스처) 안에서 navigator.share()를 바로 호출해야 한다.
-     canvas.toBlob은 비동기라 버튼을 누른 뒤 기다리면 제스처가 만료될 수 있으므로,
-     발급 완료 화면이 열릴 때 미리 PNG Blob/File을 만들어 캐시해 두고,
-     공유 버튼을 누르는 순간 캐시된 File로 곧장 navigator.share({ files: [file] })를 호출한다.
-     v0.1.26: title·text 없이 files만 넘긴다 — iOS 카톡/문자가 텍스트만 가져가고 이미지를 버리는 문제 방지. */
-  // v0.1.28: 2~9장을 한 번에 미리 만들 수 있도록 코드별 Map으로 캐시한다.
-  var pngCacheMap = {};
-
-  function pngCacheKey(v) {
-    return digitsOnly(v && v.code).slice(0, 6) + '|' + (v && v.issuedAt ? v.issuedAt : '');
-  }
-
-  function clearTicketPng() {
-    pngCacheMap = {};
-  }
-
-  function makeTicketPng(v) {
-    return new Promise(function (resolve) {
-      var code = digitsOnly(v.code).slice(0, 6);
-      function finish(blob) {
-        if (!blob) { resolve(null); return; }
-        var file = null;
-        try { file = new File([blob], '보관증_' + code + '.png', { type: 'image/png' }); } catch (err) { file = null; }
-        resolve({ blob: blob, file: file, code: code });
-      }
-      var canvas;
-      try { canvas = drawTicketCanvas(v); } catch (err) { resolve(null); return; }
-      try {
-        if (typeof canvas.toBlob === 'function') { canvas.toBlob(finish, 'image/png'); return; }
-      } catch (err) { /* 아래 dataURL 폴백 */ }
-      try {
-        var dataUrl = canvas.toDataURL('image/png');
-        var bin = atob(dataUrl.split(',')[1] || '');
-        var arr = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        finish(new Blob([arr], { type: 'image/png' }));
-      } catch (err2) { resolve(null); }
-    });
-  }
-
-  function prepareTicketPng(v) {
-    if (!v) return Promise.resolve(null);
-    var key = pngCacheKey(v);
-    var hit = pngCacheMap[key];
-    if (hit && hit.promise) return hit.promise;
-    var entry = { blob: null, file: null, promise: null };
-    pngCacheMap[key] = entry;
-    entry.promise = makeTicketPng(v).then(function (out) {
-      if (pngCacheMap[key] === entry) {
-        entry.blob = out ? out.blob : null;
-        entry.file = out ? out.file : null;
-      }
-      return out;
-    });
-    return entry.promise;
-  }
-
-  function cachedTicketPng(v) {
-    if (!v) return null;
-    var hit = pngCacheMap[pngCacheKey(v)];
-    if (hit && hit.blob) {
-      return { blob: hit.blob, file: hit.file, code: digitsOnly(v.code).slice(0, 6) };
-    }
-    return null;
-  }
-
-  function canShareFiles(file) {
-    try {
-      return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
-    } catch (err) { return false; }
-  }
-
-  function shareTicketText(text) {
-    if (navigator.share) {
-      navigator.share({ title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
-        .then(function () { toast('보관증을 공유했어요'); })
-        .catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요' : '공유하지 못했어요'); });
-        });
-    } else {
-      copyText(text).then(function (ok) { toast(ok ? '보관증 내용을 복사했어요. 카톡·문자에 붙여넣어 주세요' : '공유하지 못했어요'); });
-    }
-  }
-
-  // v0.1.26: iOS 카톡/문자는 files와 text를 함께 넘기면 텍스트만 가져가고 이미지를 버리므로
-  // files만 전달한다 (title·text 없이 쿠폰 PNG 파일만).
-  function shareTicketFiles(out, text) {
-    navigator.share({ files: [out.file] })
-      .then(function () { toast('보관증 이미지를 공유했어요'); })
-      .catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        shareTicketText(text);
-      });
-  }
-
-  // 발급 완료 `쿠폰 이미지 공유` 버튼: 실제 쿠폰 PNG 파일 + 안내 문구를 함께 공유
-  function shareTicketPngFor(v) {
-    if (!v) return;
-    var text = shareText(v);
-    var ready = cachedTicketPng(v);
-    // 1) 미리 만들어 둔 PNG 파일이 있으면 탭 순간 바로 공유 (iOS 제스처 유지)
-    if (ready && canShareFiles(ready.file)) { shareTicketFiles(ready, text); return; }
-    // 2) 아직 준비 중이면 완료를 기다렸다가 파일 공유 시도
-    if (navigator.share && navigator.canShare) {
-      prepareTicketPng(v).then(function (out) {
-        if (out && canShareFiles(out.file)) shareTicketFiles(out, text);
-        else shareTicketText(text);
-      });
-      return;
-    }
-    // 3) 파일 공유 미지원 → 텍스트 공유 → 실패 시 복사 폴백
-    shareTicketText(text);
-  }
-  function shareTicketPng() { shareTicketPngFor(state.issued); }
-
-  function saveTicketPngFor(v) {
-    if (!v) return;
-    var btn = $('savePngBtn');
-    if (btn && digitsOnly(v.code) === digitsOnly(state.issued && state.issued.code)) btn.disabled = true;
-    prepareTicketPng(v).then(function (out) {
-      if (btn && digitsOnly(v.code) === digitsOnly(state.issued && state.issued.code)) btn.disabled = false;
-      if (!out || !out.blob) { toast('이미지를 만들지 못했어요'); return; }
-      // 휴대폰(아이폰·안드로이드)에서는 PNG 파일을 공유 시트로 보내 '이미지 저장'으로 저장하게 하고, PC/태블릿은 파일로 저장한다.
-      if (isMobileDevice() && canShareFiles(out.file)) {
-        navigator.share({ files: [out.file] })
-          .then(function () { toast('보관증 이미지를 공유했어요'); })
-          .catch(function (err) {
-            if (err && err.name === 'AbortError') return;
-            downloadBlob(out.blob, out.code);
-            toast('보관증 이미지를 저장했어요');
-          });
-      } else {
-        downloadBlob(out.blob, out.code);
-        toast('보관증 이미지를 저장했어요');
-      }
-    });
-  }
-  function saveTicketPng() { saveTicketPngFor(state.issued); }
 
   /* ------------------------------------------------------------------ */
   /* 2) 사용완료 처리                                                    */
@@ -1792,57 +1341,7 @@
     $('photoInput').addEventListener('change', onPhotoPicked);
     $('issueBtn').addEventListener('click', submitIssue);
 
-    // 발급 완료
-    $('smsBtn').addEventListener('click', function () {
-      if (!state.issued) return;
-      var sep = /Android/i.test(navigator.userAgent || '') ? '?body=' : '&body=';
-      location.href = 'sms:' + sep + encodeURIComponent(shareText(state.issued));
-    });
-    $('shareBtn').addEventListener('click', shareTicketPng);
-    $('copyBtn').addEventListener('click', function () {
-      if (!state.issued) return;
-      copyText(shareText(state.issued)).then(function (ok) {
-        toast(ok ? '보관증 내용을 복사했어요. 카톡·문자에 붙여넣어 주세요' : '복사하지 못했어요');
-      });
-    });
-    $('savePngBtn').addEventListener('click', saveTicketPng);
-    // v0.1.28: 2~9장 개별 쿠폰 — 장별 공유/저장 (v0.1.30: 2열 그리드 고정)
-    $('issuedMultiList').addEventListener('click', function (e) {
-      var shareBtn = e.target && e.target.closest ? e.target.closest('button[data-cq-share]') : null;
-      if (shareBtn) {
-        var v1 = findIssuedByCode(shareBtn.dataset.cqShare);
-        if (v1) shareTicketPngFor(v1);
-        return;
-      }
-      var saveBtn = e.target && e.target.closest ? e.target.closest('button[data-cq-save]') : null;
-      if (saveBtn) {
-        var v2 = findIssuedByCode(saveBtn.dataset.cqSave);
-        if (v2) saveTicketPngFor(v2);
-      }
-    });
-    // v0.1.28: 10장 이상 묶음 지갑 링크 공유/복사/문자
-    $('walletShareBtn').addEventListener('click', function () {
-      var text = walletShareText();
-      if (navigator.share) {
-        navigator.share({ title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
-          .then(function () { toast('지갑 링크를 공유했어요'); })
-          .catch(function (err) {
-            if (err && err.name === 'AbortError') return;
-            copyText(text).then(function (ok) { toast(ok ? '지갑 링크를 복사했어요' : '공유하지 못했어요'); });
-          });
-      } else {
-        copyText(text).then(function (ok) { toast(ok ? '지갑 링크를 복사했어요. 카톡·문자에 붙여넣어 주세요' : '공유하지 못했어요'); });
-      }
-    });
-    $('walletCopyBtn').addEventListener('click', function () {
-      copyText(state.walletUrl || walletLink(state.issuedBatchId || '')).then(function (ok) {
-        toast(ok ? '지갑 링크를 복사했어요' : '복사하지 못했어요');
-      });
-    });
-    $('walletCopyMsgBtn').addEventListener('click', function () {
-      var sep = /Android/i.test(navigator.userAgent || '') ? '?body=' : '&body=';
-      location.href = 'sms:' + sep + encodeURIComponent(walletShareText());
-    });
+    // 발급 완료 — v0.1.33: 저장·공유·문자·지갑 링크 리스너 전부 제거(닫기·탭 재선택만 유지)
     $('issuedCloseBtn').addEventListener('click', function () {
       resetIssueForm();
       setMode('issue');

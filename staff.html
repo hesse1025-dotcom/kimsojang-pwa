@@ -18,7 +18,7 @@
 
   <link rel="manifest" href="staff-manifest.json?v=2">
   <meta name="theme-color" content="#006F37">
-  <link rel="stylesheet" href="staff.css?v=10">
+  <link rel="stylesheet" href="staff.css?v=11">
 </head>
 <body>
   <header class="app-header">
@@ -157,7 +157,7 @@
             </div>
           </div>
           <input class="inp phone-inp" type="tel" id="customerPhone" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="010-0000-0000" aria-label="손님 휴대폰 번호 (선택)">
-          <p class="approval-hint" id="customerPhoneHint">비워 두면 링크·이미지로 직접 전달해요. 번호를 넣으면 알림톡 발송을 시도해요.</p>
+          <p class="approval-hint" id="customerPhoneHint">비워 두면 화면의 QR·6자리 코드로 안내해요. 번호를 넣으면 알림톡 발송을 시도해요.</p>
         </div>
 
         <div class="card">
@@ -170,50 +170,38 @@
         <button class="btn btn-primary btn-block big-btn" id="issueBtn" type="button" disabled>보관증 발급</button>
       </div>
 
-      <!-- ---------- 1-결과) 발급 완료 — 1장: 기존 티켓 그대로 / 2~9장: 개별 쿠폰 이미지 / 10장+: 묶음 지갑 링크 ---------- -->
+      <!-- ---------- 1-결과) 발급 완료 — 1장: 티켓 / 2~9장: 2열 그리드 / 10장+: 묶음 보관증(QR·6자리 코드) ---------- -->
       <div id="issuedPanel" class="panel" hidden>
         <div class="issued-topbar">
           <span class="issued-topbar-label">보관증 발급 완료</span>
           <button class="issued-close-btn" id="issuedCloseBtn" type="button" aria-label="새 발급 화면으로 돌아가기">닫기 ✕</button>
         </div>
+        <!-- v0.1.33: 발급 완료 화면에서 직원의 저장·공유·전달 버튼을 모두 제거 — QR·6자리 코드만 표시 -->
         <div id="issuedSingle">
           <div id="issuedTicket" class="ticket-host"></div>
           <p class="issued-meta" id="issuedMeta"></p>
-          <div class="issued-actions">
-            <button class="btn btn-primary btn-block big-btn" id="shareBtn" type="button">쿠폰 이미지 공유</button>
-            <div class="issued-sub-row">
-              <button class="btn btn-secondary" id="savePngBtn" type="button">이미지 저장</button>
-              <button class="btn btn-secondary" id="smsBtn" type="button">쿠폰 링크 문자</button>
-              <button class="btn btn-secondary" id="copyBtn" type="button">링크 복사</button>
-            </div>
-          </div>
         </div>
 
-        <!-- 2~9장: 기프티콘처럼 개별 초록색 쿠폰 (v0.1.30: 항상 2열 그리드 + 장별 쿠폰 이미지 공유) -->
+        <!-- 2~9장: 기프티콘처럼 개별 초록색 쿠폰 (v0.1.33: 저장·공유 버튼 제거 — 금액·순번·QR·6자리 코드만) -->
         <div id="issuedMulti" hidden>
           <div class="issued-summary" id="issuedMultiSummary"></div>
           <div class="issued-grid" id="issuedMultiList"></div>
           <p class="issued-meta" id="issuedMultiMeta"></p>
         </div>
 
-        <!-- 10장 이상: 묶음 지갑 링크 (wallet.html?batch=BATCH_ID) -->
+        <!-- 10장 이상: 묶음 보관증 — 총 N장·금액 요약 + QR·6자리 코드 (v0.1.33: 지갑 링크 공유·복사·문자 버튼 제거) -->
         <div id="issuedWallet" hidden>
           <div class="card wallet-link-card">
             <div class="wallet-link-head">
               <span class="wallet-link-icon" aria-hidden="true">🎫</span>
               <div>
-                <strong class="wallet-link-title">묶음 지갑 링크</strong>
+                <strong class="wallet-link-title">묶음 보관증</strong>
                 <p class="quiet" id="walletSummary">—</p>
               </div>
             </div>
-            <a class="wallet-link-url" id="walletLink" href="#" target="_blank" rel="noopener"></a>
-            <div class="issued-sub-row wallet-share-row">
-              <button class="btn btn-primary" id="walletShareBtn" type="button">지갑 링크 공유</button>
-              <button class="btn btn-secondary" id="walletCopyBtn" type="button">링크 복사</button>
-              <button class="btn btn-secondary" id="walletCopyMsgBtn" type="button">링크 문자</button>
-            </div>
-            <p class="footnote">손님은 링크만 누르면 PIN 없이 보관증을 한 번에 보고 1장씩 꺼내 쓸 수 있어요.</p>
+            <p class="wallet-guide">번호가 없는 손님께는 아래 각 보관증의 QR·6자리 코드를 그대로 보여 주세요.</p>
           </div>
+          <div class="issued-grid" id="issuedWalletList"></div>
         </div>
 
         <p class="sms-status" id="smsStatus" role="status" hidden></p>
@@ -380,6 +368,6 @@
   </div>
 
   <script src="qrcode.js?v=1" defer></script>
-  <script src="staff.js?v=14" defer></script>
+  <script src="staff.js?v=15" defer></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
    김소장 보관증 — 직원 전용 (staff.html)
    S-OIL 딥 그린(#006F37 / #008B45) + 옐로우 골드(#FFD200) · 모바일 쿠폰 티켓
    - v0.1.32: 결제 금액 3버튼 고정(30,000원·50,000원·100,000원) — 3열 균등·54px·굵은 글씨, 직접입력 제거
+   - v0.1.33: 발급 완료 화면의 쿠폰 공유·이미지 저장·링크 복사·문자·지갑 링크 공유 버튼 제거 — QR·6자리 코드만 표시
    ========================================================================== */
 :root {
   color-scheme: light;
@@ -755,10 +756,8 @@ h1, h2, h3, p { margin: 0; }
 .closing-modal-actions { margin-top: 14px; }
 .closing-modal-actions .btn { flex: 1; }
 
-/* ---------- v0.1.25: 발급 완료 — 쿠폰 이미지 공유 1순위 + 보조 3버튼 ---------- */
-.issued-actions { display: grid; gap: 8px; margin-top: 4px; }
-.issued-sub-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-.issued-sub-row .btn { min-height: 44px; padding: 8px 4px; font-size: 13.5px; white-space: nowrap; }
+/* ---------- v0.1.25: 발급 완료 — 티켓·쿠폰 카드 (v0.1.33: 저장·공유 버튼 제거) ---------- */
+
 
 
 /* ---------- v0.1.28: 장수(매수) · 손님 번호 · 개별 쿠폰 · 묶음 지갑 ---------- */
@@ -838,30 +837,14 @@ h1, h2, h3, p { margin: 0; }
 .cq-amount span { font-size: 13px; font-weight: 800; }
 .cq-qr { width: 108px; max-width: 72%; margin: 4px auto 2px; padding: 4px; border: 1px solid #E1EDE6; border-radius: 10px; background: #fff; }
 .cq-qr svg { display: block; width: 100%; height: auto; }
-.cq-code { text-align: center; font-size: 20px; font-weight: 900; letter-spacing: .1em; padding-left: .1em; color: #06351F; font-variant-numeric: tabular-nums; margin-top: 2px; }
-.cq-actions { display: grid; gap: 5px; padding: 8px 8px 10px; margin-top: auto; }
-.cq-actions .btn { min-height: 38px; padding: 6px 4px; font-size: 12.5px; border-radius: 11px; white-space: nowrap; }
+.cq-code { text-align: center; font-size: 20px; font-weight: 900; letter-spacing: .1em; padding-left: .1em; color: #06351F; font-variant-numeric: tabular-nums; margin-top: 2px; padding-bottom: 12px; }
 
-/* 10장 이상 묶음 지갑 링크 */
-.wallet-link-card { padding: 14px 14px 12px; border-radius: 18px; }
-.wallet-link-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+/* 10장 이상 묶음 보관증 (v0.1.33: 링크 공유·복사·문자 버튼 제거 — 요약·QR/코드 안내만) */
+.wallet-link-card { padding: 14px 14px 12px; border-radius: 18px; margin-bottom: 12px; }
+.wallet-link-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .wallet-link-icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
 .wallet-link-title { font-size: 16.5px; font-weight: 800; display: block; }
-.wallet-link-url {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--brand);
-  background: var(--brand-soft);
-  border-radius: 11px;
-  padding: 9px 10px;
-  word-break: break-all;
-  text-decoration: none;
-  line-height: 1.45;
-  margin-bottom: 10px;
-}
-.wallet-share-row { grid-template-columns: 1.3fr 1fr 1fr; }
-.wallet-share-row .btn { min-height: 46px; font-size: 13.5px; }
+.wallet-guide { font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.45; }
 
 .sms-status {
   margin-top: 10px;
@@ -881,7 +864,6 @@ h1, h2, h3, p { margin: 0; }
   .ticket-amount-num { font-size: 36px; }
   .ticket-code { font-size: 27px; }
   .name-btn { font-size: 15px; }
-  .issued-sub-row .btn { font-size: 12.5px; padding: 8px 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
