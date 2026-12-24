@@ -600,8 +600,13 @@
   function pageBase() {
     try { return new URL('./', location.href).href; } catch (err) { return ''; }
   }
+  // QR 내부 값은 직원이 찍는 용도이므로 그대로 staff.html?code=XXXXXX 유지한다.
   function qrContent(code) {
     return pageBase() + 'staff.html?code=' + digitsOnly(code).slice(0, 6);
+  }
+  // v0.1.26: 손님에게 나가는 링크·문자 공유는 로그인 없는 손님 전용 coupon.html?code=XXXXXX
+  function couponLink(code) {
+    return pageBase() + 'coupon.html?code=' + digitsOnly(code).slice(0, 6);
   }
 
   function makeQr(text) {
@@ -668,7 +673,7 @@
     return '[S-OIL 돌고래주유소] 디지털 유류보관증\n' +
       fmt(v.amount) + '원 · ' + fuelLabel(v.fuel) + '\n' +
       '1회용 번호: ' + fmtCodeSpaced(code) + '\n' +
-      qrContent(code) + '\n\n' +
+      couponLink(code) + '\n\n' +
       '주유하실 때 직원에게 이 번호(또는 QR)를 보여 주세요. 1회용이며 사용 후 잠깁니다.';
   }
 
@@ -941,7 +946,8 @@
      iPhone Safari는 탭 순간의 user-activation(제스처) 안에서 navigator.share()를 바로 호출해야 한다.
      canvas.toBlob은 비동기라 버튼을 누른 뒤 기다리면 제스처가 만료될 수 있으므로,
      발급 완료 화면이 열릴 때 미리 PNG Blob/File을 만들어 캐시해 두고,
-     공유 버튼을 누르는 순간 캐시된 File로 곧장 navigator.share({ files: [file], title, text })를 호출한다. */
+     공유 버튼을 누르는 순간 캐시된 File로 곧장 navigator.share({ files: [file] })를 호출한다.
+     v0.1.26: title·text 없이 files만 넘긴다 — iOS 카톡/문자가 텍스트만 가져가고 이미지를 버리는 문제 방지. */
   var pngCache = { key: null, blob: null, file: null, promise: null };
 
   function pngCacheKey(v) {
@@ -1019,8 +1025,10 @@
     }
   }
 
+  // v0.1.26: iOS 카톡/문자는 files와 text를 함께 넘기면 텍스트만 가져가고 이미지를 버리므로
+  // files만 전달한다 (title·text 없이 쿠폰 PNG 파일만).
   function shareTicketFiles(out, text) {
-    navigator.share({ files: [out.file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: text })
+    navigator.share({ files: [out.file] })
       .then(function () { toast('보관증 이미지를 공유했어요'); })
       .catch(function (err) {
         if (err && err.name === 'AbortError') return;
@@ -1058,7 +1066,7 @@
       if (!out || !out.blob) { toast('이미지를 만들지 못했어요'); return; }
       // 휴대폰(아이폰·안드로이드)에서는 PNG 파일을 공유 시트로 보내 '이미지 저장'으로 저장하게 하고, PC/태블릿은 파일로 저장한다.
       if (isMobileDevice() && canShareFiles(out.file)) {
-        navigator.share({ files: [out.file], title: 'S-OIL 돌고래주유소 디지털 유류보관증', text: shareText(v) })
+        navigator.share({ files: [out.file] })
           .then(function () { toast('보관증 이미지를 공유했어요'); })
           .catch(function (err) {
             if (err && err.name === 'AbortError') return;
