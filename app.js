@@ -10,7 +10,10 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.33';
+  var APP_VERSION = 'v0.1.34';
+  /* v0.1.34: 보관증 UI 일시 숨김 (사용자 지시 — 코드·Worker API·staff/coupon/wallet 페이지는 그대로 보존).
+     true로 바꾸면 하단 '보관증' 탭과 설정 탭의 직원·PIN 관리가 그대로 되살아난다. */
+  var VOUCHER_TAB_ENABLED = false;
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -740,7 +743,23 @@
   /* v0.1.23: 예전 ?tab=rules 링크는 설정 탭으로 보낸다 */
   var TAB_ALIASES = { rules: 'settings' };
   function normalizeTab(name) {
-    return TAB_ALIASES[name] || name || '';
+    name = TAB_ALIASES[name] || name || '';
+    // v0.1.34: 보관증 탭이 숨겨진 동안 ?tab=voucher 는 현황 탭으로 안전하게 폴백
+    if (name === 'voucher' && !VOUCHER_TAB_ENABLED) return 'status';
+    return name;
+  }
+
+  // v0.1.34: 보관증 UI 숨김 적용 — 하단 탭 4열(현황 · 주문·입금 · 손익·지출 · 설정)
+  function applyVoucherUiFlag() {
+    if (VOUCHER_TAB_ENABLED) return;
+    var nav = document.querySelector('.bottom-nav');
+    if (nav) nav.classList.add('nav-4');
+    var vBtn = document.querySelector('.nav-btn[data-tab="voucher"]');
+    if (vBtn && vBtn.parentNode) vBtn.parentNode.removeChild(vBtn);
+    var vPanel = $('tab-voucher');
+    if (vPanel) { vPanel.classList.remove('active'); vPanel.hidden = true; }
+    var staffCard = $('voucherStaffCard');
+    if (staffCard) staffCard.hidden = true;
   }
 
   function activateTab(name) {
@@ -758,9 +777,9 @@
       p.classList.toggle('active', p.id === 'tab-' + name);
     });
     try { sessionStorage.setItem('kimsojang.tab', name); } catch (err) { /* ignore */ }
-    if (name === 'voucher') loadVoucherTab();
+    if (name === 'voucher' && VOUCHER_TAB_ENABLED) loadVoucherTab();
     // v0.1.23: 설정 탭의 직원 · PIN 관리는 대표님 PIN 잠금 해제 상태를 그대로 따라간다
-    if (name === 'settings') { if (voucherState.token) loadVoucherTab(); else renderVoucherTab(); }
+    if (name === 'settings' && VOUCHER_TAB_ENABLED) { if (voucherState.token) loadVoucherTab(); else renderVoucherTab(); }
     // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
     var scroller = document.querySelector('.wrap');
     if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
@@ -782,7 +801,10 @@
   function closeModal(id) {
     var el = $(id);
     if (!el) return;
+    var wasOpen = !el.hidden;
     el.hidden = true;
+    // v0.1.34: 수급보고 완료 팝업은 어떤 방식으로 닫든(버튼·×·배경·Escape) 해당 id를 닫음으로 저장
+    if (wasOpen && id === 'reportNoticeModal') markReportNoticeDismissed();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
   }
   document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -1882,7 +1904,7 @@
   /* 김소장 API Worker 연동                                               */
   /* 미입금 경고 배너 · 주문 확인·수정 팝업 · iOS Web Push 알림            */
   /* ------------------------------------------------------------------ */
-  var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, at: null, error: null };
+  var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, reportNotice: null, at: null, error: null };
   var serverStateFetching = false;
   var OC_FUELS = ['diesel', 'gasoline', 'premium', 'kerosene'];
   var OC_PRESETS = [28000, 20000];
@@ -1932,8 +1954,10 @@
       serverState.at = new Date();
       serverState.pendingOrder = data && data.pendingOrder ? data.pendingOrder : null;
       serverState.unpaidAlert = data && data.unpaidAlert ? data.unpaidAlert : null;
+      serverState.reportNotice = data && data.reportNotice ? data.reportNotice : null;
       renderServerBanners();
       syncOrderModalWithState();
+      syncReportNoticeModal();
       return true;
     }).catch(function (err) {
       serverStateFetching = false;
@@ -2119,6 +2143,94 @@
     if (id && ocDismissedOrderId === id) return;
     if (!modal.hidden && ocModalOrderId === id) return;
     openOrderModal();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.34: 주간 유류 수급보고 완료 팝업                                 */
+  /* - /api/state 의 reportNotice(id·title·period·summary·기초/입하/기말·rows·note) */
+  /* - 닫으면 localStorage['ksj_report_dismissed']에 id 저장 → 같은 주차는 다시 안 뜸 */
+  /* - 새 주차 id가 오면 다시 자동 오픈                                           */
+  /* ------------------------------------------------------------------ */
+  var REPORT_DISMISS_KEY = 'ksj_report_dismissed';
+  var rnOpenId = null;
+
+  function reportNoticeKey(n) {
+    return n && n.id != null ? String(n.id) : '';
+  }
+  function readReportDismissedId() {
+    try { return localStorage.getItem(REPORT_DISMISS_KEY) || ''; } catch (err) { return ''; }
+  }
+  function writeReportDismissedId(id) {
+    try { localStorage.setItem(REPORT_DISMISS_KEY, id || ''); } catch (err) { /* ignore */ }
+  }
+  function markReportNoticeDismissed() {
+    if (rnOpenId) writeReportDismissedId(rnOpenId);
+    rnOpenId = null;
+  }
+
+  function syncReportNoticeModal() {
+    var modal = $('reportNoticeModal');
+    if (!modal) return;
+    var n = serverState.reportNotice;
+    var active = !!(n && n.active !== false);
+    if (!active) {
+      if (!modal.hidden) { rnOpenId = null; closeModal('reportNoticeModal'); }
+      rnOpenId = null;
+      return;
+    }
+    var id = reportNoticeKey(n);
+    if (id && id === readReportDismissedId()) return;
+    if (!modal.hidden && rnOpenId === id) return;
+    openReportNoticeModal(n);
+  }
+
+  function openReportNoticeModal(n) {
+    var modal = $('reportNoticeModal');
+    if (!modal || !n) return;
+    rnOpenId = reportNoticeKey(n);
+    // 안소현님 ?mode=s 전용 보기에서도 금지 단어(전쟁지원금·지원금 등)는 걸러낸다.
+    var txt = function (v) {
+      var s = String(v == null ? '' : v);
+      return isSimpleView() ? simpleViewText(s) : s;
+    };
+    var title = txt(n.title) || '주간 유류 수급보고 완료';
+    $('rnTitle').textContent = title;
+    var week = txt(n.subtitle);
+    if (!week) week = title.replace(/\s*유류\s*수급보고\s*완료\s*$/, '').trim();
+    var period = txt(n.period);
+    var periodLine = [week, period].filter(Boolean).join(' · ');
+    $('rnPeriod').textContent = periodLine || '—';
+    $('rnPeriod').hidden = !periodLine;
+
+    var submitted = txt(n.submittedAt);
+    $('rnSubmitted').hidden = !submitted;
+    $('rnSubmitted').textContent = submitted ? '제출 ' + submitted : '';
+
+    var summary = txt(n.summary);
+    $('rnSummary').hidden = !summary;
+    $('rnSummary').textContent = summary;
+
+    var start = txt(n.startStock), inbound = txt(n.inbound), end = txt(n.endStock);
+    $('rnKpis').hidden = !(start || inbound || end);
+    $('rnStartStock').textContent = start || '—';
+    $('rnInbound').textContent = inbound || '—';
+    $('rnEndStock').textContent = end || '—';
+
+    var rows = Array.isArray(n.rows) ? n.rows.filter(function (r) { return r && (r.fuel || r.avg); }) : [];
+    var wrap = $('rnRowsWrap');
+    if (wrap) {
+      wrap.hidden = !rows.length;
+      $('rnRows').innerHTML = rows.map(function (r) {
+        return '<div class="rn-row"><span class="rn-fuel">' + esc(txt(r.fuel)) + '</span><span class="rn-avg">' + esc(txt(r.avg)) + '</span></div>';
+      }).join('');
+    }
+
+    var note = txt(n.note);
+    $('rnNote').hidden = !note;
+    $('rnNote').textContent = note;
+
+    modal.setAttribute('data-report-id', rnOpenId || '');
+    openModal('reportNoticeModal');
   }
 
   function openOrderModal() {
@@ -3051,7 +3163,7 @@
       voucherResetPin(btn.dataset.vreset);
     });
     // v0.1.23: 설정 탭에서 잠금 해제를 누르면 보관증 탭으로 이동해 PIN 입력칸에 포커스
-    if ($('settingsPinUnlockBtn')) {
+    if (VOUCHER_TAB_ENABLED && $('settingsPinUnlockBtn')) {
       $('settingsPinUnlockBtn').addEventListener('click', function () {
         activateTab('voucher');
         var pinInp = $('voucherPinInput');
@@ -3064,12 +3176,12 @@
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   initViewMode();
+  applyVoucherUiFlag();
   applyViewModeDom();
   applyTheme();
   updateNet();
   renderStore();
-  loadVoucherToken();
-  renderVoucherTab();
+  if (VOUCHER_TAB_ENABLED) { loadVoucherToken(); renderVoucherTab(); }
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
   syncLive(false);
@@ -3077,7 +3189,7 @@
     if (document.visibilityState === 'visible') {
       syncLive(false);
       fetchServerState();
-      if (voucherState.token && $('tab-voucher') && $('tab-voucher').classList.contains('active')) loadVoucherTab();
+      if (VOUCHER_TAB_ENABLED && voucherState.token && $('tab-voucher') && $('tab-voucher').classList.contains('active')) loadVoucherTab();
     }
   });
   window.addEventListener('online', function () { syncLive(false); fetchServerState(); });

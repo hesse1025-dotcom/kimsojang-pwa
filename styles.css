@@ -28,6 +28,9 @@
   --warn-bg: rgba(245, 184, 0, .22);
   --bad: #DC2626;
   --bad-bg: rgba(220, 38, 38, .10);
+  /* v0.1.34: 일일 판매량 증감색 — 한국 주식 관례 (+ 빨강 / − 파랑) */
+  --market-up: #EF4444;
+  --market-down: #3B82F6;
   --shadow: 0 8px 24px rgba(8, 40, 26, .07);
   --radius: 20px;
 }
@@ -57,6 +60,8 @@
   --warn-bg: rgba(251, 191, 36, .14);
   --bad: #F87171;
   --bad-bg: rgba(248, 113, 113, .15);
+  --market-up: #F87171;
+  --market-down: #60A5FA;
   --shadow: 0 8px 24px rgba(0, 0, 0, .35);
 }
 
@@ -930,6 +935,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   gap: 2px;
   box-shadow: 0 -6px 24px rgba(0, 0, 0, .07);
 }
+/* v0.1.34: 보관증 탭 숨김(VOUCHER_TAB_ENABLED=false) 동안 하단 4탭 균등 배열 */
+.bottom-nav.nav-4 { grid-template-columns: repeat(4, 1fr); }
 .nav-btn {
   appearance: none;
   border: 0;
@@ -1221,9 +1228,9 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 }
 .sales-delta-pct { display: block; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .sales-hero-delta.is-up .sales-delta-val,
-.sales-hero-delta.is-up .sales-delta-pct { color: var(--good); }
+.sales-hero-delta.is-up .sales-delta-pct { color: var(--market-up); }
 .sales-hero-delta.is-down .sales-delta-val,
-.sales-hero-delta.is-down .sales-delta-pct { color: var(--bad); }
+.sales-hero-delta.is-down .sales-delta-pct { color: var(--market-down); }
 
 .stat-grid.sales-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sales-stats .stat-unit { font-size: 11px; font-weight: 700; letter-spacing: 0; color: var(--muted); }
@@ -1311,8 +1318,8 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .sales-row span { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 1px; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sales-row .sales-row-qty { text-align: right; }
 .sales-row .sales-row-delta { text-align: right; }
-.sales-row-delta.is-up strong, .sales-row-delta.is-up span { color: var(--good); }
-.sales-row-delta.is-down strong, .sales-row-delta.is-down span { color: var(--bad); }
+.sales-row-delta.is-up strong, .sales-row-delta.is-up span { color: var(--market-up); }
+.sales-row-delta.is-down strong, .sales-row-delta.is-down span { color: var(--market-down); }
 .sales-row-delta.is-flat strong { color: var(--muted); }
 @media (max-width: 360px) {
   .sales-hero-num { font-size: 25px; }
@@ -1498,6 +1505,102 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .sales-all-list { display: grid; gap: 5px; max-height: 56dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
 .sales-all-sheet .sales-filter { margin-bottom: 10px; }
 
+/* ---------- 주간 유류 수급보고 완료 팝업 (v0.1.34) ---------- */
+.report-notice-sheet { padding-top: 14px; }
+.rn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  border-radius: 999px;
+  padding: 5px 11px;
+  margin: 0 0 8px;
+}
+.rn-head { margin-bottom: 2px; }
+.rn-head h2 { font-size: 20.5px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.3; }
+.rn-period {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 0;
+}
+.rn-summary {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 8px 0 0;
+  background: var(--surface-2);
+  border-radius: 11px;
+  padding: 8px 11px;
+}
+.rn-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 11px;
+}
+.rn-kpi {
+  display: grid;
+  gap: 3px;
+  background: var(--surface-2);
+  border-radius: 13px;
+  padding: 10px 10px 11px;
+  min-width: 0;
+}
+.rn-kpi span { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.rn-kpi strong { font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.3; word-break: keep-all; }
+.rn-kpi-accent { background: var(--brand-soft); }
+.rn-kpi-accent span { color: var(--brand); }
+.rn-kpi-accent strong { color: var(--brand-strong); }
+:root[data-theme="dark"] .rn-kpi-accent strong { color: var(--brand); }
+.rn-rows-wrap { margin-top: 12px; }
+.rn-rows-wrap .sub-title { margin: 0 0 7px; }
+.rn-table { border-radius: 13px; overflow: hidden; background: var(--surface-2); }
+.rn-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+}
+.rn-row + .rn-row, #rnRows .rn-row + .rn-row { border-top: 1px solid var(--line); }
+.rn-row-head {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.rn-fuel { font-weight: 800; color: var(--text); flex-shrink: 0; }
+.rn-avg { font-weight: 800; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.rn-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--faint);
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+.rn-submitted {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--faint);
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.rn-close-btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16.5px;
+  margin-top: 14px;
+}
+
 /* ---------- 넓은 화면 ---------- */
 @media (min-width: 760px) {
   .wrap { padding-bottom: 18px; }
@@ -1512,6 +1615,10 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   #tab-status.active, #tab-order.active, #tab-profit.active, #tab-voucher.active { grid-template-columns: 1fr 1fr; align-items: start; }
   #tab-status.active > .card:first-child, #tab-profit.active > .card:first-child, #tab-order.active > .card:first-child,
   #tab-status.active > .sales-card, #tab-voucher.active > #voucherLockCard, #tab-voucher.active > #voucherSummaryCard, #tab-voucher.active > #voucherClosingCard, #tab-voucher.active > #voucherClosingHistoryCard { grid-column: 1 / -1; }
+}
+
+@media (max-width: 360px) {
+  .rn-kpi strong { font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
