@@ -29,11 +29,13 @@
     amountPreset: 50000,
     amountCustom: false,
     fuel: 'diesel',
+    approvalLast4: '',
     photoDataUrl: null,
     photoBytes: 0,
     issued: null,     // 발급된 voucher
     useVoucher: null, // 조회된 voucher
     useReceiptUrl: null,
+    cancelTarget: null, // 취소 요청 대상 voucher
     busy: false,
     pendingCode: null
   };
@@ -77,6 +79,10 @@
   function ticketStatusLabel(v) {
     var s = ticketStatus(v);
     return s === 'active' ? '사용 가능' : s === 'used' ? '사용 완료' : '취소됨';
+  }
+  function approvalLabel(v) {
+    var a = v && v.approvalLast4 != null ? digitsOnly(v.approvalLast4) : '';
+    return a.length === 4 ? '승인 ****' + a : '승인 정보 없음';
   }
 
   var toastTimer = null;
@@ -375,21 +381,48 @@
 
   function canIssue() {
     var amount = currentAmount();
-    return !state.busy && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && !!state.photoDataUrl;
+    return !state.busy && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT && digitsOnly(state.approvalLast4 || '').length === 4;
   }
   function updateIssueButton() {
     var btn = $('issueBtn');
     if (btn) btn.disabled = !canIssue();
   }
 
+  // v0.1.20: 카드 승인번호 뒷 4자리(숫자 4자리) 필수 표시
+  function renderApprovalState() {
+    var el = $('approvalLast4');
+    var hint = $('approvalHint');
+    var val = el ? digitsOnly(el.value).slice(0, 4) : '';
+    state.approvalLast4 = val;
+    if (el) {
+      if (el.value !== val) el.value = val;
+      el.classList.toggle('is-ok', val.length === 4);
+    }
+    if (hint) {
+      hint.classList.remove('is-ok', 'is-bad');
+      if (!val.length) {
+        hint.textContent = '영수증의 승인번호 마지막 4자리를 입력해 주세요';
+      } else if (val.length < 4) {
+        hint.textContent = '숫자 4자리를 모두 입력해 주세요 (' + val.length + '/4)';
+        hint.classList.add('is-bad');
+      } else {
+        hint.textContent = '승인 ****' + val + ' · 확인';
+        hint.classList.add('is-ok');
+      }
+    }
+    updateIssueButton();
+  }
+
   function resetIssueForm() {
     state.issued = null;
     state.photoDataUrl = null;
     state.photoBytes = 0;
+    state.approvalLast4 = '';
     state.amountPreset = 50000;
     state.amountCustom = false;
     state.fuel = 'diesel';
     $('customAmount').value = '';
+    $('approvalLast4').value = '';
     $('memoInput').value = '';
     $('memoDetails').open = false;
     $('photoPreview').hidden = true;
@@ -399,6 +432,18 @@
     $('photoInput').value = '';
     renderAmountState();
     renderFuelState();
+    renderApprovalState();
+  }
+
+  function clearPhoto() {
+    state.photoDataUrl = null;
+    state.photoBytes = 0;
+    $('photoPreview').hidden = true;
+    $('photoPickBtn').hidden = false;
+    $('photoImg').removeAttribute('src');
+    $('photoStatus').textContent = '영수증 사진 없이 발급합니다 (선택)'; 
+    $('photoInput').value = '';
+    updateIssueButton();
   }
 
   function compressImage(file) {
@@ -456,12 +501,21 @@
   }
 
   function submitIssue() {
-    if (!canIssue()) { toast('금액과 영수증 사진을 확인해 주세요'); return; }
+    if (!canIssue()) {
+      if (digitsOnly(state.approvalLast4 || '').length !== 4) {
+        toast('카드 승인번호 뒷 4자리를 입력해 주세요');
+        try { $('approvalLast4').focus(); } catch (err) { /* ignore */ }
+      } else {
+        toast('금액을 확인해 주세요');
+      }
+      return;
+    }
     var payload = {
       amount: currentAmount(),
       fuel: state.fuel,
       memo: ($('memoInput').value || '').trim().slice(0, 80),
-      photo: state.photoDataUrl
+      approvalLast4: digitsOnly(state.approvalLast4),
+      photo: state.photoDataUrl || ''
     };
     state.busy = true;
     updateIssueButton();
@@ -483,7 +537,9 @@
         updateIssueButton();
         if (onAuthFailure(err)) return;
         var d = (err && err.data) || {};
-        if (d.error === 'photo_too_large') toast('사진 용량이 너무 커요. 다시 찍어 주세요');
+        if (d.error === 'approval_last4_required' || d.error === 'invalid_approval_last4') toast('카드 승인번호 뒷 4자리 숫자를 확인해 주세요');
+        else if (d.error === 'photo_too_large') toast('사진 용량이 너무 커요. 다시 찍거나 사진 없이 발급해 주세요');
+        else if (d.error === 'invalid_photo') toast('사진을 읽지 못했어요. 다시 찍거나 사진 없이 발급해 주세요');
         else if (err && err.status === 429) toast('잠시 후 다시 시도해 주세요');
         else toast('발급하지 못했어요. 잠시 후 다시 시도해 주세요');
       });
@@ -552,6 +608,7 @@
     var v = state.issued;
     if (!v) return;
     $('issuedTicket').innerHTML = ticketHtml(v);
+    $('issuedMeta').textContent = '직원 확인용 · ' + approvalLabel(v) + ' · ' + (v.hasReceipt ? '영수증 있음' : '영수증 없음');
     $('savePngBtn').disabled = false;
   }
 
@@ -915,24 +972,58 @@
   function renderUseResult(v) {
     state.useVoucher = v;
     var st = ticketStatus(v);
+    var req = st === 'active' && !!v.cancelRequested;
     $('useTicket').innerHTML = ticketHtml(v);
     var memo = $('useMemo');
     if (v.memo) { memo.textContent = '메모 · ' + v.memo; memo.hidden = false; } else { memo.hidden = true; memo.textContent = ''; }
+    // v0.1.20: 결제 승인번호 뒷 4자리 · 영수증 유무
+    $('useApproval').textContent = approvalLabel(v);
+    if (v.hasReceipt) {
+      $('useReceiptBtn').hidden = false;
+      $('useNoReceipt').hidden = true;
+    } else {
+      $('useReceiptBtn').hidden = true;
+      $('useNoReceipt').hidden = false;
+    }
+    // v0.1.20: 취소 요청 중 경고 배너
+    var warn = $('useCancelWarn');
+    if (req) {
+      $('useCancelWarnText').textContent = (v.cancelRequestedBy || '직원') + ' 님이 ' + fmtDateTime(v.cancelRequestedAt) + '에 취소 요청했어요' +
+        (v.cancelReason ? ' · 사유: ' + v.cancelReason : '') + ' · 대표님 승인 대기 중이에요. 실수로 사용완료 처리하지 않게 확인해 주세요.';
+      warn.hidden = false;
+    } else {
+      warn.hidden = true;
+      $('useCancelWarnText').textContent = '';
+    }
     var btn = $('useBtn');
     var hint = $('useHint');
+    var cancelBtn = $('useCancelReqBtn');
+    var cancelState = $('useCancelReqState');
     if (st === 'active') {
       btn.hidden = false;
       btn.disabled = false;
-      hint.textContent = '누르면 이 보관증은 영구히 사용완료로 잠기고, 같은 번호로 다시 사용할 수 없어요.';
-      $('useReceiptBtn').hidden = false;
+      hint.textContent = req
+        ? '취소 요청 중인 보관증이에요. 정말 사용한다면 사용완료 처리를 눌러 주세요.'
+        : '누르면 이 보관증은 영구히 사용완료로 잠기고, 같은 번호로 다시 사용할 수 없어요.';
+      if (req) {
+        cancelBtn.hidden = true;
+        cancelState.textContent = '취소 요청 중 · 대표님 승인 대기';
+        cancelState.hidden = false;
+      } else {
+        cancelBtn.hidden = false;
+        cancelState.hidden = true;
+        cancelState.textContent = '';
+      }
     } else if (st === 'used') {
       btn.hidden = true;
       hint.textContent = '이미 사용된 보관증이에요. ' + (v.usedBy || '') + ' 님이 ' + fmtDateTime(v.usedAt) + '에 처리했어요.';
-      $('useReceiptBtn').hidden = false;
+      cancelBtn.hidden = true;
+      cancelState.hidden = true;
     } else {
       btn.hidden = true;
       hint.textContent = '취소된 보관증이에요. 사용할 수 없어요.';
-      $('useReceiptBtn').hidden = false;
+      cancelBtn.hidden = true;
+      cancelState.hidden = true;
     }
     $('useResultWrap').hidden = false;
   }
@@ -942,7 +1033,8 @@
     if (!v || ticketStatus(v) !== 'active') return;
     if (state.busy) return;
     var code = digitsOnly(v.code);
-    var ok = window.confirm(fmt(v.amount) + '원 보관증(' + fmtCodeSpaced(code) + ')을 사용완료 처리할까요?\n처리 후에는 되돌릴 수 없어요.');
+    var warnLine = v.cancelRequested ? '\n\n⚠ 이 보관증은 취소 요청 중이에요. 대표님 승인 전에 사용완료 처리하면 그대로 확정돼요.' : '';
+    var ok = window.confirm(fmt(v.amount) + '원 보관증(' + fmtCodeSpaced(code) + ')을 사용완료 처리할까요?\n처리 후에는 되돌릴 수 없어요.' + warnLine);
     if (!ok) return;
     state.busy = true;
     $('useBtn').disabled = true;
@@ -974,6 +1066,82 @@
           setUseMessage('잠시 후 다시 시도해 주세요. (' + (Number(d.retryAfter) || 60) + '초)');
         } else {
           toast('처리하지 못했어요. 잠시 후 다시 시도해 주세요');
+        }
+      });
+  }
+
+  /* ---------- v0.1.20: 직원 취소 요청 (+대표님 즉시 푸시) ---------- */
+  function setCancelReqMsg(text) {
+    var el = $('cancelReqMsg');
+    if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function markReasonChip() {
+    var val = ($('cancelReasonInput').value || '').trim();
+    document.querySelectorAll('#cancelReasonChips button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.reason === val);
+    });
+  }
+
+  function openCancelReq(voucher) {
+    if (!voucher || ticketStatus(voucher) !== 'active') { toast('미사용 보관증만 취소 요청할 수 있어요'); return; }
+    state.cancelTarget = voucher;
+    $('cancelReqSummary').textContent = fmt(voucher.amount) + '원 · ' + fuelLabel(voucher.fuel) + ' · ' + fmtCodeSpaced(voucher.code);
+    $('cancelReasonInput').value = '';
+    setCancelReqMsg('');
+    markReasonChip();
+    $('cancelReqSendBtn').disabled = false;
+    $('cancelReqSendBtn').textContent = '대표님께 요청 보내기';
+    $('cancelReqModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeCancelReq() {
+    $('cancelReqModal').hidden = true;
+    document.body.style.overflow = '';
+    state.cancelTarget = null;
+  }
+
+  function submitCancelReq() {
+    var v = state.cancelTarget;
+    if (!v) return;
+    if (state.busy) return;
+    var code = digitsOnly(v.code);
+    var reason = ($('cancelReasonInput').value || '').trim().slice(0, 80);
+    state.busy = true;
+    $('cancelReqSendBtn').disabled = true;
+    $('cancelReqSendBtn').textContent = '보내는 중…';
+    setCancelReqMsg('');
+    api('/api/voucher/request-cancel', { method: 'POST', body: { code: code, reason: reason } })
+      .then(function (data) {
+        state.busy = false;
+        $('cancelReqSendBtn').disabled = false;
+        $('cancelReqSendBtn').textContent = '대표님께 요청 보내기';
+        var updated = (data && data.voucher) || null;
+        closeCancelReq();
+        toast('대표님께 취소 요청을 보냈어요');
+        if (updated && state.useVoucher && digitsOnly(state.useVoucher.code) === digitsOnly(updated.code)) renderUseResult(updated);
+        loadMyHistory();
+      })
+      .catch(function (err) {
+        state.busy = false;
+        $('cancelReqSendBtn').disabled = false;
+        $('cancelReqSendBtn').textContent = '대표님께 요청 보내기';
+        if (onAuthFailure(err)) { closeCancelReq(); return; }
+        var d = (err && err.data) || {};
+        if (err && err.status === 409 && d.error === 'not_active') {
+          setCancelReqMsg('이미 사용완료되었거나 취소된 보관증이에요. 새로고침 후 확인해 주세요.');
+          if (d.voucher && state.useVoucher && digitsOnly(state.useVoucher.code) === digitsOnly(d.voucher.code)) renderUseResult(d.voucher);
+          loadMyHistory();
+        } else if (err && err.status === 404) {
+          setCancelReqMsg('그런 번호의 보관증이 없어요.');
+        } else if (err && err.status === 429) {
+          setCancelReqMsg('잠시 후 다시 시도해 주세요.');
+        } else {
+          setCancelReqMsg('취소 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
         }
       });
   }
@@ -1031,13 +1199,26 @@
     }
     $('historyList').innerHTML = events.map(function (e) {
       var isIssued = e.type === 'issued';
-      var statusText = e.status === 'active' ? '미사용' : e.status === 'used' ? '사용완료' : e.status === 'cancelled' ? '취소' : '';
+      var isUsed = e.type === 'used';
+      var isReq = e.type === 'cancelreq';
+      var reqPending = e.status === 'active' && !!e.cancelRequested;
+      var badgeCls = isIssued ? 'hb-issued' : isUsed ? 'hb-used' : 'hb-cancelreq';
+      var badgeText = isIssued ? '발행' : isUsed ? '사용' : '취소요청';
+      var statusText = reqPending ? '취소 요청 중' : e.status === 'active' ? '미사용' : e.status === 'used' ? '사용완료' : e.status === 'cancelled' ? '취소' : '';
+      var canReq = isIssued && e.status === 'active' && !e.cancelRequested;
+      var reqBtn = canReq
+        ? '<button class="history-req-btn" type="button" data-cancel-code="' + esc(digitsOnly(e.code)) + '" data-cancel-amount="' + esc(e.amount) + '" data-cancel-fuel="' + esc(e.fuel) + '">취소 요청</button>'
+        : '';
+      var metaLine = isReq
+        ? (fmtTime(e.at) + ' · ' + fuelLabel(e.fuel) + (e.cancelReason ? ' · ' + e.cancelReason : '') + (reqPending ? ' · 대표님 승인 대기' : ''))
+        : (fmtTime(e.at) + ' · ' + fuelLabel(e.fuel));
       return '<div class="history-row">' +
         '<div class="history-main">' +
-          '<div class="history-title"><span class="history-badge ' + (isIssued ? 'hb-issued' : 'hb-used') + '">' + (isIssued ? '발행' : '사용') + '</span>' + esc(fmtCodeSpaced(e.code)) + '</div>' +
-          '<div class="history-desc">' + esc(fmtTime(e.at)) + ' · ' + esc(fuelLabel(e.fuel)) + '</div>' +
+          '<div class="history-title"><span class="history-badge ' + badgeCls + '">' + badgeText + '</span>' + esc(fmtCodeSpaced(e.code)) + '</div>' +
+          '<div class="history-desc">' + esc(metaLine) + '</div>' +
+          reqBtn +
         '</div>' +
-        '<div><div class="history-amount">' + esc(fmt(e.amount)) + '원</div><div class="history-status">' + esc(statusText) + '</div></div>' +
+        '<div><div class="history-amount">' + esc(fmt(e.amount)) + '원</div><div class="history-status' + (reqPending ? ' is-req' : '') + '">' + esc(statusText) + '</div></div>' +
       '</div>';
     }).join('');
   }
@@ -1099,7 +1280,10 @@
     });
     $('photoPickBtn').addEventListener('click', function () { $('photoInput').click(); });
     $('photoRetakeBtn').addEventListener('click', function () { $('photoInput').click(); });
+    $('photoClearBtn').addEventListener('click', clearPhoto);
     $('photoInput').addEventListener('change', onPhotoPicked);
+    $('approvalLast4').addEventListener('input', renderApprovalState);
+    $('approvalLast4').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!$('issueBtn').disabled) submitIssue(); } });
     $('issueBtn').addEventListener('click', submitIssue);
 
     // 발급 완료
@@ -1134,11 +1318,40 @@
     $('lookupBtn').addEventListener('click', lookupCode);
     $('useBtn').addEventListener('click', submitUse);
     $('useReceiptBtn').addEventListener('click', function () {
-      if (state.useVoucher) openReceiptModal(state.useVoucher.code);
+      if (state.useVoucher && state.useVoucher.hasReceipt) openReceiptModal(state.useVoucher.code);
+    });
+    $('useCancelReqBtn').addEventListener('click', function () { if (state.useVoucher) openCancelReq(state.useVoucher); });
+    $('cancelReqCloseBtn').addEventListener('click', closeCancelReq);
+    $('cancelReqCancelBtn').addEventListener('click', closeCancelReq);
+    $('cancelReqSendBtn').addEventListener('click', submitCancelReq);
+    $('cancelReasonChips').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-reason]') : null;
+      if (!btn) return;
+      var inp = $('cancelReasonInput');
+      var reason = btn.dataset.reason || '';
+      inp.value = (inp.value || '').trim() === reason ? '' : reason;
+      markReasonChip();
+    });
+    $('cancelReasonInput').addEventListener('input', markReasonChip);
+    $('cancelReqModal').addEventListener('click', function (e) { if (e.target === $('cancelReqModal')) closeCancelReq(); });
+    $('historyList').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-cancel-code]') : null;
+      if (!btn) return;
+      openCancelReq({
+        code: digitsOnly(btn.dataset.cancelCode),
+        amount: Number(btn.dataset.cancelAmount) || 0,
+        fuel: btn.dataset.cancelFuel || 'diesel',
+        status: 'active',
+        cancelRequested: false
+      });
     });
     $('receiptCloseBtn').addEventListener('click', closeReceiptModal);
     $('receiptModal').addEventListener('click', function (e) { if (e.target === $('receiptModal')) closeReceiptModal(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('receiptModal').hidden) closeReceiptModal(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (!$('cancelReqModal').hidden) { closeCancelReq(); return; }
+      if (!$('receiptModal').hidden) closeReceiptModal();
+    });
 
     $('historyRefreshBtn').addEventListener('click', function () { loadMyHistory(); });
 

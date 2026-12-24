@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.19';
+  var APP_VERSION = 'v0.1.20';
   var LIVE_URL = './data/live.json';
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
@@ -2054,6 +2054,30 @@
   function voucherStatusTagClass(s) {
     return s === 'active' ? 'tag-ok' : s === 'used' ? 'tag-neutral' : 'tag-warn';
   }
+  // v0.1.20: 카드 승인번호 뒷 4자리 표시 (옛 보관증은 정보 없음)
+  function voucherApprovalLabel(it) {
+    var a = it && it.approvalLast4 != null ? String(it.approvalLast4).replace(/[^0-9]/g, '') : '';
+    return a.length === 4 ? '승인 ****' + a : '승인 정보 없음';
+  }
+  function voucherReqCount() {
+    var s = voucherState.summary;
+    if (s && s.cancelRequestedCount != null) return Number(s.cancelRequestedCount) || 0;
+    return (voucherState.items || []).filter(function (it) { return it.status === 'active' && it.cancelRequested; }).length;
+  }
+  function updateVoucherReqBadge() {
+    var c = voucherState.token ? voucherReqCount() : 0;
+    var on = c > 0;
+    var banner = $('voucherReqBanner');
+    if (banner) banner.hidden = !on;
+    var bc = $('voucherReqBannerCount');
+    if (bc) bc.textContent = String(c);
+    var sc = $('voucherStatusReqCount');
+    if (sc) sc.textContent = String(c);
+    var dot = $('voucherNavDot');
+    if (dot) dot.hidden = !on;
+    var chip = document.querySelector('#voucherStatusFilter button[data-vstatus="cancelreq"]');
+    if (chip) chip.classList.toggle('has-req', on);
+  }
 
   function renderVoucherTab() {
     var lockCard = $('voucherLockCard');
@@ -2063,7 +2087,7 @@
     $('voucherSummaryCard').hidden = !unlocked;
     $('voucherListCard').hidden = !unlocked;
     $('voucherStaffCard').hidden = !unlocked;
-    if (!unlocked) return;
+    if (!unlocked) { updateVoucherReqBadge(); return; }
     renderVoucherSummary();
     renderVoucherFiltersState();
     renderVoucherList();
@@ -2092,6 +2116,7 @@
     else if (voucherState.error) upd.textContent = '불러오지 못했어요 · 잠시 후 ↻를 눌러 주세요';
     else if (voucherState.loaded) upd.textContent = '오늘(' + (voucherState.todayKst || '') + ') 기준 · Worker 실시간 조회';
     else upd.textContent = '—';
+    updateVoucherReqBadge();
   }
 
   function renderVoucherFiltersState() {
@@ -2110,7 +2135,11 @@
   function filteredVoucherItems() {
     return (voucherState.items || []).filter(function (it) {
       if (voucherState.staffFilter !== 'all' && it.issuedBy !== voucherState.staffFilter) return false;
-      if (voucherState.statusFilter !== 'all' && it.status !== voucherState.statusFilter) return false;
+      if (voucherState.statusFilter === 'cancelreq') {
+        if (!(it.status === 'active' && it.cancelRequested)) return false;
+      } else if (voucherState.statusFilter !== 'all' && it.status !== voucherState.statusFilter) {
+        return false;
+      }
       return true;
     });
   }
@@ -2131,21 +2160,39 @@
     }
     host.innerHTML = list.map(function (it) {
       var st = it.status === 'used' ? 'used' : it.status === 'cancelled' ? 'cancelled' : 'active';
+      var req = st === 'active' && !!it.cancelRequested;
       var code = String(it.code || '').replace(/[^0-9]/g, '').slice(0, 6);
       var lines = '';
       lines += '<div class="voucher-meta">발행 ' + esc(fmtVoucherDateTime(it.issuedAt)) + ' · ' + esc(it.issuedBy || '') + '</div>';
       if (st === 'used') lines += '<div class="voucher-meta">사용 ' + esc(fmtVoucherDateTime(it.usedAt)) + ' · ' + esc(it.usedBy || '') + '</div>';
       else if (st === 'cancelled') lines += '<div class="voucher-meta">취소 ' + esc(fmtVoucherDateTime(it.cancelledAt)) + ' · ' + esc(it.cancelledBy || '') + '</div>';
       else lines += '<div class="voucher-meta">아직 사용 전</div>';
+      lines += '<div class="voucher-meta voucher-approval">결제 승인 · <strong>' + esc(voucherApprovalLabel(it)) + '</strong>' + (it.hasReceipt ? '' : ' · 영수증 없음') + '</div>';
       if (it.memo) lines += '<div class="voucher-meta voucher-memo">메모 · ' + esc(it.memo) + '</div>';
-      var actions = '<button class="btn btn-secondary" type="button" data-vaction="receipt" data-code="' + esc(code) + '">영수증 보기</button>';
-      if (st === 'active') actions += '<button class="btn btn-danger" type="button" data-vaction="cancel" data-code="' + esc(code) + '">취소</button>';
+      var reqBox = '';
+      if (req) {
+        reqBox = '<div class="voucher-req-box">' +
+          '<div class="voucher-req-title">취소 요청 · ' + esc(it.cancelReason || '사유 없음') + '</div>' +
+          '<div class="voucher-req-meta">' + esc(it.cancelRequestedBy || '') + ' 님 · ' + esc(fmtVoucherDateTime(it.cancelRequestedAt)) + '</div>' +
+        '</div>';
+      }
+      var actions = '';
+      if (it.hasReceipt) actions += '<button class="btn btn-secondary" type="button" data-vaction="receipt" data-code="' + esc(code) + '">영수증 보기</button>';
+      if (req) {
+        actions += '<button class="btn btn-danger" type="button" data-vaction="cancel" data-code="' + esc(code) + '">취소 승인</button>';
+        actions += '<button class="btn btn-secondary" type="button" data-vaction="dismiss" data-code="' + esc(code) + '">요청 반려</button>';
+      } else if (st === 'active') {
+        actions += '<button class="btn btn-danger" type="button" data-vaction="cancel" data-code="' + esc(code) + '">취소</button>';
+      }
       if (st === 'cancelled') actions += '<button class="btn btn-secondary" type="button" data-vaction="restore" data-code="' + esc(code) + '">복구</button>';
-      return '<div class="voucher-item" data-code="' + esc(code) + '">' +
-        '<div class="voucher-item-top"><strong class="voucher-code">' + esc(fmtVoucherCode(code)) + '</strong><span class="tag ' + voucherStatusTagClass(st) + '">' + esc(voucherStatusLabel(st)) + '</span></div>' +
+      var tagHtml = req
+        ? '<span class="tag voucher-req-tag">취소 요청</span>'
+        : '<span class="tag ' + voucherStatusTagClass(st) + '">' + esc(voucherStatusLabel(st)) + '</span>';
+      return '<div class="voucher-item' + (req ? ' is-cancel-req' : '') + '" data-code="' + esc(code) + '">' +
+        '<div class="voucher-item-top"><strong class="voucher-code">' + esc(fmtVoucherCode(code)) + '</strong>' + tagHtml + '</div>' +
         '<div class="voucher-amount">' + esc(fmt(it.amount)) + '원<span class="voucher-fuel">' + esc(VOUCHER_FUELS[it.fuel] || '금액권') + '</span></div>' +
-        lines +
-        '<div class="voucher-actions">' + actions + '</div>' +
+        lines + reqBox +
+        (actions ? '<div class="voucher-actions">' + actions + '</div>' : '') +
       '</div>';
     }).join('');
   }
@@ -2263,10 +2310,17 @@
         it.usedAt = v.usedAt || null;
         it.cancelledBy = v.cancelledBy || null;
         it.cancelledAt = v.cancelledAt || null;
+        it.cancelRequested = !!v.cancelRequested;
+        it.cancelReason = v.cancelReason || '';
+        it.cancelRequestedBy = v.cancelRequestedBy || null;
+        it.cancelRequestedAt = v.cancelRequestedAt || null;
+        if (v.approvalLast4 !== undefined) it.approvalLast4 = v.approvalLast4;
+        if (v.hasReceipt !== undefined) it.hasReceipt = !!v.hasReceipt;
         break;
       }
     }
     renderVoucherList();
+    updateVoucherReqBadge();
   }
 
   function voucherAction(action, code) {
@@ -2277,19 +2331,35 @@
       for (var i = 0; i < voucherState.items.length; i++) {
         if (voucherState.items[i].code === code) { item = voucherState.items[i]; break; }
       }
-      var label = item
-        ? (fmt(item.amount) + '원 보관증(' + fmtVoucherCode(code) + ')을 취소할까요?\n취소하면 손님이 사용할 수 없고, 필요하면 다시 복구할 수 있어요.')
-        : '이 보관증을 취소할까요?';
-      if (!window.confirm(label)) return;
+      var wasReq = !!(item && item.cancelRequested);
+      // 취소 요청 건의 '취소 승인'은 1터치 (복구 가능)
+      if (!wasReq) {
+        var label = item
+          ? (fmt(item.amount) + '원 보관증(' + fmtVoucherCode(code) + ')을 취소할까요?\n취소하면 손님이 사용할 수 없고, 필요하면 다시 복구할 수 있어요.')
+          : '이 보관증을 취소할까요?';
+        if (!window.confirm(label)) return;
+      }
       voucherApi('/api/voucher/cancel', { method: 'POST', body: { code: code } }).then(function (data) {
         applyVoucherUpdate(data.voucher);
-        toast('보관증을 취소했어요');
+        toast(wasReq ? '취소 요청을 승인해 취소했어요' : '보관증을 취소했어요');
         loadVoucherTab();
       }).catch(function (err) {
         if (err && err.status === 401) return;
         if (err && err.status === 409 && err.data && err.data.voucher) applyVoucherUpdate(err.data.voucher);
         var e = (err && err.data && err.data.error) || '';
         toast(e === 'already_used' ? '이미 사용된 보관증은 취소할 수 없어요' : '취소하지 못했어요. 잠시 후 다시 시도해 주세요');
+        loadVoucherTab();
+      });
+      return;
+    }
+    if (action === 'dismiss') {
+      voucherApi('/api/admin/voucher/dismiss-cancel', { method: 'POST', body: { code: code } }).then(function (data) {
+        applyVoucherUpdate(data.voucher);
+        toast('취소 요청을 반려했어요');
+        loadVoucherTab();
+      }).catch(function (err) {
+        if (err && err.status === 401) return;
+        toast('요청을 반려하지 못했어요. 잠시 후 다시 시도해 주세요');
         loadVoucherTab();
       });
       return;
@@ -2335,6 +2405,14 @@
     });
     $('voucherPinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') voucherSubmitUnlock(); });
     $('voucherRefreshBtn').addEventListener('click', function () { loadVoucherTab(); });
+    $('voucherReqBanner').addEventListener('click', function () {
+      voucherState.staffFilter = 'all';
+      voucherState.statusFilter = 'cancelreq';
+      renderVoucherFiltersState();
+      renderVoucherList();
+      var lc = $('voucherListCard');
+      if (lc && lc.scrollIntoView) { try { lc.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { lc.scrollIntoView(); } }
+    });
     $('voucherLockBtn').addEventListener('click', function () {
       clearVoucherToken();
       renderVoucherTab();
@@ -2407,10 +2485,15 @@
   }, 10000);
   initPush();
 
-  // 마지막으로 보던 탭 복원
+  // 마지막으로 보던 탭 복원 (푸시 알림의 ?tab=voucher 딥링크 우선)
   try {
-    var savedTab = sessionStorage.getItem('kimsojang.tab');
-    if (savedTab && document.getElementById('tab-' + savedTab)) activateTab(savedTab);
+    var qtab = new URLSearchParams(location.search).get('tab');
+    if (qtab && document.getElementById('tab-' + qtab)) {
+      activateTab(qtab);
+    } else {
+      var savedTab = sessionStorage.getItem('kimsojang.tab');
+      if (savedTab && document.getElementById('tab-' + savedTab)) activateTab(savedTab);
+    }
   } catch (err) { /* ignore */ }
 
   // 서비스 워커 등록 (상대 경로 → GitHub Pages 서브패스에서도 동작)
