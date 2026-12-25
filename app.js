@@ -10,7 +10,10 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.38';
+  var APP_VERSION = 'v0.1.39';
+  /* v0.1.39: 🔒 손익·지출 4자리 PIN 잠금 — 돌고래·안소현(?mode=s)·곤지암 모두 적용. 각 기기에서 최초 직접 설정,
+     SHA-256(salt + pin) 해시만 localStorage에 저장(평문 저장·서버 전송 없음), 다른 탭 이동·백그라운드 시 자동 재잠금,
+     설정 탭 `🔒 손익 비밀번호` 카드에서 설정·변경. 저장 키: 돌고래 `ksj_pnl_pin_v1` / 곤지암 `ksj_gonjiam_pnl_pin_v1` */
   /* v0.1.37: 🌍 국제유가 · 가격 신호 — data/live.json 최상위 marketSignal(WTI·브렌트·두바이·원/달러·5축 점수−10~+11·근거·▲/─/▼ 신호)를 현황 탭 카드로 표시.
      돌고래·?mode=s·곤지암 모두 공통 표시(곤지암은 '참고 지표'로만). 값이 없거나 비면 카드 숨김. */
   /* v0.1.36: 곤지암셀프 전용 진입(gonjiam.html · index.html?station=gonjiam) — 별도 localStorage 키로 돌고래주유소와 완전 분리,
@@ -986,6 +989,8 @@
     if (name === 'voucher' && VOUCHER_TAB_ENABLED) loadVoucherTab();
     // v0.1.23: 설정 탭의 직원 · PIN 관리는 대표님 PIN 잠금 해제 상태를 그대로 따라간다
     if (name === 'settings' && VOUCHER_TAB_ENABLED) { if (voucherState.token) loadVoucherTab(); else renderVoucherTab(); }
+    // v0.1.39: 손익·지출 탭 4자리 PIN 잠금 — 다른 탭으로 나가면 즉시 다시 잠그고, 들어오면 잠금/설정 패드를 띄운다
+    pnlOnTabActivated(name);
     // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
     var scroller = document.querySelector('.wrap');
     if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
@@ -1013,6 +1018,8 @@
     if (wasOpen && id === 'reportNoticeModal') markReportNoticeDismissed();
     // v0.1.36: 곤지암 튜토리얼은 어떤 방식으로 닫아도 다시 자동으로 뜨지 않게 기록
     if (wasOpen && id === 'gonjiamTutorialModal') markGonjiamTutorialDone();
+    // v0.1.39: 손익 비밀번호 변경 모달이 닫히면 입력 상태를 초기화
+    if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
   }
   document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -2183,11 +2190,15 @@
   // 데이터 초기화
   $('resetDataBtn').addEventListener('click', function () {
     var msg = isGonjiamMode()
-      ? '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산·지출·간이 손익)을 처음 상태로 되돌릴까요?'
-      : '이 기기에 저장된 테스트 데이터(업장 추가·수정값·지출·사전예약)를 모두 초기화할까요?';
+      ? '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산·지출·간이 손익·손익 비밀번호)을 처음 상태로 되돌릴까요?'
+      : '이 기기에 저장된 테스트 데이터(업장 추가·수정값·지출·사전예약·손익 비밀번호)를 모두 초기화할까요?';
     if (!window.confirm(msg)) return;
     state = freshState();
     saveState();
+    // v0.1.39: 손익 비밀번호도 함께 지워 처음 설정 상태로 되돌린다(잊어버렸을 때의 초기화 경로)
+    pnlPinRemove();
+    pnlRelock();
+    pnlPinRenderCard();
     renderStore();
     if (isGonjiamMode()) {
       syncLive(false);
@@ -3863,6 +3874,415 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* v0.1.39: 손익·지출 4자리 PIN 잠금                                   */
+  /*   - PIN은 이 기기(localStorage)에만 저장 (평문 저장 금지 · 서버 전송 금지) */
+  /*   - 저장값은 랜덤 솔트 + SHA-256(salt + pin) 해시뿐                       */
+  /*   - 돌고래(·?mode=s): ksj_pnl_pin_v1 / 곤지암: ksj_gonjiam_pnl_pin_v1    */
+  /* ------------------------------------------------------------------ */
+  var PNL_PIN_STORAGE_KEY = isGonjiamMode() ? 'ksj_gonjiam_pnl_pin_v1' : 'ksj_pnl_pin_v1';
+  var PNL_PIN_MAX_FAILS = 5;
+  var PNL_PIN_LOCKOUT_MS = 30 * 1000;
+  var pnlPinUnlocked = false;
+  var pnlGate = { step: 'lock', buf: '', first: '', msg: '', fails: 0, lockUntil: 0, busy: false, lockTimer: null };
+  var pnlChange = { step: 'current', buf: '', next: '', msg: '', busy: false };
+
+  /* 순수 JS SHA-256 (UTF-8) — 보안 문맥(https·localhost)이 아니어도 동작하고 동기라서 순서가 엇갈리지 않는다 */
+  function pnlSha256Hex(text) {
+    function ror(v, n) { return (v >>> n) | (v << (32 - n)); }
+    var K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    var bytes = [];
+    var i;
+    for (i = 0; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      if (code < 0x80) bytes.push(code);
+      else if (code < 0x800) { bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63)); }
+      else { bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63)); }
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var W = new Array(64);
+    for (var off = 0; off < bytes.length; off += 64) {
+      var t;
+      for (t = 0; t < 16; t++) {
+        W[t] = ((bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) | (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3]) >>> 0;
+      }
+      for (t = 16; t < 64; t++) {
+        var s0 = ror(W[t - 15], 7) ^ ror(W[t - 15], 18) ^ (W[t - 15] >>> 3);
+        var s1 = ror(W[t - 2], 17) ^ ror(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = ror(e, 6) ^ ror(e, 11) ^ ror(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+        var S0 = ror(a, 2) ^ ror(a, 13) ^ ror(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) out += ('00000000' + H[i].toString(16)).slice(-8);
+    return out;
+  }
+
+  function pnlPinRead() {
+    try {
+      var raw = localStorage.getItem(PNL_PIN_STORAGE_KEY);
+      if (!raw) return null;
+      var rec = JSON.parse(raw);
+      if (rec && typeof rec.salt === 'string' && rec.salt && typeof rec.hash === 'string' && rec.hash) return rec;
+    } catch (err) { /* 손상된 값은 미설정으로 본다 */ }
+    return null;
+  }
+  function pnlPinHas() { return !!pnlPinRead(); }
+  function pnlPinWrite(salt, hash) {
+    try {
+      localStorage.setItem(PNL_PIN_STORAGE_KEY, JSON.stringify({ v: 1, salt: salt, hash: hash, at: new Date().toISOString() }));
+    } catch (err) { /* ignore */ }
+  }
+  function pnlPinRemove() {
+    try { localStorage.removeItem(PNL_PIN_STORAGE_KEY); } catch (err) { /* ignore */ }
+  }
+  function pnlRandomSalt() {
+    var arr = new Uint8Array(16);
+    try { window.crypto.getRandomValues(arr); }
+    catch (err) { for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256); }
+    var hex = '';
+    for (var j = 0; j < arr.length; j++) hex += ('0' + arr[j].toString(16)).slice(-2);
+    return hex;
+  }
+
+  function pnlBuildPad(container, handler) {
+    if (!container) return;
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+    var html = '';
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!k) { html += '<span class="pnl-key-gap" aria-hidden="true"></span>'; continue; }
+      if (k === 'del') html += '<button class="pnl-key pnl-key-del" type="button" data-pnl-key="del" aria-label="지우기">⌫</button>';
+      else html += '<button class="pnl-key" type="button" data-pnl-key="' + k + '" aria-label="' + k + '">' + k + '</button>';
+    }
+    container.innerHTML = html;
+    container.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-pnl-key]') : null;
+      if (!btn || btn.disabled) return;
+      handler(btn.getAttribute('data-pnl-key'));
+    });
+  }
+  function pnlSetDots(rootId, count) {
+    var root = $(rootId);
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.pnl-dot'), function (d, i) { d.classList.toggle('is-filled', i < count); });
+  }
+  function pnlShake(el) {
+    if (!el) return;
+    el.classList.remove('pnl-shake');
+    void el.offsetWidth; /* 애니메이션 재시작 */
+    el.classList.add('pnl-shake');
+  }
+
+  function pnlApplyLockUi() {
+    var section = $('tab-profit');
+    var gate = $('pnlPinGate');
+    if (!section || !gate) return;
+    var locked = !pnlPinUnlocked;
+    section.classList.toggle('pnl-locked', locked);
+    gate.hidden = !locked;
+  }
+
+  function pnlPinRenderCard() {
+    var status = $('pnlPinStatus');
+    var tag = $('pnlPinTag');
+    var btn = $('pnlPinActionBtn');
+    if (!status || !btn) return;
+    var has = pnlPinHas();
+    status.textContent = has ? '설정됨' : '아직 설정되지 않았어요';
+    if (tag) { tag.textContent = has ? '설정됨' : '미설정'; tag.className = 'tag ' + (has ? 'tag-ok' : 'tag-neutral'); }
+    btn.textContent = has ? '비밀번호 변경' : '설정하기';
+  }
+
+  function pnlGateRender() {
+    var gate = $('pnlPinGate');
+    if (!gate) return;
+    var title = $('pnlPinGateTitle');
+    var sub = $('pnlPinGateSub');
+    var msgEl = $('pnlPinGateMsg');
+    var foot = $('pnlPinGateFoot');
+    var step = pnlGate.step;
+    if (step === 'setup-new') {
+      title.textContent = '🔒 손익 비밀번호 설정';
+      sub.textContent = '4자리 숫자를 입력해 주세요';
+      if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
+    } else if (step === 'setup-confirm') {
+      title.textContent = '한 번 더 입력해 주세요';
+      sub.textContent = '방금 입력한 4자리 숫자를 다시 입력해 주세요';
+      if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
+    } else {
+      title.textContent = '🔒 손익 비밀번호';
+      sub.textContent = '4자리 숫자를 입력해 주세요';
+      if (foot) foot.textContent = '비밀번호를 잊어버리면 앱 데이터 초기화 후 다시 설정할 수 있어요.';
+    }
+    pnlSetDots('pnlPinGateDots', pnlGate.buf.length);
+    var rem = pnlGate.lockUntil - Date.now();
+    var lockedOut = rem > 0;
+    gate.classList.toggle('is-locked-out', lockedOut);
+    var msg = lockedOut ? ('비밀번호를 5번 잘못 입력했어요. ' + Math.ceil(rem / 1000) + '초 후에 다시 시도해 주세요.') : (pnlGate.msg || '');
+    msgEl.textContent = msg;
+    msgEl.hidden = !msg;
+    var pad = $('pnlPinGatePad');
+    if (pad) {
+      Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = lockedOut || pnlGate.busy; });
+    }
+  }
+
+  function pnlGateStartLockTimer() {
+    if (pnlGate.lockTimer) return;
+    pnlGate.lockTimer = setInterval(function () {
+      if (pnlGate.lockUntil <= Date.now()) {
+        clearInterval(pnlGate.lockTimer);
+        pnlGate.lockTimer = null;
+        pnlGate.lockUntil = 0;
+        pnlGate.msg = '';
+      }
+      pnlGateRender();
+    }, 250);
+  }
+
+  function pnlGatePress(key) {
+    if (pnlPinUnlocked) return;
+    if (pnlGate.lockUntil > Date.now()) { pnlGateRender(); return; }
+    if (pnlGate.busy) return;
+    if (key === 'del') {
+      if (!pnlGate.buf) return;
+      pnlGate.buf = pnlGate.buf.slice(0, -1);
+      pnlGate.msg = '';
+      pnlGateRender();
+      return;
+    }
+    if (!/^[0-9]$/.test(key) || pnlGate.buf.length >= 4) return;
+    pnlGate.buf += key;
+    pnlGate.msg = '';
+    pnlGateRender();
+    if (pnlGate.buf.length === 4) {
+      pnlGate.busy = true;
+      setTimeout(pnlGateSubmit, 120);
+    }
+  }
+
+  function pnlGateSubmit() {
+    var pin = pnlGate.buf;
+    pnlGate.busy = false;
+    if (pnlGate.step === 'setup-new') {
+      pnlGate.first = pin;
+      pnlGate.buf = '';
+      pnlGate.step = 'setup-confirm';
+      pnlGateRender();
+      return;
+    }
+    if (pnlGate.step === 'setup-confirm') {
+      if (pin === pnlGate.first) {
+        var salt = pnlRandomSalt();
+        pnlPinWrite(salt, pnlSha256Hex(salt + pin));
+        pnlGate.first = '';
+        pnlGate.buf = '';
+        pnlGate.msg = '';
+        pnlGate.fails = 0;
+        pnlGate.lockUntil = 0;
+        pnlPinUnlocked = true;
+        pnlApplyLockUi();
+        pnlPinRenderCard();
+        toast('손익 비밀번호를 설정했어요');
+      } else {
+        pnlGate.first = '';
+        pnlGate.buf = '';
+        pnlGate.msg = '비밀번호가 일치하지 않아요. 처음부터 다시 입력해 주세요.';
+        pnlGate.step = 'setup-new';
+        pnlGateRender();
+        pnlShake($('pnlPinGate'));
+      }
+      return;
+    }
+    var rec = pnlPinRead();
+    if (rec && pnlSha256Hex(rec.salt + pin) === rec.hash) {
+      pnlGate.buf = '';
+      pnlGate.msg = '';
+      pnlGate.fails = 0;
+      pnlGate.lockUntil = 0;
+      pnlPinUnlocked = true;
+      pnlGateRender();
+      pnlApplyLockUi();
+    } else {
+      pnlGate.buf = '';
+      pnlGate.fails += 1;
+      if (pnlGate.fails >= PNL_PIN_MAX_FAILS) {
+        pnlGate.fails = 0;
+        pnlGate.lockUntil = Date.now() + PNL_PIN_LOCKOUT_MS;
+        pnlGate.msg = '';
+        pnlGateStartLockTimer();
+      } else {
+        pnlGate.msg = '비밀번호가 맞지 않아요';
+      }
+      pnlGateRender();
+      pnlShake($('pnlPinGate'));
+    }
+  }
+
+  function pnlGateBegin() {
+    pnlGate.step = pnlPinHas() ? 'lock' : 'setup-new';
+    pnlGate.buf = '';
+    pnlGate.first = '';
+    pnlGate.busy = false;
+    pnlGate.msg = '';
+    pnlApplyLockUi();
+    pnlGateRender();
+  }
+
+  function pnlRelock() {
+    pnlPinUnlocked = false;
+    pnlGate.buf = '';
+    pnlGate.first = '';
+    pnlGate.busy = false;
+    pnlGate.msg = '';
+    pnlApplyLockUi();
+    var section = $('tab-profit');
+    if (section && section.classList.contains('active')) pnlGateBegin();
+  }
+
+  function pnlOnTabActivated(name) {
+    if (name === 'profit') {
+      if (pnlPinUnlocked) { pnlApplyLockUi(); return; }
+      pnlGateBegin();
+      return;
+    }
+    pnlRelock(); /* 다른 탭으로 나가면 즉시 다시 잠금 */
+  }
+
+  /* 설정 탭 — 비밀번호 변경 모달 (현재 4자리 확인 → 새 4자리 2회) */
+  function pnlChangeReset() {
+    pnlChange.step = 'current';
+    pnlChange.buf = '';
+    pnlChange.next = '';
+    pnlChange.msg = '';
+    pnlChange.busy = false;
+  }
+  function pnlChangeRender() {
+    var desc = $('pnlPinModalDesc');
+    var msgEl = $('pnlPinModalMsg');
+    if (!desc || !msgEl) return;
+    if (pnlChange.step === 'current') desc.textContent = '현재 4자리 비밀번호를 입력해 주세요';
+    else if (pnlChange.step === 'new') desc.textContent = '새 4자리 비밀번호를 입력해 주세요';
+    else desc.textContent = '새 비밀번호를 한 번 더 입력해 주세요';
+    pnlSetDots('pnlPinModalDots', pnlChange.buf.length);
+    msgEl.textContent = pnlChange.msg || '';
+    msgEl.hidden = !pnlChange.msg;
+    var pad = $('pnlPinModalPad');
+    if (pad) Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = pnlChange.busy; });
+  }
+  function pnlChangePress(key) {
+    if (pnlChange.busy) return;
+    if (key === 'del') {
+      if (!pnlChange.buf) return;
+      pnlChange.buf = pnlChange.buf.slice(0, -1);
+      pnlChange.msg = '';
+      pnlChangeRender();
+      return;
+    }
+    if (!/^[0-9]$/.test(key) || pnlChange.buf.length >= 4) return;
+    pnlChange.buf += key;
+    pnlChange.msg = '';
+    pnlChangeRender();
+    if (pnlChange.buf.length === 4) {
+      pnlChange.busy = true;
+      setTimeout(pnlChangeSubmit, 120);
+    }
+  }
+  function pnlChangeSubmit() {
+    var pin = pnlChange.buf;
+    pnlChange.busy = false;
+    if (pnlChange.step === 'current') {
+      var rec = pnlPinRead();
+      if (rec && pnlSha256Hex(rec.salt + pin) === rec.hash) {
+        pnlChange.step = 'new';
+        pnlChange.buf = '';
+        pnlChange.msg = '';
+        pnlChangeRender();
+      } else {
+        pnlChange.buf = '';
+        pnlChange.msg = '비밀번호가 맞지 않아요';
+        pnlChangeRender();
+        pnlShake(document.querySelector('#pnlPinModal .pnl-pin-sheet'));
+      }
+      return;
+    }
+    if (pnlChange.step === 'new') {
+      pnlChange.next = pin;
+      pnlChange.buf = '';
+      pnlChange.step = 'confirm';
+      pnlChange.msg = '';
+      pnlChangeRender();
+      return;
+    }
+    if (pin === pnlChange.next) {
+      var salt = pnlRandomSalt();
+      pnlPinWrite(salt, pnlSha256Hex(salt + pin));
+      pnlChangeReset();
+      closeModal('pnlPinModal');
+      pnlPinUnlocked = false;
+      pnlPinRenderCard();
+      pnlApplyLockUi();
+      toast('손익 비밀번호를 변경했어요');
+    } else {
+      pnlChange.step = 'new';
+      pnlChange.next = '';
+      pnlChange.buf = '';
+      pnlChange.msg = '비밀번호가 일치하지 않아요. 다시 입력해 주세요.';
+      pnlChangeRender();
+      pnlShake(document.querySelector('#pnlPinModal .pnl-pin-sheet'));
+    }
+  }
+  function pnlOpenChangeModal() {
+    if (!pnlPinHas()) { activateTab('profit'); return; }
+    pnlChangeReset();
+    pnlChangeRender();
+    openModal('pnlPinModal');
+  }
+
+  function initPnlPin() {
+    pnlBuildPad($('pnlPinGatePad'), pnlGatePress);
+    pnlBuildPad($('pnlPinModalPad'), pnlChangePress);
+    var act = $('pnlPinActionBtn');
+    if (act) act.addEventListener('click', function () {
+      if (pnlPinHas()) pnlOpenChangeModal();
+      else activateTab('profit');
+    });
+    pnlPinRenderCard();
+    pnlApplyLockUi();
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { pnlRelock(); return; }
+      var section = $('tab-profit');
+      if (section && section.classList.contains('active') && !pnlPinUnlocked) pnlGateBegin();
+    });
+    window.addEventListener('pagehide', function () { pnlRelock(); });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   initViewMode();
@@ -3873,6 +4293,7 @@
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   if (VOUCHER_TAB_ENABLED) { loadVoucherToken(); renderVoucherTab(); }
+  initPnlPin();
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
   syncLive(false);
