@@ -25,14 +25,20 @@ html,body{margin:0;padding:0;background:#7a7a7a;overflow:hidden;}
     var y = Number(q.get('y'));
     if (y > 0) setY(y);
   } catch (e) {}
-  f.addEventListener('load', function () {
+  function inject() {
     try {
       var d = f.contentDocument;
+      if (!d || !d.head || d.getElementById('pv-noscroll')) return;
+      if (String(d.URL).indexOf('about:blank') === 0) return;
       var st = d.createElement('style');
+      st.id = 'pv-noscroll';
       st.textContent = 'html::-webkit-scrollbar{display:none!important} html{scrollbar-width:none!important}';
       d.head.appendChild(st);
     } catch (e) {}
-  });
+  }
+  f.addEventListener('load', inject);
+  var pvTimer = setInterval(inject, 2);
+  setTimeout(function () { clearInterval(pvTimer); }, 8000);
 })();
 </script>
 </body></html>
