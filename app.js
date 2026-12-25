@@ -4065,7 +4065,8 @@
   function updateGtInstallBtn() {
     var wrap = $('gtInstallWrap');
     if (!wrap) return;
-    var show = !!gtInstallEvt && !isStandalonePWA();
+    /* v0.1.42: 카카오톡 인앱에서는 바로 설치할 수 없으니 버튼을 숨기고 「다른 브라우저로 열기」 안내만 보여 준다 */
+    var show = !!gtInstallEvt && !isStandalonePWA() && !isKakaoInApp;
     wrap.hidden = !show;
     var btn = $('gtInstallBtn');
     if (btn) { btn.hidden = !show; btn.disabled = !show; }
