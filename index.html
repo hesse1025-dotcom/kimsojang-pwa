@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -246,6 +246,20 @@
 
       <!-- ================= TAB 3: 손익·지출 ================= -->
       <section id="tab-profit" class="tab-panel" role="tabpanel" aria-label="손익·지출">
+        <!-- v0.1.39: 손익·지출 4자리 PIN 잠금 게이트 (잠금 상태에서는 아래 카드들이 가려진다) -->
+        <div class="card pnl-gate" id="pnlPinGate" hidden>
+          <div class="pnl-gate-head">
+            <h2 class="pnl-gate-title" id="pnlPinGateTitle">🔒 손익 비밀번호 설정</h2>
+            <p class="pnl-gate-sub" id="pnlPinGateSub">4자리 숫자를 입력해 주세요</p>
+          </div>
+          <div class="pnl-dots" id="pnlPinGateDots" aria-hidden="true">
+            <span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span>
+          </div>
+          <p class="pnl-msg" id="pnlPinGateMsg" role="alert" hidden></p>
+          <div class="pnl-pad" id="pnlPinGatePad" role="group" aria-label="숫자 키패드"></div>
+          <p class="pnl-gate-foot" id="pnlPinGateFoot">비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.</p>
+        </div>
+
         <!-- v0.1.36: 곤지암셀프 전용 간이 손익 (돌고래 월별 POS 손익 카드와 완전 분리) -->
         <div class="card gonjiam-only" id="gonjiamPnlCard">
           <div class="card-head">
@@ -502,6 +516,19 @@
           </div>
         </div>
 
+        <!-- v0.1.39: 손익·지출 4자리 PIN 잠금 관리 -->
+        <div class="card" id="pnlPinCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">🔒 손익 비밀번호</h2>
+              <p class="quiet" id="pnlPinStatus">아직 설정되지 않았어요</p>
+            </div>
+            <span class="tag tag-neutral" id="pnlPinTag">미설정</span>
+          </div>
+          <button class="btn btn-primary btn-block" type="button" id="pnlPinActionBtn">설정하기</button>
+          <p class="footnote">비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요. 잊어버리면 앱 데이터 초기화 후 다시 설정할 수 있어요.</p>
+        </div>
+
         <div class="card" id="pushCard">
           <div class="card-head">
             <div>
@@ -658,7 +685,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.38</span>
+            <span class="quiet" id="appVersion">v0.1.39</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -1024,8 +1051,25 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 손익 비밀번호 변경 (v0.1.39 — 현재 4자리 확인 → 새 4자리 2회) ===== -->
+  <div class="modal-backdrop pnl-pin-backdrop" id="pnlPinModal" role="dialog" aria-modal="true" aria-labelledby="pnlPinModalTitle" hidden>
+    <div class="sheet pnl-pin-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="pnlPinModalTitle">손익 비밀번호 변경</h2>
+        <button class="icon-btn" type="button" data-close="pnlPinModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="sheet-desc pnl-pin-desc" id="pnlPinModalDesc">현재 4자리 비밀번호를 입력해 주세요</p>
+      <div class="pnl-dots" id="pnlPinModalDots" aria-hidden="true">
+        <span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span>
+      </div>
+      <p class="pnl-msg" id="pnlPinModalMsg" role="alert" hidden></p>
+      <div class="pnl-pad" id="pnlPinModalPad" role="group" aria-label="숫자 키패드"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=40" defer></script>
+  <script src="app.js?v=41" defer></script>
 </body>
 </html>
