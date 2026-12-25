@@ -1370,7 +1370,13 @@
     var asOf = data.asOf || '';
     var periodBits = [];
     if (baseAt) periodBits.push(baseAt + ' 마감 이후');
-    if (asOf) periodBits.push(asOf + ' 기준');
+    if (asOf) {
+      // asOf 가 baseAt 과 같은 날짜면 "12/25 22:12" → "22:12" 로 줄여 표시 (예: 12/25 14:13 마감 이후 · 22:12 기준)
+      var mb = /^(\d{1,2}\/\d{1,2})\s+/.exec(baseAt);
+      var ma = /^(\d{1,2}\/\d{1,2})\s+(.+)$/.exec(asOf);
+      var asOfShort = (mb && ma && mb[1] === ma[1]) ? ma[2] : asOf;
+      periodBits.push(asOfShort + ' 기준');
+    }
     $('intradayPeriod').textContent = periodBits.join(' · ') || '집계 중';
 
     $('intradayHeroNum').innerHTML = esc(fmtDrums(total)) + '<span class="unit"> 드럼</span>';

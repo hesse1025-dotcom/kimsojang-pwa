@@ -115,7 +115,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **표시**: 제목 아래 부제 `12/25 14:13 마감 이후 · 22:12 기준` + 우측 `진행 중` 칩. 히어로는 **드럼 우선 크게**(`77.7 드럼`) + 옆에 `(15,533 L)` 보조, 우측에 **7일 일평균(`188.0 드럼`) 대비 `41.3%`** 와 진행 바. 아래 **2×2 4유종 그리드** — 경유 `33.9 드럼`(`6,784 L`) · 휘발유 `37.9 드럼`(`7,574 L`) · 고급 `4.7 드럼`(`937 L`) · 등유 `1.2 드럼`(`238 L`). 맨 아래 작은 회색 안내 `직전 14시 마감 이후 누적 순출고 · 입고 없음 · 14:13 마감 이후 실측 차감 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)`.
 - **돌고래 전용**: 카드에 `.dolgorae-only`를 달아 **`gonjiam.html`·`?mode=ops`(곤지암 전용 진입)에서는 DOM에서 제거**되고, 대표님 앱·`?mode=s`에서 헤더 스위처로 **곤지암을 선택하면 `body.station-gonjiam`으로 숨겨진다**. `renderIntradaySales`도 `store.id === 'dolgorae'`이고 `isGonjiamStation()`이 아닐 때만 값을 그린다 → 곤지암 화면에 돌고래 수치가 섞이지 않는다.
 - **데이터**: `data/live.json` `dolgorae.intradaySales` (`baseAt`, `asOf`, `diesel`, `gasoline`, `premium`, `kerosene`, `total`, `deliveryAdjusted`, `note`) — 12/25 14:13 → 22:12 실측 차감값 (`입고 없음`, 22:12 하이레벨 스냅샷 − 14:13 스냅샷). `gonjiam`·`marketSignal` 무수정.
-- **캐시**: `APP_VERSION = 'v0.1.45'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.45'`, 쿼리 버전 `styles.css?v=46` · `app.js?v=52` (`index.html`·`gonjiam.html`·`sw.js` APP_SHELL).
+- **캐시**: `APP_VERSION = 'v0.1.45'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.45'`, 쿼리 버전 `styles.css?v=46` · `app.js?v=53` (`index.html`·`gonjiam.html`·`sw.js` APP_SHELL).
 
 ### v0.1.44 업데이트 (2026-12-25) — 👆 손익·지출 생체인증(Face ID · 지문) 자동 호출
 
