@@ -375,7 +375,7 @@
         { id: 'T1', label: '경유', fuel: 'diesel', role: 'dieselMain', vol: 19374, cap: 50000 },
         { id: 'T2', label: '경유', fuel: 'diesel', role: 'aux', vol: 4458, cap: 50000 },
         { id: 'T3', label: '경유', fuel: 'diesel', role: 'aux', vol: 9296, cap: 50000 },
-        { id: 'T4', label: '고급', fuel: 'premium', role: 'premium', vol: 11312, cap: 50000 },
+        { id: 'T4', label: '고급휘발유', fuel: 'premium', role: 'premium', vol: 11312, cap: 50000 },
         { id: 'T5', label: '휘발유', fuel: 'gasoline', role: 'gasMain', vol: 0, cap: 50000 },
         { id: 'T6', label: '휘발유', fuel: 'gasoline', role: 'aux', vol: 9163, cap: 50000 },
         { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1477, cap: 10000 }
@@ -1026,9 +1026,14 @@
       var low = min > 0 && vol <= min;
       var fuel = FUELS[t.fuel] || FUELS.diesel;
       var height = vol > 0 ? Math.max(pct, 2.5) : 0;
+      /* v0.1.36: 긴 라벨(예: 곤지암셀프 T4 '고급휘발유')은 7열 모바일에서 두 줄로 깔끔하게 자동 줄바꿈 */
+      var labelStr = String(t.label || '');
+      var labelHtml = esc(labelStr);
+      var brAt = labelStr.length >= 4 ? labelStr.indexOf('휘발유') : -1;
+      if (brAt > 0) labelHtml = esc(labelStr.slice(0, brAt)) + '<span class="tank-label-break"></span>' + esc(labelStr.slice(brAt));
       return '<div class="tank' + (low ? ' is-low' : '') + '">' +
         '<div class="tank-id">' + esc(t.id) + '</div>' +
-        '<div class="tank-label">' + esc(t.label) + '</div>' +
+        '<div class="tank-label"' + (brAt > 0 ? ' data-wrap="2"' : '') + '>' + labelHtml + '</div>' +
         '<div class="tank-bar" role="img" aria-label="' + esc(t.id + ' ' + t.label + ' ' + fmt(vol) + '리터, ' + Math.round(pct) + '퍼센트') + '">' +
           '<span class="tank-fill ' + fuel.className + '" style="height:' + height.toFixed(1) + '%"></span>' +
         '</div>' +

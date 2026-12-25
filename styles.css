@@ -1836,3 +1836,5 @@ body.gonjiam-mode #storeBanner { cursor: default; }
 .gt-actions { display: flex; gap: 8px; }
 .gt-actions .gt-skip { flex: 0 0 auto; min-width: 96px; }
 .gt-actions .gt-next, .gt-actions .gt-start { flex: 1; min-height: 54px; font-size: 17px; }
+.tank-label-break { display: block; height: 0; }
+.tank-label[data-wrap="2"] { line-height: 1.12; }
