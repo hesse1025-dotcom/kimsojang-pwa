@@ -5,6 +5,8 @@
 
 :root {
   color-scheme: light;
+  /* v0.1.42: 삼성 인터넷·크롬 강제 다크 모드 방지 — 기본은 항상 라이트 모드 (다크는 data-theme="dark" 명시 시에만) */
+  color-scheme: light only;
   --bg: #F1F5F3;
   --surface: #FFFFFF;
   --surface-2: #EDF2EF;
@@ -1882,6 +1884,53 @@ body.gonjiam-mode #storeBanner { cursor: default; }
 .gt-install-btn:active { transform: translateY(1px); }
 .gt-install-btn[disabled] { opacity: .6; }
 .gt-install-sub { margin: 8px 0 0; text-align: center; font-size: 14.5px; font-weight: 700; color: var(--muted); line-height: 1.45; }
+/* v0.1.42: 카카오톡 인앱 브라우저 안내 — 1단계 */
+.gt-kakao-box {
+  margin: 2px 0 14px;
+  padding: 14px 16px 13px;
+  border-radius: 16px;
+  border: 2px solid var(--yellow);
+  background: #FFF7DF;
+  color: #3D2E00;
+  text-align: left;
+}
+.gt-kakao-head {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 19.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: #6B4A00;
+  word-break: keep-all;
+}
+.gt-kakao-line {
+  margin: 0 0 2px;
+  font-size: 17.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.gt-kakao-line strong { color: #5A3E00; font-weight: 800; }
+.gt-kakao-sub {
+  margin: 0 0 10px;
+  padding-left: 26px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #6E5A20;
+  word-break: keep-all;
+}
+.gt-kakao-sub:last-child { margin-bottom: 0; }
+.gt-kakao-hint {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.gt-kakao-hint strong { color: var(--brand); font-weight: 800; }
 .gt-dots { display: flex; justify-content: center; gap: 7px; margin: 20px 0 16px; }
 .gt-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--track); transition: width .15s ease, background .15s ease; }
 .gt-dot.active { width: 22px; background: var(--brand); }
@@ -2389,6 +2438,10 @@ html.font-large .gt-emoji { width: 112px; height: 112px; font-size: 62px; }
 html.font-large .gt-title { font-size: 29px; }
 html.font-large .gt-desc { font-size: 21.5px; }
 html.font-large .gt-install-btn { font-size: 21.5px; min-height: 66px; }
+html.font-large .gt-kakao-head { font-size: 22px; }
+html.font-large .gt-kakao-line { font-size: 20.5px; }
+html.font-large .gt-kakao-sub { font-size: 17px; }
+html.font-large .gt-kakao-hint { font-size: 16.5px; }
 html.font-large .gt-actions .gt-skip { min-width: 104px; font-size: 16px; }
 html.font-large .gt-actions .gt-next, html.font-large .gt-actions .gt-start { min-height: 58px; font-size: 20px; }
 html.font-large .gt-actions .gt-manual { min-height: 58px; font-size: 19px; }
