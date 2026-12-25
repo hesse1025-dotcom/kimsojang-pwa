@@ -2378,7 +2378,9 @@
   // 데이터 초기화
   $('resetDataBtn').addEventListener('click', function () {
     var msg = isGonjiamMode()
-      ? '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산·지출·간이 손익·손익 비밀번호)을 처음 상태로 되돌릴까요?'
+      ? (isGonjiamOpsMode()
+          ? '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산)을 처음 상태로 되돌릴까요?'
+          : '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산·지출·간이 손익·손익 비밀번호)을 처음 상태로 되돌릴까요?')
       : '이 기기에 저장된 테스트 데이터(업장 추가·수정값·지출·사전예약·손익 비밀번호)를 모두 초기화할까요?';
     if (!window.confirm(msg)) return;
     state = freshState();
@@ -2387,6 +2389,8 @@
     pnlPinRemove();
     pnlRelock();
     pnlPinRenderCard();
+    // v0.1.40: 첫 실행 튜토리얼도 다시 뜨도록 되돌린다 (다음에 열 때 자동 표시)
+    if (isGonjiamMode()) clearGonjiamTutorialDone();
     renderStore();
     if (isGonjiamMode()) {
       syncLive(false);
@@ -3994,7 +3998,42 @@
   /* ------------------------------------------------------------------ */
   var GONJIAM_TUTORIAL_KEY = 'ksj_gonjiam_tutorial_v1';
   var gtStep = 0;
+  var gtOps = false;
   var GT_STEPS = 4;
+
+  /* v0.1.40: 어머님용(4단계) · 동생분용 ?mode=ops(3단계 — 손익 관련 문구 없음) */
+  var GT_OWNER_STEPS = [
+    {
+      emoji: '📲', title: '홈 화면에 앱으로 추가하기',
+      desc: '사파리 아래 <strong>공유(□↑)</strong> 버튼을 누르고<br><strong>「홈 화면에 추가」</strong>를 고르면<br>다음부터 아이콘으로 바로 열려요.'
+    },
+    {
+      emoji: '🔤', title: '글자 크기 · 탱크 재고',
+      desc: '<strong>큰 글씨</strong>가 기본이라 잘 보여요.<br><strong>설정 → 화면 글자 크기</strong>에서 <strong>보통</strong>으로 바꿀 수 있어요.<br><strong>현황</strong> 탭에서 <strong>하이레벨</strong> 탱크 재고와<br><strong>주간 수급보고</strong>를 확인해요.'
+    },
+    {
+      emoji: '🧮', title: '주문 · 입금 계산',
+      desc: '<strong>주문·입금</strong> 탭에서 여신 한도 · 채권잔액 · 출하대기<br>숫자만 넣으면 <strong>입금할 금액을 자동으로 계산</strong>해요.<br>미리 채워 둔 값도 바로 반영돼요.'
+    },
+    {
+      emoji: '🔒', title: '손익 비밀번호 설정',
+      desc: '<strong>손익·지출</strong> 탭은 본인만 아는 <strong>4자리 비밀번호</strong>로<br>잠겨 있어요. 처음 열 때 직접 정하면<br>이 기기에만 안전하게 저장돼요.'
+    }
+  ];
+  var GT_OPS_STEPS = [
+    {
+      emoji: '📲', title: '홈 화면에 앱으로 추가하기',
+      desc: '사파리 아래 <strong>공유(□↑)</strong> 버튼을 누르고<br><strong>「홈 화면에 추가」</strong>를 고르면<br>다음부터 아이콘으로 바로 열려요.'
+    },
+    {
+      emoji: '⛽', title: '탱크 재고 · 오피넷 유가',
+      desc: '<strong>현황</strong> 탭에서 탱크별 잔량과<br><strong>오피넷 주변 유가</strong>를 한눈에 확인해요.<br>「재고 입력」으로 직접 고칠 수도 있어요.'
+    },
+    {
+      emoji: '🧮', title: '주문 · 입금 계산',
+      desc: '<strong>주문·입금</strong> 탭에서 여신 한도 · 채권잔액 · 출하대기<br>숫자만 넣으면 <strong>입금할 금액을 자동으로 계산</strong>해요.<br>미리 채워 둔 값도 바로 반영돼요.'
+    }
+  ];
 
   function gonjiamTutorialDone() {
     try { return localStorage.getItem(GONJIAM_TUTORIAL_KEY) === '1'; } catch (err) { return false; }
@@ -4002,6 +4041,10 @@
   function markGonjiamTutorialDone() {
     try { localStorage.setItem(GONJIAM_TUTORIAL_KEY, '1'); } catch (err) { /* ignore */ }
   }
+  function clearGonjiamTutorialDone() {
+    try { localStorage.removeItem(GONJIAM_TUTORIAL_KEY); } catch (err) { /* ignore */ }
+  }
+  function gtStepList() { return gtOps ? GT_OPS_STEPS : GT_OWNER_STEPS; }
   function renderGonjiamTutorialStep() {
     var steps = document.querySelectorAll('#gtSteps .gt-step');
     Array.prototype.forEach.call(steps, function (el, i) { el.classList.toggle('active', i === gtStep); });
@@ -4013,10 +4056,18 @@
       for (var i = 0; i < GT_STEPS; i++) html += '<span class="gt-dot' + (i === gtStep ? ' active' : '') + '"></span>';
       dots.innerHTML = html;
     }
-    var nextBtn = $('gtNextBtn'), startBtn = $('gtStartBtn'), skipBtn = $('gtSkipBtn');
-    if (nextBtn) nextBtn.hidden = gtStep >= GT_STEPS - 1;
-    if (startBtn) startBtn.hidden = gtStep < GT_STEPS - 1;
-    if (skipBtn) skipBtn.textContent = gtStep >= GT_STEPS - 1 ? '닫기' : '건너뛰기';
+    var last = gtStep >= GT_STEPS - 1;
+    var modal = $('gonjiamTutorialModal');
+    var activeTitle = document.getElementById('gtTitle' + gtStep);
+    if (modal && activeTitle) modal.setAttribute('aria-labelledby', activeTitle.id);
+    var nextBtn = $('gtNextBtn'), startBtn = $('gtStartBtn'), skipBtn = $('gtSkipBtn'), manualBtn = $('gtManualBtn');
+    if (nextBtn) nextBtn.hidden = last;
+    if (startBtn) startBtn.hidden = !last;
+    if (skipBtn) {
+      skipBtn.hidden = last && !gtOps;   // 어머님 마지막 단계: 「사용 설명서 보기」 + 「시작하기」
+      skipBtn.textContent = last ? '닫기' : '건너뛰기';
+    }
+    if (manualBtn) manualBtn.hidden = !(last && !gtOps);
   }
   function openGonjiamTutorial(startAt) {
     var modal = $('gonjiamTutorialModal');
@@ -4033,6 +4084,20 @@
     if (!isGonjiamMode()) return;
     var modal = $('gonjiamTutorialModal');
     if (!modal) return;
+    gtOps = isGonjiamOpsMode();
+    var list = gtStepList();
+    GT_STEPS = list.length;
+    var host = $('gtSteps');
+    if (host) {
+      host.innerHTML = list.map(function (s, i) {
+        return '<section class="gt-step" data-step="' + i + '">' +
+          '<div class="gt-emoji" aria-hidden="true">' + s.emoji + '</div>' +
+          '<h2 class="gt-title" id="gtTitle' + i + '">' + s.title + '</h2>' +
+          '<p class="gt-desc">' + s.desc + '</p>' +
+          '</section>';
+      }).join('');
+    }
+    modal.setAttribute('data-gt-mode', gtOps ? 'ops' : 'owner');
     if ($('gtNextBtn')) $('gtNextBtn').addEventListener('click', function () {
       if (gtStep < GT_STEPS - 1) { gtStep += 1; renderGonjiamTutorialStep(); }
     });
@@ -4042,6 +4107,7 @@
       activateTab('status');
       toast('어서 오세요! 필요한 건 여기서 다 볼 수 있어요');
     });
+    if ($('gtManualBtn')) $('gtManualBtn').addEventListener('click', function () { markGonjiamTutorialDone(); });
     if ($('tutorialReplayBtn')) $('tutorialReplayBtn').addEventListener('click', function () { openGonjiamTutorial(0); });
     // 좌우로 밀어서(스와이프) 단계 이동
     var stepsEl = $('gtSteps');

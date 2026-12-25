@@ -28,7 +28,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=38">
+  <link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -1082,37 +1082,17 @@
   </div>
 
   <!-- ===== 모달: 곤지암셀프 최초 실행 튜토리얼 (v0.1.36 — 첫 접속 시 자동 1회) ===== -->
-  <div class="modal-backdrop gt-backdrop" id="gonjiamTutorialModal" role="dialog" aria-modal="true" aria-labelledby="gtTitle" hidden>
+  <div class="modal-backdrop gt-backdrop" id="gonjiamTutorialModal" role="dialog" aria-modal="true" aria-labelledby="gtTitle0" hidden>
     <div class="sheet gt-sheet">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="gt-top">
         <span class="gt-count" id="gtCount">1 / 4</span>
         <button class="icon-btn" type="button" data-close="gonjiamTutorialModal" aria-label="닫기">✕</button>
       </div>
-      <div class="gt-steps" id="gtSteps">
-        <section class="gt-step active" data-step="0">
-          <div class="gt-emoji" aria-hidden="true">📲</div>
-          <h2 class="gt-title" id="gtTitle">홈 화면에 앱으로 추가하기</h2>
-          <p class="gt-desc">사파리 아래 <strong>공유(□↑)</strong> 버튼을 누르고<br><strong>「홈 화면에 추가」</strong>를 고르면<br>다음부터 아이콘으로 바로 열려요.</p>
-        </section>
-        <section class="gt-step" data-step="1">
-          <div class="gt-emoji" aria-hidden="true">⛽</div>
-          <h2 class="gt-title">우리 주유소 탱크 재고 보기</h2>
-          <p class="gt-desc"><strong>현황</strong> 탭에서 탱크별 잔량을 확인해요.<br>「재고 입력」을 누르면 직접 고칠 수도 있어요.</p>
-        </section>
-        <section class="gt-step" data-step="2">
-          <div class="gt-emoji" aria-hidden="true">🧮</div>
-          <h2 class="gt-title">오늘 입금할 금액 계산하기</h2>
-          <p class="gt-desc"><strong>주문·입금</strong> 탭에서 여신 한도 · 채권잔액 · 출하대기 숫자만 넣으면<br>입금할 금액을 자동으로 계산해요.</p>
-        </section>
-        <section class="gt-step" data-step="3">
-          <div class="gt-emoji" aria-hidden="true">📊</div>
-          <h2 class="gt-title">매달 지출·손익 관리하기</h2>
-          <p class="gt-desc"><strong>손익·지출</strong> 탭에서 유류 차익과<br>임대료 · 인건비 같은 고정비를 넣어요.<br>언제든 <strong>설정</strong>에서 다시 볼 수 있어요.</p>
-        </section>
-      </div>
+      <div class="gt-steps" id="gtSteps"></div>
       <div class="gt-dots" id="gtDots" aria-hidden="true"></div>
       <div class="gt-actions">
+        <a class="btn btn-secondary gt-manual" id="gtManualBtn" href="./manual.html" hidden>사용 설명서 보기</a>
         <button class="btn btn-secondary gt-skip" type="button" id="gtSkipBtn">건너뛰기</button>
         <button class="btn btn-primary gt-next" type="button" id="gtNextBtn">다음</button>
         <button class="btn btn-primary gt-start" type="button" id="gtStartBtn" hidden>시작하기</button>
@@ -1140,6 +1120,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=44" defer></script>
+  <script src="app.js?v=45" defer></script>
 </body>
 </html>

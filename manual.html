@@ -204,13 +204,21 @@
     }
     .open-url { margin-top: 12px; font-size: 13px; color: rgba(255, 255, 255, .78); word-break: break-all; line-height: 1.5; }
     footer.m-foot { margin-top: 18px; padding: 0 18px; text-align: center; font-size: 13px; color: var(--muted); line-height: 1.6; }
+    /* v0.1.40: 동생분용(?mode=ops) — 손익 관련 항목은 보이지 않게 (튜토리얼·매뉴얼 문구 0건) */
+    .ops-only { display: none; }
+    body.ops .ops-only { display: inline; }
+    body.ops .owner-only { display: none !important; }
+    .m-top .m-badge.ops-only { display: none; }
+    body.ops .m-top .m-badge.ops-only { display: inline-flex; }
+    body.ops .m-top .m-badge.owner-only { display: none; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
   <div class="manual">
     <header class="m-top">
-      <span class="m-badge">⛽ 김소장 곤지암</span>
+      <span class="m-badge owner-only">⛽ 김소장 곤지암</span>
+      <span class="m-badge ops-only">⛽ 김소장 곤지암 · 운영용</span>
       <h1>곤지암 셀프 S-OIL<br>사용 매뉴얼</h1>
       <p>처음 한 번만 보면 바로 쓸 수 있어요.<br>천천히 따라 해 보세요.</p>
     </header>
@@ -233,23 +241,37 @@
           <li><span>사파리 화면 아래쪽 <strong>공유 버튼(□↑)</strong>을 눌러요.</span></li>
           <li><span>나오는 목록을 위로 올려 <strong>「홈 화면에 추가」</strong>를 눌러요.</span></li>
           <li><span>이름이 <strong>「김소장 곤지암」</strong>인지 확인하고 오른쪽 위 <strong>「추가」</strong>를 눌러요.</span></li>
-          <li><span>홈 화면에 생긴 <strong>김소장 곤지암</strong> 아이콘을 누르면 앱이 열려요. 처음에는 4단계 안내가 한 번 자동으로 떠요.</span></li>
+          <li><span>홈 화면에 생긴 <strong>김소장 곤지암</strong> 아이콘을 누르면 앱이 열려요. 처음에는 <span class="owner-only"><strong>4단계</strong></span><span class="ops-only"><strong>3단계</strong></span> 안내가 한 번 자동으로 떠요.</span></li>
         </ol>
       </section>
 
       <!-- ② 최초 3분 세팅 체크리스트 -->
       <section class="card" id="setup">
         <h2><span class="sec-no">2</span>최초 3분 세팅 체크리스트</h2>
-        <p class="lead">이 셋만 넣어 두면 준비 끝이에요.</p>
+        <p class="lead">이것만 확인해 두면 준비 끝이에요.</p>
         <div class="checklist">
           <div class="check-item">
             <span class="check-box" aria-hidden="true"></span>
             <div>
               <strong>여신 한도 확인</strong>
-              <span class="sub"><b>주문·입금</b> 탭에서 여신 한도 · 채권잔액 · 출하대기주문을 넣어요. 비어 있으면 0원으로 시작해요.</span>
+              <span class="sub"><b>주문·입금</b> 탭에서 여신 한도 · 채권잔액 · 출하대기주문을 넣어요. e-Biz의 채권잔액·출하대기주문은 자동으로 채워지고, 비어 있으면 0원으로 시작해요.</span>
             </div>
           </div>
           <div class="check-item">
+            <span class="check-box" aria-hidden="true"></span>
+            <div>
+              <strong>화면 글자 크기 확인</strong>
+              <span class="sub"><b>설정 → 화면 글자 크기</b>에서 <b>큰 글씨 (어르신용)</b>가 기본이에요. 작게 느껴지거나 크게 보고 싶을 때 <b>보통</b>과 바꿀 수 있어요.</span>
+            </div>
+          </div>
+          <div class="check-item owner-only">
+            <span class="check-box" aria-hidden="true"></span>
+            <div>
+              <strong>손익 비밀번호 설정</strong>
+              <span class="sub"><b>손익·지출</b> 탭을 처음 열 때 본인만 아는 <b>4자리 비밀번호</b>를 직접 정해요. 이 기기에만 저장되고, 다른 탭에 다녀오면 자동으로 다시 잠겨요.</span>
+            </div>
+          </div>
+          <div class="check-item owner-only">
             <span class="check-box" aria-hidden="true"></span>
             <div>
               <strong>고정지출 입력</strong>
@@ -259,8 +281,8 @@
           <div class="check-item">
             <span class="check-box" aria-hidden="true"></span>
             <div>
-              <strong>주변 유가 확인</strong>
-              <span class="sub"><b>현황</b> 탭 맨 아래 <b>오피넷 주변 유가</b>에서 곤지암Self주유소(경기 광주시 곤지암읍 광여로 100)와 가까운 5곳 가격을 확인해요.</span>
+              <strong>주변 유가 · 주간 수급보고 확인</strong>
+              <span class="sub"><b>현황</b> 탭 맨 아래 <b>오피넷 주변 유가</b>에서 곤지암Self주유소(경기 광주시 곤지암읍 광여로 100)와 가까운 5곳 가격을 보고, 그 아래 <b>주간 수급보고</b> 카드에서 지난 주(51주차) 일평균 판매 드럼과 총 입하량을 확인해요.</span>
             </div>
           </div>
         </div>
@@ -271,23 +293,41 @@
         <h2><span class="sec-no">3</span>매일 쓰는 3가지 기능</h2>
 
         <div class="feature">
-          <h3><span class="tag">현황</span>탱크 재고 보기</h3>
-          <p>7개 탱크(경유 3 · 고급휘발유 1 · 휘발유 2 · 등유 1)의 잔량과 비율을 한눈에 보여 줘요. <b>「재고 입력」</b> 버튼을 누르면 직접 고칠 수 있어요. 오른쪽 <b>↻</b> 버튼을 누르면 최신 값으로 다시 불러와요.</p>
+          <h3><span class="tag">현황</span>탱크 재고 보기 — 하이레벨 실측</h3>
+          <p>7개 탱크(경유 3 · 고급휘발유 1 · 휘발유 2 · 등유 1)의 잔량과 비율을 한눈에 보여 줘요. 하이레벨(탱크몬) 실측값을 자동으로 불러오고, <b>「재고 입력」</b> 버튼을 누르면 직접 고칠 수 있어요. 오른쪽 <b>↻</b> 버튼을 누르면 최신 값으로 다시 불러와요.</p>
           <p class="hint">탱크에 이상이 있으면 재고 카드 아래에 노란 안내가 떠요.</p>
         </div>
 
         <div class="feature">
+          <h3><span class="tag">현황</span>주간 수급보고 · 오피넷 유가 보기</h3>
+          <p><b>현황</b> 탭 맨 아래 <b>📊 주간 수급보고</b> 카드를 누르면 지난 주 실적을 주차별로 다시 볼 수 있어요. 51주차(12/14~12/20)는 총 판매 <b>90,566 L</b> · 일평균 <b>12,938 L(64.7 드럼)</b> · 입하 96,356 L · 기말 재고 96,837 L 이에요.</p>
+          <p class="hint">oilreport 수급보고 계정이 연결되어 매주 제출된 보고가 반영돼요. 그 위 <b>오피넷 주변 유가</b>에서는 우리 주유소와 가까운 5곳 가격을 함께 봐요.</p>
+        </div>
+
+        <div class="feature">
+          <h3><span class="tag">설정</span>화면 글자 크기 바꾸기</h3>
+          <p><b>설정 → 🔤 화면 글자 크기</b>에서 <b>큰 글씨 (어르신용)</b> 또는 <b>보통 (기본)</b>을 고를 수 있어요. 고른 크기는 이 아이폰에만 저장돼요.</p>
+          <p class="hint">큰 글씨에서는 탱크 카드가 4열로, 숫자와 버튼이 더 크게 보여요.</p>
+        </div>
+
+        <div class="feature">
           <h3><span class="tag">주문·입금</span>오늘 입금할 금액 계산하기</h3>
-          <p>여신 한도 · 채권잔액 · 출하대기주문 숫자만 넣으면 <b>필요 입금액</b>을 자동으로 계산해요.</p>
+          <p>여신 한도 · 채권잔액 · 출하대기주문 숫자만 넣으면 <b>필요 입금액</b>을 자동으로 계산해요. e-Biz의 채권잔액·출하대기주문·최근 주문은 자동으로 채워져요.</p>
           <div class="formula">필요 입금액 = 채권잔액 + max(0, 출하대기주문 − 여신 한도)</div>
           <p class="hint">입력한 값은 이 아이폰에만 저장돼요. 실제 입금은 어머니께서 직접 하세요.</p>
         </div>
 
-        <div class="feature">
-          <h3><span class="tag">손익·지출</span>매달 지출·손익 관리하기</h3>
-          <p><b>이번 달 유류 차익 · 카드수수료 · 기타 수익</b>을 넣으면 <b>예상 순이익</b>을 바로 계산해요. 아래 월 고정지출(임대료 · 인건비 · 기타)은 그대로 빼요.</p>
+        <div class="feature owner-only">
+          <h3><span class="tag">손익·지출</span>수급보고 재고보정 정밀 유류 차익</h3>
+          <p><b>손익·지출</b> 탭 맨 위 <b>📊 2026년 11월 유류 차익</b> 카드는 수급보고(44~49주) 실적과 오피넷 일별 판매가로 재고를 보정한 정밀 수치예요. 판매량 <b>273,831 L</b>(입하 288,180 L) · 매출 <b>510,467,714원</b> · 재고보정 원가 <b>489,210,056원</b> · <b>순수 유류 차익 21,257,659원</b>(평균 77.63원/L) · 공급가 기준 <b>19,325,144원</b>. 유종별 차익(경유 · 고급 · 휘발유 · 등유)과 e-Biz 입금 장려금, 합계 참고값(고정지출 미반영)이 함께 보여요.</p>
+          <p class="hint">고정지출(임대료 · 인건비 등)을 빼면 실제 순이익은 그만큼 줄어요.</p>
+        </div>
+
+        <div class="feature owner-only">
+          <h3><span class="tag">손익·지출</span>매달 지출·손익 관리하기 · 손익 비밀번호</h3>
+          <p><b>손익·지출</b> 탭은 처음 열 때 정한 <b>4자리 비밀번호</b>로 잠겨 있어요. 비밀번호는 이 기기에만 안전하게 저장되고, 다른 탭에 다녀오면 자동으로 다시 잠겨요. 아래 <b>이번 달 간이 손익</b>에 유류 차익 · 카드수수료 · 기타 수익을 넣으면 <b>예상 순이익</b>을 바로 계산해요.</p>
           <div class="formula">예상 순이익 = (유류 차익 + 기타 수익 − 카드수수료) ÷ 1.1 − 월 고정지출</div>
-          <p class="hint">간이 참고용 계산이에요. 신고·정산용 숫자는 세무 자료로 확인해 주세요.</p>
+          <p class="hint">간이 참고용 계산이에요. 신고·정산용 숫자는 세무 자료로 확인해 주세요. 비밀번호는 <b>설정 → 🔒 손익 비밀번호</b>에서 바꿀 수 있어요.</p>
         </div>
       </section>
 
@@ -301,7 +341,15 @@
           </details>
           <details class="qa">
             <summary>잘못 입력했을 때 어떻게 하나요?</summary>
-            <p>숫자 칸은 다시 고치면 바로 저장돼요. 처음 상태로 되돌리려면 <b>설정 → 화면 · 앱 정보 → 이 기기 데이터 초기화</b>를 누르세요. 되돌린 뒤에는 다시 입력해야 해요.</p>
+            <p>숫자 칸은 다시 고치면 바로 저장돼요. 처음 상태로 되돌리려면 <b>설정 → 화면 · 앱 정보 → 이 기기 데이터 초기화</b>를 누르세요. 되돌린 뒤에는 다시 입력해야 해요. 처음 안내(튜토리얼)도 다시 보여요.</p>
+          </details>
+          <details class="qa">
+            <summary>글씨가 작아요 / 크게 보고 싶어요.</summary>
+            <p><b>설정 → 🔤 화면 글자 크기</b>에서 <b>큰 글씨 (어르신용)</b>를 고르면 됩니다. 곤지암 앱은 큰 글씨가 기본이에요.</p>
+          </details>
+          <details class="qa owner-only">
+            <summary>손익 비밀번호를 잊어버렸어요.</summary>
+            <p><b>설정 → 화면 · 앱 정보 → 이 기기 데이터 초기화</b>를 누르면 비밀번호가 지워지고 처음 설정 상태로 돌아가요. 다시 <b>손익·지출</b> 탭을 열어 새 4자리 비밀번호를 정하세요. (입력해 둔 지출·간이 손익 값도 함께 지워져요.)</p>
           </details>
           <details class="qa">
             <summary>돌고래주유소 앱과 섞이지 않나요?</summary>
@@ -312,7 +360,7 @@
             <p>마지막으로 받아 둔 재고와 유가를 그대로 보여 줘요. 연결된 뒤 ↻ 버튼을 누르거나 앱을 다시 열면 최신 값으로 바뀌어요.</p>
           </details>
           <details class="qa">
-            <summary>처음 안내(4단계)를 다시 보고 싶어요.</summary>
+            <summary>처음 안내(<span class="owner-only">4단계</span><span class="ops-only">3단계</span>)를 다시 보고 싶어요.</summary>
             <p><b>설정</b> 탭 맨 위의 <b>📘 사용 설명서 → 처음 설정 다시 보기</b>를 누르면 다시 열려요.</p>
           </details>
         </div>
@@ -322,15 +370,30 @@
       <section class="card open-card" id="open">
         <h2>김소장 곤지암 열기</h2>
         <p>아래 버튼을 누르면 곤지암셀프 전용 앱이 열려요.<br>사파리에서 열어 홈 화면에 추가해 주세요.</p>
-        <a class="open-btn" href="./gonjiam.html">⛽ 김소장 곤지암 열기</a>
+        <a class="open-btn" id="manualOpenLink" href="./gonjiam.html">⛽ 김소장 곤지암 열기</a>
         <p class="open-url">주소: https://hesse1025-dotcom.github.io/kimsojang-pwa/gonjiam.html</p>
       </section>
     </main>
 
     <footer class="m-foot">
       김소장 곤지암 · 곤지암 셀프 S-OIL (경기 광주시 곤지암읍 광여로 100)<br>
-      이 저장소는 공개되어 있어요 — 계좌번호 · 사업자번호 · 비밀번호는 이 앱에 저장하지 않아요.
+      <span class="owner-only">이 저장소는 공개되어 있어요 — 계좌번호 · 사업자번호 · 실제 비밀번호는 이 앱에 저장하지 않아요. (손익 비밀번호는 이 기기에만 저장돼요.)</span><span class="ops-only">이 저장소는 공개되어 있어요 — 계좌번호 · 사업자번호는 이 앱에 저장하지 않아요.</span>
     </footer>
   </div>
+  <script>
+  (function () {
+    /* v0.1.40: 동생분용(?mode=ops) 보기에서는 손익 관련 안내를 숨긴다 */
+    try {
+      var q = new URLSearchParams(location.search).get('mode');
+      var ops = q === 'ops' || (q !== 'owner' && localStorage.getItem('ksj_gonjiam_ops_mode') === '1');
+      if (ops) {
+        document.body.classList.add('ops');
+        document.title = '김소장 곤지암 — 사용 매뉴얼 (운영용)';
+        var link = document.getElementById('manualOpenLink');
+        if (link) link.setAttribute('href', './gonjiam.html?mode=ops');
+      }
+    } catch (err) { /* ignore */ }
+  })();
+  </script>
 </body>
 </html>

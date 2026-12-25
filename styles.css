@@ -1841,6 +1841,7 @@ body.gonjiam-mode #storeBanner { cursor: default; }
 .gt-actions { display: flex; gap: 8px; }
 .gt-actions .gt-skip { flex: 0 0 auto; min-width: 96px; }
 .gt-actions .gt-next, .gt-actions .gt-start { flex: 1; min-height: 54px; font-size: 17px; }
+.gt-actions .gt-manual { flex: 1; min-height: 54px; font-size: 16.5px; }
 .tank-label-break { display: block; height: 0; }
 .tank-label[data-wrap="2"] { white-space: normal; line-height: 1.12; }
 
@@ -2315,6 +2316,7 @@ html.font-large .gt-title { font-size: 29px; }
 html.font-large .gt-desc { font-size: 21.5px; }
 html.font-large .gt-actions .gt-skip { min-width: 104px; font-size: 16px; }
 html.font-large .gt-actions .gt-next, html.font-large .gt-actions .gt-start { min-height: 58px; font-size: 20px; }
+html.font-large .gt-actions .gt-manual { min-height: 58px; font-size: 19px; }
 html.font-large .nav-btn { font-size: 13.5px; min-height: 62px; gap: 3px; }
 html.font-large .nav-btn svg { width: 26px; height: 26px; }
 html.font-large .pnl-gate { padding: 24px 14px 20px; }
