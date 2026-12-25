@@ -24,10 +24,10 @@
 
   <!-- PWA manifest & theme (모든 경로는 상대 경로: GitHub Pages 서브패스에서도 동작) -->
   <link rel="manifest" href="manifest.json?v=3">
-  <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light only">
+  <meta name="theme-color" content="#006B3F">
 
-  <link rel="stylesheet" href="styles.css?v=43">
+  <link rel="stylesheet" href="styles.css?v=44">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -770,7 +770,6 @@
             <div class="field-row">
               <label class="field-label" for="themeSelect">화면 테마</label>
               <select class="inp" id="themeSelect">
-                <option value="system">시스템 설정</option>
                 <option value="light">라이트</option>
                 <option value="dark">다크</option>
               </select>
@@ -1129,6 +1128,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=48" defer></script>
+  <script src="app.js?v=49" defer></script>
 </body>
 </html>

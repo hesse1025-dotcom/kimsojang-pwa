@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>김소장 곤지암 — 사용 매뉴얼</title>
   <meta name="description" content="곤지암 셀프 S-OIL 주유소 관리 앱 「김소장 곤지암」 사용 매뉴얼 — 처음 설치, 최초 3분 세팅, 매일 쓰는 3가지 기능, 자주 묻는 질문.">
+  <meta name="color-scheme" content="light only">
   <meta name="theme-color" content="#006B3F">
   <style>
     :root {
+      color-scheme: light;
+      color-scheme: light only;
       --brand: #006B3F;
       --brand-strong: #004D2D;
       --brand-soft: #E6F2EC;
@@ -186,6 +189,25 @@
       line-height: 1.55;
     }
     .install-tip strong { font-weight: 800; }
+    /* v0.1.42: 카카오톡에서 링크를 눌렀을 때 — 「다른 브라우저로 열기」 먼저 */
+    .kakao-note {
+      margin: 14px 0 0;
+      padding: 14px 15px;
+      border-radius: 14px;
+      border: 2px solid var(--yellow);
+      background: #FFF7DF;
+      color: #3D2E00;
+      font-size: 16.5px;
+      line-height: 1.6;
+    }
+    .kakao-note .kakao-head {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 18.5px;
+      font-weight: 800;
+      color: #6B4A00;
+    }
+    .kakao-note strong { font-weight: 800; color: #5A3E00; }
     .iphone-note {
       margin: 14px 0 0;
       padding-top: 11px;
@@ -283,6 +305,10 @@
       <!-- ① 처음 설치 (v0.1.41: 삼성 갤럭시 — 크롬 · 삼성 인터넷 우선) -->
       <section class="card" id="install">
         <h2><span class="sec-no">1</span>처음 설치 — 갤럭시 홈 화면에 추가</h2>
+        <div class="kakao-note">
+          <span class="kakao-head">💬 카카오톡에서 링크를 눌렀다면?</span>
+          <strong>⋮ → 「다른 브라우저로 열기」</strong>로 먼저 <strong>크롬 · 삼성 인터넷</strong>을 여신 뒤 아래 방법대로 홈 화면에 추가하세요!
+        </div>
         <p class="lead">삼성 갤럭시에서는 <b>크롬</b>이나 <b>삼성 인터넷</b>으로 한 번만 추가하면 다음부터 아이콘을 눌러 앱처럼 열려요.</p>
 
         <div class="install-method">

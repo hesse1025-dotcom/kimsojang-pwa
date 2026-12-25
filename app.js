@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.41';
+  var APP_VERSION = 'v0.1.42';
   /* v0.1.41: 📱 삼성 갤럭시(안드로이드) 설치 안내 — 튜토리얼 1단계·매뉴얼을 크롬(⋮ → 홈 화면에 추가/앱 설치)·삼성 인터넷(≡ → 현재 페이지 추가 → 홈 화면) 기준으로 교체,
      beforeinstallprompt 가 잡히면 1단계에 「📲 홈 화면에 바로 설치하기」 원터치 버튼 노출, gonjiam-manifest 아이콘(maskable 192 추가)·쿼리 버전 갱신 */
   /* v0.1.39: 🔒 손익·지출 4자리 PIN 잠금 — 돌고래·안소현(?mode=s)·곤지암 모두 적용. 각 기기에서 최초 직접 설정,
@@ -426,7 +426,7 @@
         activeStoreId: 'gonjiam',
         stores: [defaultGonjiam()],
         reservations: [],
-        theme: 'system'
+        theme: 'light'
       };
     }
     return {
@@ -434,7 +434,7 @@
       activeStoreId: 'dolgorae',
       stores: [defaultDolgorae(), defaultGonjiam()],
       reservations: [],
-      theme: 'system'
+      theme: 'light'
     };
   }
 
@@ -445,7 +445,8 @@
       var parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.stores) || !parsed.stores.length) return freshState();
       if (!Array.isArray(parsed.reservations)) parsed.reservations = [];
-      if (!parsed.theme) parsed.theme = 'system';
+      /* v0.1.42: 화면 기본 세팅은 라이트 모드 고정 — 예전 저장본의 'system'도 라이트로 옮긴다 */
+      if (!parsed.theme || parsed.theme === 'system') parsed.theme = 'light';
       if (isGonjiamMode()) {
         parsed.stores = parsed.stores.filter(function (s) { return s && s.id === 'gonjiam'; });
         if (!parsed.stores.length) return freshState();
@@ -1004,17 +1005,12 @@
   /* ------------------------------------------------------------------ */
   /* 테마 · 온라인 상태                                                   */
   /* ------------------------------------------------------------------ */
-  var darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
+  /* v0.1.42: 기본 라이트 모드 고정 — 운영체제 다크 설정을 따라가지 않고, 다크는 사용자가 직접 고를 때만 */
   function applyTheme() {
-    var pref = state.theme || 'system';
-    var dark = pref === 'dark' || (pref === 'system' && darkMedia && darkMedia.matches);
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var pref = state.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', pref);
     var sel = $('themeSelect');
     if (sel) sel.value = pref;
-  }
-  if (darkMedia && darkMedia.addEventListener) {
-    darkMedia.addEventListener('change', function () { if ((state.theme || 'system') === 'system') applyTheme(); });
   }
 
   function updateNet() {
@@ -4003,6 +3999,8 @@
   var gtStep = 0;
   var gtOps = false;
   var GT_STEPS = 4;
+  /* v0.1.42: 카카오톡 인앱 브라우저 감지 — 1단계에서 「다른 브라우저로 열기」 안내를 먼저 보여 준다 */
+  var isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent || '');
 
   /* v0.1.40: 어머님용(4단계) · 동생분용 ?mode=ops(3단계 — 손익 관련 문구 없음) */
   var GT_OWNER_STEPS = [
@@ -4016,11 +4014,11 @@
     },
     {
       emoji: '🧮', title: '주문 · 입금 계산',
-      desc: '<strong>주문·입금</strong> 탭에서 여신 한도 · 채권잔액 · 출하대기<br>숫자만 넣으면 <strong>입금할 금액을 자동으로 계산</strong>해요.<br>미리 채워 둔 값도 바로 반영돼요.'
+      desc: '<strong>주문·입금</strong> 탭에 <strong>S-OIL e-Biz</strong>의 여신 한도 ·<br>채권잔액 · 출하대기가 자동으로 채워져 있어요.<br><strong>입금할 금액</strong>만 한눈에 확인하시면 돼요.'
     },
     {
       emoji: '🔒', title: '손익 비밀번호 설정',
-      desc: '<strong>손익·지출</strong> 탭은 본인만 아는 <strong>4자리 비밀번호</strong>로<br>잠겨 있어요. 처음 열 때 직접 정하면<br>이 기기에만 안전하게 저장돼요.'
+      desc: '<strong>손익·지출</strong> 탭은 본인만 아는 <strong>4자리 비밀번호</strong>로<br>잠겨 있어요. 처음 열 때 직접 정하고,<br><strong>설정</strong>에서 <strong>지문 · Face ID</strong>도 켤 수 있어요.'
     }
   ];
   var GT_OPS_STEPS = [
@@ -4030,11 +4028,11 @@
     },
     {
       emoji: '⛽', title: '탱크 재고 · 오피넷 유가',
-      desc: '<strong>현황</strong> 탭에서 탱크별 잔량과<br><strong>오피넷 주변 유가</strong>를 한눈에 확인해요.<br>「재고 입력」으로 직접 고칠 수도 있어요.'
+      desc: '<strong>현황</strong> 탭에서 <strong>하이레벨</strong> 탱크별 잔량과<br><strong>오피넷 주변 유가</strong>를 한눈에 확인해요.'
     },
     {
       emoji: '🧮', title: '주문 · 입금 계산',
-      desc: '<strong>주문·입금</strong> 탭에서 여신 한도 · 채권잔액 · 출하대기<br>숫자만 넣으면 <strong>입금할 금액을 자동으로 계산</strong>해요.<br>미리 채워 둔 값도 바로 반영돼요.'
+      desc: '<strong>주문·입금</strong> 탭에 <strong>S-OIL e-Biz</strong>의 여신 한도 ·<br>채권잔액 · 출하대기가 자동으로 채워져 있어요.<br><strong>입금할 금액</strong>만 한눈에 확인하시면 돼요.'
     }
   ];
 
@@ -4137,11 +4135,26 @@
               '<p class="gt-install-sub">버튼을 누르면 홈 화면에 바로 추가돼요</p>' +
             '</div>'
           : '';
+        var kakaoBox = (s.install && isKakaoInApp)
+          ? '<div class="gt-kakao-box" role="note">' +
+              '<p class="gt-kakao-head">💬 지금 카카오톡 안에서 열렸어요!</p>' +
+              '<p class="gt-kakao-line"><strong>1️⃣ 오른쪽 아래(또는 위) ⋮ → 「다른 브라우저로 열기」</strong>를 먼저 누르세요</p>' +
+              '<p class="gt-kakao-sub">안드로이드 카톡은 「다른 브라우저로 열기」 → 크롬 · 삼성 인터넷 선택</p>' +
+              '<p class="gt-kakao-line"><strong>2️⃣ 새 브라우저가 열리면 홈 화면에 추가하세요</strong></p>' +
+              '<p class="gt-kakao-sub">크롬 ⋮ → 「홈 화면에 추가」 · 삼성 인터넷 ≡ → 「현재 페이지 추가」 → 「홈 화면」</p>' +
+            '</div>'
+          : '';
+        var kakaoHint = (s.install && !isKakaoInApp)
+          ? '<p class="gt-kakao-hint">💬 카톡으로 받으셨다면 <strong>⋮ → 「다른 브라우저로 열기」</strong> 먼저</p>'
+          : '';
+        var desc = (s.install && isKakaoInApp) ? '' : '<p class="gt-desc">' + s.desc + '</p>';
         return '<section class="gt-step" data-step="' + i + '">' +
+          kakaoBox +
           '<div class="gt-emoji" aria-hidden="true">' + s.emoji + '</div>' +
           '<h2 class="gt-title" id="gtTitle' + i + '">' + s.title + '</h2>' +
           install +
-          '<p class="gt-desc">' + s.desc + '</p>' +
+          desc +
+          kakaoHint +
           '</section>';
       }).join('');
     }
