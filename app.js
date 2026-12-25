@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.44';
+  var APP_VERSION = 'v0.1.45';
+  /* v0.1.45: ⛽ 금일 현재까지 판매량 카드 — 돌고래주유소 전용. data/live.json dolgorae.intradaySales
+     (직전 14시 마감 baseAt 이후 현재 asOf 까지 누적 순출고 · 경유 T1+T4+T6 · 휘발유 T2+T5 · 고급 T3 · 등유 T7)를
+     현황 탭 탱크 카드 바로 아래에 드럼 우선 히어로 + 4유종 그리드 + 7일 일평균 대비 진행 바로 표시한다.
+     곤지암(gonjiam.html · ?mode=ops · 지점 전환 station-gonjiam)에서는 .dolgorae-only 로 숨겨 돌고래 수치가 섞이지 않는다. */
   /* v0.1.44: 👆 손익·지출 생체인증 자동 호출 — Face ID · 지문을 한 번 등록해 두면 `손익·지출` 탭을 누르는
      사용자 제스처 안에서 곧바로 WebAuthn(credentials.get) 프롬프트를 자동으로 1회 띄워, 버튼을 따로 누르지
      않아도 잠금이 풀린다. 취소·실패·미지원이면 조용히 기존 「Face ID · 지문으로 열기」 버튼 + 4자리 PIN 패드
@@ -249,6 +253,7 @@
         { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1900, cap: 50000 }
       ],
       dailyAvg: { diesel: 20017, gasoline: 15484, premium: 1476, kerosene: 360 },
+      intradaySales: null,
       salesHistory: [
         { date: '2026-12-16', period: '12/15 14:00 → 12/16 14:09', diesel: 23308, gasoline: 14643, premium: 666, kerosene: 200, total: 38817 },
         { date: '2026-12-17', period: '12/16 14:09 → 12/17 14:10', diesel: 22324, gasoline: 14630, premium: 1157, kerosene: 309, total: 38420 },
@@ -659,6 +664,33 @@
           total: total
         };
       }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      applied = true;
+    }
+
+    // v0.1.45: 금일 현재까지 판매량 (직전 14시 마감 이후 누적 순출고 · live.json dolgorae.intradaySales)
+    if (live.intradaySales && typeof live.intradaySales === 'object') {
+      var ids = live.intradaySales;
+      var idNum = function (k) {
+        var n = Number(ids[k]);
+        return (isFinite(n) && n > 0) ? Math.round(n) : 0;
+      };
+      var idDiesel = idNum('diesel');
+      var idGasoline = idNum('gasoline');
+      var idPremium = idNum('premium');
+      var idKerosene = idNum('kerosene');
+      var idTotal = idNum('total');
+      if (!idTotal) idTotal = idDiesel + idGasoline + idPremium + idKerosene;
+      store.intradaySales = {
+        baseAt: ids.baseAt != null ? String(ids.baseAt) : '',
+        asOf: ids.asOf != null ? String(ids.asOf) : '',
+        diesel: idDiesel,
+        gasoline: idGasoline,
+        premium: idPremium,
+        kerosene: idKerosene,
+        total: idTotal,
+        deliveryAdjusted: !!ids.deliveryAdjusted,
+        note: ids.note != null ? String(ids.note) : ''
+      };
       applied = true;
     }
 
@@ -1312,6 +1344,62 @@
     });
     svg += '</svg>';
     return svg;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.45: 금일 현재까지 판매량 (돌고래주유소 전용)                    */
+  /*   - 직전 14시 마감(baseAt) 이후 현재(asOf)까지의 누적 순출고        */
+  /*   - data/live.json dolgorae.intradaySales (경유 T1+T4+T6 · 휘발유  */
+  /*     T2+T5 · 고급 T3 · 등유 T7), 화면은 드럼 우선·리터 병기          */
+  /*   - 곤지암(gonjiam.html · ?mode=ops · 지점 전환)에서는 숨김          */
+  /* ------------------------------------------------------------------ */
+  var INTRADAY_NOTE_FALLBACK = '직전 14시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)';
+
+  function renderIntradaySales(store) {
+    var card = $('intradaySalesCard');
+    if (!card) return;
+    var data = (store && store.id === 'dolgorae') ? store.intradaySales : null;
+    if (!data || !(Number(data.total) > 0) || isGonjiamStation()) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+
+    var total = Math.max(0, Number(data.total) || 0);
+    var baseAt = data.baseAt || '';
+    var asOf = data.asOf || '';
+    var periodBits = [];
+    if (baseAt) periodBits.push(baseAt + ' 마감 이후');
+    if (asOf) periodBits.push(asOf + ' 기준');
+    $('intradayPeriod').textContent = periodBits.join(' · ') || '집계 중';
+
+    $('intradayHeroNum').innerHTML = esc(fmtDrums(total)) + '<span class="unit"> 드럼</span>';
+    $('intradayHeroSub').textContent = '(' + fmt(total) + ' L)';
+
+    var avgObj = store.dailyAvg || {};
+    var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
+    var pct = avgTotal > 0 ? total / avgTotal * 100 : null;
+    $('intradayAvgLabel').textContent = avgTotal > 0 ? '7일 일평균 ' + fmtDrums(avgTotal) + ' 드럼' : '7일 일평균 없음';
+    $('intradayAvgVal').textContent = pct != null ? fmt1(pct) + '%' : '—';
+    var fill = $('intradayBarFill');
+    if (fill) fill.style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%';
+    var bar = $('intradayBar');
+    if (bar) bar.setAttribute('aria-label', pct != null ? '7일 일평균 대비 ' + fmt1(pct) + '% 진행' : '7일 일평균 없음');
+
+    $('intradayGrid').innerHTML = FUEL_KEYS.map(function (f) {
+      var liters = Math.max(0, Number(data[f]) || 0);
+      return '<div class="intraday-fuel">' +
+        '<span class="intraday-fuel-label"><span class="fuel-dot ' + FUELS[f].className + '"></span>' + FUELS[f].label + '</span>' +
+        '<span class="intraday-fuel-val">' +
+          '<strong class="intraday-fuel-drums">' + esc(fmtDrums(liters)) + '<span class="unit"> 드럼</span></strong>' +
+          '<span class="intraday-fuel-l">' + esc(fmt(liters) + ' L') + '</span>' +
+        '</span>' +
+      '</div>';
+    }).join('');
+
+    $('intradayNote').textContent = data.note
+      ? ('직전 14시 마감 이후 누적 순출고 · ' + data.note + ' (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)')
+      : INTRADAY_NOTE_FALLBACK;
   }
 
   function renderSales(store) {
@@ -2169,6 +2257,7 @@
     applyTheme();
     renderTanks(store);
     renderFuelSummary(store);
+    renderIntradaySales(store);
     renderSales(store);
     renderPrices(store);
     renderConnections(store);

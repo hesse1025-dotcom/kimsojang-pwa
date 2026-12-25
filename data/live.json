@@ -160,6 +160,17 @@
         "total": 37922
       }
     ],
+    "intradaySales": {
+      "baseAt": "12/25 14:13",
+      "asOf": "12/25 22:12",
+      "diesel": 6784,
+      "gasoline": 7574,
+      "premium": 937,
+      "kerosene": 238,
+      "total": 15533,
+      "deliveryAdjusted": false,
+      "note": "입고 없음 · 14:13 마감 이후 실측 차감"
+    },
     "monthlyPnL": [
       {
         "key": "2026-11",

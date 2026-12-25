@@ -28,7 +28,7 @@
   <meta name="color-scheme" content="light only">
   <meta name="theme-color" content="#006B3F">
 
-  <link rel="stylesheet" href="styles.css?v=45">
+  <link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -84,6 +84,30 @@
           <div class="tank-grid" id="tankGrid" aria-live="polite"></div>
           <div class="tank-alert" id="tankAlert" role="status" hidden></div>
           <div class="fuel-summary" id="fuelSummary"></div>
+        </div>
+
+        <!-- v0.1.45: 금일 현재까지 판매량 (돌고래주유소 전용 · 직전 14시 마감 이후 누적 순출고 · 곤지암·?mode=ops 에서는 숨김) -->
+        <div class="card intraday-card dolgorae-only" id="intradaySalesCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">⛽ 금일 현재까지 판매량</h2>
+              <p class="quiet intraday-period" id="intradayPeriod">—</p>
+            </div>
+            <span class="intraday-chip" id="intradayChip">진행 중</span>
+          </div>
+          <div class="intraday-hero">
+            <div class="intraday-hero-main">
+              <strong class="intraday-hero-num" id="intradayHeroNum">—</strong>
+              <span class="intraday-hero-sub" id="intradayHeroSub">—</span>
+            </div>
+            <div class="intraday-avg">
+              <span class="intraday-avg-label" id="intradayAvgLabel">7일 일평균</span>
+              <strong class="intraday-avg-val" id="intradayAvgVal">—</strong>
+            </div>
+          </div>
+          <div class="intraday-bar" id="intradayBar" role="img" aria-label="7일 일평균 대비 진행률"><span id="intradayBarFill"></span></div>
+          <div class="intraday-grid" id="intradayGrid"></div>
+          <p class="intraday-note" id="intradayNote">직전 14시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)</p>
         </div>
 
         <div class="card sales-card" id="salesCard">
@@ -765,7 +789,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.44</span>
+            <span class="quiet" id="appVersion">v0.1.45</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -1130,6 +1154,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=51" defer></script>
+  <script src="app.js?v=52" defer></script>
 </body>
 </html>
