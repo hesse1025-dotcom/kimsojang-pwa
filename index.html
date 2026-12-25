@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -171,6 +171,26 @@
             </div>
             <div id="priceRows"></div>
           </div>
+        </div>
+
+        <!-- v0.1.37: 🌍 국제유가 · 가격 신호 카드 (data/live.json 최상위 marketSignal · 없으면 숨김) -->
+        <div class="card market-card" id="marketSignalCard" hidden>
+          <div class="card-head">
+            <div class="ms-head-main">
+              <h2 class="card-title">🌍 국제유가 · 가격 신호</h2>
+              <p class="quiet ms-sub" id="msSub">시범 표시 · 1/9 주평 전환 대비</p>
+            </div>
+            <span class="ms-badge is-hold" id="msBadge">─ 보합 · 유지</span>
+          </div>
+          <div class="ms-quotes" id="msQuotes"></div>
+          <div class="ms-score-row">
+            <span class="ms-score" id="msScore">총점 0점</span>
+            <span class="ms-axes" id="msAxes"></span>
+            <span class="ms-target" id="msTarget"></span>
+          </div>
+          <p class="ms-summary" id="msSummary"></p>
+          <ul class="ms-drivers" id="msDrivers"></ul>
+          <p class="footnote ms-foot" id="msFoot"></p>
         </div>
 
         <!-- v0.1.35: 주간 수급보고 이력 카드 (탭하면 #reportHistoryModal) -->
@@ -638,7 +658,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.36</span>
+            <span class="quiet" id="appVersion">v0.1.37</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -1006,6 +1026,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=38" defer></script>
+  <script src="app.js?v=39" defer></script>
 </body>
 </html>

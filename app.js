@@ -10,7 +10,9 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.36';
+  var APP_VERSION = 'v0.1.37';
+  /* v0.1.37: 🌍 국제유가 · 가격 신호 — data/live.json 최상위 marketSignal(WTI·브렌트·두바이·원/달러·5축 점수−10~+11·근거·▲/─/▼ 신호)를 현황 탭 카드로 표시.
+     돌고래·?mode=s·곤지암 모두 공통 표시(곤지암은 '참고 지표'로만). 값이 없거나 비면 카드 숨김. */
   /* v0.1.36: 곤지암셀프 전용 진입(gonjiam.html · index.html?station=gonjiam) — 별도 localStorage 키로 돌고래주유소와 완전 분리,
      항상 곤지암셀프 업장 + 전쟁지원금 제외(?mode=s) 보기 고정, 첫 실행 4단계 튜토리얼, 간이 손익 카드, 사용 매뉴얼(manual.html) */
   /* v0.1.35: 주간 수급보고 팝업 — 일평균 드럼 히어로 + 유종별 1주일 요약 표, 현황 탭 맨 아래 '주간 수급보고' 카드 → 주차별 이력 모달 */
@@ -821,6 +823,8 @@
       return liveReq.then(function (data) {
         var gok = applyLiveGonjiam(data && data.gonjiam);
         if (!gok) throw new Error('live.json gonjiam 형식 오류');
+        // v0.1.37: 곤지암도 공통 marketSignal은 '참고 지표'로 표시한다 (돌고래 섹션은 읽지 않는다)
+        syncMarketSignal(data ? data.marketSignal : null);
         liveSync.loading = false;
         liveSync.ok = true;
         liveSync.error = null;
@@ -847,6 +851,8 @@
       var ok = applyLiveDolgorae(data && data.dolgorae);
       if (data && data.gonjiam) applyLiveGonjiam(data.gonjiam);
       if (!ok) throw new Error('live.json 형식 오류');
+      // v0.1.37: 최상위 marketSignal (돌고래·안소현 ?mode=s 공통)
+      syncMarketSignal(data ? data.marketSignal : null);
       if (opinet) {
         opinetLive.ok = true;
         opinetLive.at = new Date();
@@ -1865,6 +1871,7 @@
     $('appVersion').textContent = APP_VERSION;
     renderServerBanners();
     renderReportHistoryCard();
+    renderMarketSignal();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2593,6 +2600,174 @@
     if (avg) mainParts.push('일평균 ' + avg + ' 드럼');
     $('rhcSubMain').textContent = mainParts.join(' · ');
     card.hidden = false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.37: 🌍 국제유가 · 가격 신호 (data/live.json 최상위 marketSignal) */
+  /* ------------------------------------------------------------------ */
+  function msNum(v) { return (v != null && v !== '' && isFinite(Number(v))) ? Number(v) : null; }
+  function msSafe(v) {
+    var s = String(v == null ? '' : v);
+    return isSimpleView() ? simpleViewText(s) : s;
+  }
+  function msQuoteObj(o, chgKey) {
+    if (!o || typeof o !== 'object') return null;
+    var out = { price: msNum(o.price) };
+    out[chgKey] = msNum(o[chgKey]);
+    return out;
+  }
+  /* live.json marketSignal → state.marketSignal (gorae·곤지암 공통). 없으면 null 로 비운다. */
+  function syncMarketSignal(ms) {
+    if (!ms || typeof ms !== 'object') { state.marketSignal = null; return false; }
+    var ax = (ms.axes && typeof ms.axes === 'object') ? ms.axes : {};
+    state.marketSignal = {
+      updated: ms.updated != null ? String(ms.updated) : '',
+      syncedAt: ms.syncedAt != null ? String(ms.syncedAt) : '',
+      note: ms.note != null ? String(ms.note) : '',
+      score: msNum(ms.score),
+      signal: (ms.signal === 'up' || ms.signal === 'hold' || ms.signal === 'down') ? ms.signal : '',
+      label: ms.label != null ? String(ms.label) : '',
+      targetDays: ms.targetDays != null ? String(ms.targetDays) : '',
+      wti: msQuoteObj(ms.wti, 'changePct'),
+      brent: msQuoteObj(ms.brent, 'changePct'),
+      dubai: msQuoteObj(ms.dubai, 'changePct'),
+      usdkrw: msQuoteObj(ms.usdkrw, 'change'),
+      axes: {
+        oil: msNum(ax.oil), fx: msNum(ax.fx), geo: msNum(ax.geo),
+        supply: msNum(ax.supply), domestic: msNum(ax.domestic)
+      },
+      summary: ms.summary != null ? String(ms.summary) : '',
+      drivers: Array.isArray(ms.drivers) ? ms.drivers.filter(function (d) {
+        return d != null && String(d).trim();
+      }).slice(0, 3).map(function (d) { return String(d); }) : [],
+      history: Array.isArray(ms.history) ? ms.history.filter(function (h) {
+        return h && /^\d{4}-\d{2}-\d{2}$/.test(String(h.date || ''));
+      }).map(function (h) {
+        return { date: String(h.date), score: msNum(h.score), signal: h.signal || '' };
+      }) : []
+    };
+    return true;
+  }
+  function marketSignalHasContent(ms) {
+    if (!ms || typeof ms !== 'object') return false;
+    if (ms.updated || ms.signal || ms.label || ms.summary) return true;
+    if (ms.score != null) return true;
+    var keys = ['wti', 'brent', 'dubai', 'usdkrw'];
+    for (var i = 0; i < keys.length; i++) {
+      var q = ms[keys[i]];
+      if (q && q.price != null) return true;
+    }
+    return false;
+  }
+  function msInt(n) {
+    var v = Math.round(Number(n) || 0);
+    return v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0';
+  }
+  function msPct(v) {
+    if (v == null) return '—';
+    var n = Number(v);
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
+  }
+  function msSignClass(v) { return v == null ? 'is-flat' : v > 0 ? 'is-up' : v < 0 ? 'is-down' : 'is-flat'; }
+  function msPriceText(v) {
+    if (v == null) return '—';
+    return '$' + Number(v).toFixed(2);
+  }
+  function msKrwPriceText(v) {
+    if (v == null) return '—';
+    return Number(v).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  function msKrwChgText(v) {
+    if (v == null) return '—';
+    var n = Number(v);
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1) + '원';
+  }
+  function renderMarketSignal() {
+    var card = $('marketSignalCard');
+    if (!card) return;
+    var ms = state.marketSignal;
+    if (!marketSignalHasContent(ms)) { card.hidden = true; return; }
+    var gon = isGonjiamMode();
+    var sig = ms.signal === 'up' || ms.signal === 'down' ? ms.signal : 'hold';
+    card.hidden = false;
+    card.classList.remove('is-up', 'is-down', 'is-hold');
+    card.classList.add('is-' + sig);
+
+    var badge = $('msBadge');
+    if (badge) {
+      var label = msSafe(ms.label);
+      var base = label || (sig === 'up' ? '상승 · 확대' : sig === 'down' ? '하락 · 축소' : '보합 · 유지');
+      badge.textContent = (sig === 'up' ? '▲ ' : sig === 'down' ? '▼ ' : '─ ') + base;
+      badge.className = 'ms-badge is-' + sig;
+    }
+    var sub = $('msSub');
+    if (sub) {
+      var note = msSafe(ms.note) || '시범 표시 · 1/9 주평 전환 대비';
+      sub.textContent = gon ? ('참고 지표 · ' + note) : note;
+    }
+
+    // 핵심 숫자 4칸: WTI · 브렌트 · 두바이 · 원/달러
+    var quotes = $('msQuotes');
+    if (quotes) {
+      var cells = [
+        { label: 'WTI', price: msPriceText(ms.wti && ms.wti.price), chg: msPct(ms.wti && ms.wti.changePct), cls: msSignClass(ms.wti && ms.wti.changePct) },
+        { label: '브렌트', price: msPriceText(ms.brent && ms.brent.price), chg: msPct(ms.brent && ms.brent.changePct), cls: msSignClass(ms.brent && ms.brent.changePct) },
+        { label: '두바이', price: msPriceText(ms.dubai && ms.dubai.price), chg: msPct(ms.dubai && ms.dubai.changePct), cls: msSignClass(ms.dubai && ms.dubai.changePct) },
+        { label: '원/달러', price: msKrwPriceText(ms.usdkrw && ms.usdkrw.price), unit: '원', chg: msKrwChgText(ms.usdkrw && ms.usdkrw.change), cls: msSignClass(ms.usdkrw && ms.usdkrw.change) }
+      ];
+      quotes.innerHTML = cells.map(function (c) {
+        return '<div class="ms-quote">' +
+          '<span class="ms-quote-label">' + esc(c.label) + '</span>' +
+          '<span class="ms-quote-price">' + esc(c.price) + (c.unit ? '<span class="ms-unit">' + esc(c.unit) + '</span>' : '') + '</span>' +
+          '<span class="ms-quote-chg ' + c.cls + '">' + esc(c.chg) + '</span>' +
+        '</div>';
+      }).join('');
+    }
+
+    var scoreEl = $('msScore');
+    if (scoreEl) {
+      scoreEl.textContent = '총점 ' + (ms.score == null ? '—' : msInt(ms.score) + '점');
+      scoreEl.className = 'ms-score is-' + sig;
+    }
+    var ax = ms.axes || {};
+    var axesEl = $('msAxes');
+    if (axesEl) {
+      var parts = [];
+      if (ax.oil != null) parts.push('유가 ' + msInt(ax.oil));
+      if (ax.fx != null) parts.push('환율 ' + msInt(ax.fx));
+      if (ax.geo != null) parts.push('지정학 ' + msInt(ax.geo));
+      if (ax.supply != null) parts.push('수급 ' + msInt(ax.supply));
+      if (ax.domestic != null) parts.push('국내 ' + msInt(ax.domestic));
+      axesEl.textContent = parts.join(' · ');
+      axesEl.hidden = !parts.length;
+    }
+    var targetEl = $('msTarget');
+    if (targetEl) {
+      var td = msSafe(ms.targetDays);
+      targetEl.textContent = td ? ('목표 재고 ' + td) : '';
+      targetEl.hidden = !td;
+    }
+
+    var sumEl = $('msSummary');
+    if (sumEl) {
+      var sum = msSafe(ms.summary);
+      sumEl.textContent = sum;
+      sumEl.hidden = !sum;
+    }
+    var drvEl = $('msDrivers');
+    if (drvEl) {
+      var drivers = (ms.drivers || []).map(msSafe).filter(function (d) { return d && d.trim(); });
+      drvEl.innerHTML = drivers.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('');
+      drvEl.hidden = !drivers.length;
+    }
+    var foot = $('msFoot');
+    if (foot) {
+      var upd = msSafe(ms.updated);
+      var footParts = [];
+      if (upd) footParts.push('업데이트 ' + upd);
+      footParts.push(gon ? '곤지암 주문과 별개인 시장 참고 지표' : '참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동');
+      foot.textContent = footParts.join(' · ');
+    }
   }
 
   function renderReportHistoryList() {
