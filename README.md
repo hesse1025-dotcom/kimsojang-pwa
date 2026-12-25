@@ -116,8 +116,18 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **`gonjiam-manifest.json` 안드로이드 호환 점검**: `display: "standalone"` · `start_url: "./gonjiam.html"` · `scope: "./"` · `id` 유지 확인, `prefer_related_applications: false` 추가, **maskable 192 아이콘(`icons/icon-maskable-192.png`) 신설** — icons = any 192·512 + maskable 192·512. 쿼리 `gonjiam-manifest.json?v=2`.
 - **현황 탭 맨 아래 `주간 수급보고` 카드(`#reportHistCard`) 확대** (돌고래·`?mode=s`·곤지암 공통, 위치는 그대로): 납작한 한 줄 배너 → **2줄 카드형**(패딩 `16px 16px` · 큰 글씨 `18px 14px`, 라운드 18px, 그림자 강화, border-left 5px 유지). 왼쪽 `📊` 25px(48px 사각), 제목 `주간 수급보고` 16px 굵게, 아래 줄 `51주차 · 일평균 64.7드럼` 14px 굵게(브랜드 색), 오른쪽 **`지난 보고 ›`** 칩(40px 터치 영역). `font-large` 모드에서는 제목 18px · 수치 16px(`letter-spacing -0.02em`) · 칩 15px(44px)로 한 번 더 확대. 390px 폭에서 `51주차 · 일평균 64.7드럼`(14px·16px)이 한 줄에 들어가도록 간격·패딩 조정.
 - **`font-large`(큰 글씨) 모드 탱크 재고 7열 한 줄 복원**: v0.1.39에서 4열로 바꿨던 `.font-large .tank-grid`를 원래대로 **`grid-template-columns: repeat(7, minmax(0, 1fr))`** 7열 한 줄로 되돌렸다. 탱크번호 12.5px · 라벨 `clamp(10.5px, 3vw, 13px)` · `%` 12.5px · 리터 `clamp(11px, 3.1vw, 13px)` · 막대 max-width 36px(높이 104px)로 390px 한 줄 안에서 깨지지 않게 보통 모드와 같거나 살짝 여유 있게 조정. 막대 그래픽 이외의 상단 유종 합계 칩 · 오피넷 주변 유가 · 국제유가 신호 · 주간 수급보고 카드 · 주문·입금 계산기 · 손익·지출 · PIN 패드 · 하단 탭 · 튜토리얼 큰 글씨는 그대로 유지.
-- **캐시**: `APP_VERSION = 'v0.1.41'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.41'`, 쿼리 버전 `styles.css?v=42` · `app.js?v=47` (`index.html`·`gonjiam.html`), `sw.js` APP_SHELL에 maskable 192 아이콘 추가.
+- **캐시**: `APP_VERSION = 'v0.1.41'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.41'`, 쿼리 버전 `styles.css?v=43` · `app.js?v=48` (`index.html`·`gonjiam.html`), `sw.js` APP_SHELL에 maskable 192 아이콘 추가.
 - **고정**: `data/live.json` 무수정.
+
+### v0.1.41 추가 — 🔐 손익·지출 생체인증(Face ID · 지문, WebAuthn) 잠금 해제
+
+- **적용 범위**: 돌고래(`index.html`) · 안소현님 전용(`?mode=s`) · 곤지암 어머님용(`gonjiam.html`) 공통. 동생분 `?mode=ops` 제외(손익 탭·비밀번호 카드 자체가 없음 — 관련 카드/문구 0건).
+- **기본 백업 = 기존 4자리 PIN 그대로** (`ksj_pnl_pin_v1` / `ksj_gonjiam_pnl_pin_v1` 분리 유지, PIN 해시 저장 방식 무변경).
+- **지원 여부 감지**: `window.isSecureContext` + `window.PublicKeyCredential` + `navigator.credentials.create/get` + `PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()` — 결과를 `pnlBio.supported`에 캐시. 미지원 기기에서는 설정 카드의 생체인증 블록과 잠금 화면 버튼을 **아예 숨김**(기존 PIN UI만).
+- **등록(설정 탭 `🔒 손익 비밀번호` 카드 안, PIN이 설정된 상태일 때만)**: `Face ID · 지문 잠금 해제` 블록(`#pnlBioRow`) — 상태 태그 `미등록`/`등록됨`, 버튼 `등록하기`/`해제`(`#pnlBioActionBtn`). `navigator.credentials.create({ publicKey: { challenge(32B 랜덤), rp:{name}, user:{id(16B 랜덤), name:'pnl-unlock', displayName:'손익 잠금 해제'}, pubKeyCredParams:[-7(ES256), -257(RS256)], authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required', residentKey:'discouraged' }, attestation:'none', timeout:60000 } })` → **credential ID(rawId, base64url)만** 해당 기기 `localStorage`에 저장 — **키 이름 분리**: 돌고래·`?mode=s` → `ksj_pnl_bio_v1` / 곤지암 → `ksj_gonjiam_pnl_bio_v1` (`{v:1, credId, at}`). 서버 전송 없음 · 공개키/패스키 원격 저장 없음.
+- **잠금 해제 패드(`#pnlPinGate`)**: PIN이 있고 생체인증이 등록된 기기에서 `1 / 4` 잠금 단계일 때만 큼직한 **`Face ID · 지문으로 열기`** 버튼(`#pnlPinBioBtn`, 56px·18px — 큰 글씨 64px·20px)이 도트 위에 나타난다(부제도 `4자리 숫자를 입력하거나 아래 Face ID · 지문으로 열어요`). 누르면 `navigator.credentials.get({ publicKey: { challenge, allowCredentials:[{ id, type:'public-key', transports:['internal'] }], userVerification:'required', timeout:60000 } })` → 반환된 `rawId`가 저장된 credential ID와 일치하면 즉시 잠금 해제. **실패·취소·미지원 시 한 줄 안내** 후 아래 4자리 PIN 숫자 패드로 그대로 입력 가능(폴백, 오입력 횟수·잠금 잠금 규칙은 PIN 그대로).
+- **정합성**: `데이터 초기화`(`#resetDataBtn`) 시 PIN과 함께 `pnlBioRemove()`로 생체인증 키도 제거. `비밀번호 변경` 후에는 등록 상태 유지·`pnlPinRenderCard`/`pnlGateRender`로 UI 재동기화. PIN이 없거나 미지원이면 `pnlBioRender`가 블록·버튼을 숨긴다.
+- **캐시**: `APP_VERSION = 'v0.1.41'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.41'`, 쿼리 버전 `styles.css?v=43` · `app.js?v=48`.
 
 ### v0.1.40 업데이트 (2026-12-25) — 📊 곤지암 11월 수급보고 재고보정 정밀 손익 · 51주차 수급보고 연동
 

@@ -1,7 +1,7 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.41 (2026-12-25 📱 곤지암 삼성 갤럭시(안드로이드) 설치 안내 — 크롬·삼성 인터넷 · beforeinstallprompt 원터치 설치 버튼 · 현황 탭 주간 수급보고 카드 확대) */
+   캐시 v0.1.41 (2026-12-25 📱 곤지암 삼성 갤럭시(안드로이드) 설치 안내 — 크롬·삼성 인터넷 · beforeinstallprompt 원터치 설치 버튼 · 현황 탭 주간 수급보고 카드 확대 · 큰 글씨 탱크 7열 유지 · 손익 탭 생체인증(Face ID·지문, WebAuthn) 잠금 해제) */
 'use strict';
 
 var CACHE_NAME = 'kimsojang-pwa-v0.1.41';
@@ -17,8 +17,8 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=42',
-  './app.js?v=47',
+  './styles.css?v=43',
+  './app.js?v=48',
   './manifest.json',
   './icons/header-avatar.png?v=1',
   './icons/apple-touch-icon.png?v=5',

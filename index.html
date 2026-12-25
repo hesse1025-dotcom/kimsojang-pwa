@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=42">
+  <link rel="stylesheet" href="styles.css?v=43">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -253,6 +253,7 @@
             <h2 class="pnl-gate-title" id="pnlPinGateTitle">🔒 손익 비밀번호 설정</h2>
             <p class="pnl-gate-sub" id="pnlPinGateSub">4자리 숫자를 입력해 주세요</p>
           </div>
+          <button class="btn btn-secondary pnl-bio-unlock" type="button" id="pnlPinBioBtn" hidden>Face ID · 지문으로 열기</button>
           <div class="pnl-dots" id="pnlPinGateDots" aria-hidden="true">
             <span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span>
           </div>
@@ -595,6 +596,15 @@
             <span class="tag tag-neutral" id="pnlPinTag">미설정</span>
           </div>
           <button class="btn btn-primary btn-block" type="button" id="pnlPinActionBtn">설정하기</button>
+          <!-- v0.1.41: 손익·지출 생체인증(Face ID · 지문, WebAuthn) 잠금 해제 — PIN이 설정된 기기에서만 표시 -->
+          <div class="pnl-bio" id="pnlBioRow" hidden>
+            <div class="pnl-bio-head">
+              <strong class="pnl-bio-title">Face ID · 지문 잠금 해제</strong>
+              <span class="tag tag-neutral" id="pnlBioTag">미등록</span>
+            </div>
+            <p class="pnl-bio-sub" id="pnlBioSub">이 기기의 Face ID · 지문으로 손익 탭을 열어요. 4자리 비밀번호는 그대로 둬요.</p>
+            <button class="btn btn-secondary btn-block" type="button" id="pnlBioActionBtn">등록하기</button>
+          </div>
           <p class="footnote">비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요. 잊어버리면 앱 데이터 초기화 후 다시 설정할 수 있어요.</p>
         </div>
 
@@ -1119,6 +1129,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=47" defer></script>
+  <script src="app.js?v=48" defer></script>
 </body>
 </html>

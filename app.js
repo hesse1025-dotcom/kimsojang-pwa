@@ -2389,6 +2389,7 @@
     saveState();
     // v0.1.39: 손익 비밀번호도 함께 지워 처음 설정 상태로 되돌린다(잊어버렸을 때의 초기화 경로)
     pnlPinRemove();
+    pnlBioRemove();   /* v0.1.41: 생체인증 등록 정보도 함께 제거 */
     pnlRelock();
     pnlPinRenderCard();
     // v0.1.40: 첫 실행 튜토리얼도 다시 뜨도록 되돌린다 (다음에 열 때 자동 표시)
@@ -4286,6 +4287,186 @@
     return hex;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.41: 손익·지출 생체인증(Face ID · 지문, WebAuthn) 잠금 해제        */
+  /*   - 기본 백업은 위 4자리 PIN 그대로. PIN이 설정된 기기에서만 선택 등록    */
+  /*   - credential ID만 해당 기기 localStorage에 저장(서버 전송 없음), 공개키·패스키 원격 저장 없음 */
+  /*   - 돌고래(·?mode=s): ksj_pnl_bio_v1 / 곤지암: ksj_gonjiam_pnl_bio_v1     */
+  /*   - 실패·취소·미지원이면 언제든 아래 4자리 PIN 패드로 폴백              */
+  /* ------------------------------------------------------------------ */
+  var PNL_BIO_STORAGE_KEY = isGonjiamMode() ? 'ksj_gonjiam_pnl_bio_v1' : 'ksj_pnl_bio_v1';
+  var pnlBio = { supported: null, busy: false };
+
+  function pnlB64UrlEncode(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function pnlB64UrlDecode(str) {
+    var s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function pnlBioRandom(n) {
+    var arr = new Uint8Array(n);
+    try { window.crypto.getRandomValues(arr); }
+    catch (err) { for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256); }
+    return arr;
+  }
+  function pnlBioRead() {
+    try {
+      var raw = localStorage.getItem(PNL_BIO_STORAGE_KEY);
+      if (!raw) return null;
+      var rec = JSON.parse(raw);
+      if (rec && typeof rec.credId === 'string' && rec.credId) return rec;
+    } catch (err) { /* 손상된 값은 미등록으로 본다 */ }
+    return null;
+  }
+  function pnlBioHas() { return !!pnlBioRead(); }
+  function pnlBioWrite(credId) {
+    try { localStorage.setItem(PNL_BIO_STORAGE_KEY, JSON.stringify({ v: 1, credId: credId, at: new Date().toISOString() })); } catch (err) { /* ignore */ }
+  }
+  function pnlBioRemove() {
+    try { localStorage.removeItem(PNL_BIO_STORAGE_KEY); } catch (err) { /* ignore */ }
+  }
+  function pnlBioSupported() {
+    try {
+      if (!window.isSecureContext) { pnlBio.supported = false; return Promise.resolve(false); }
+      if (!window.PublicKeyCredential || !navigator.credentials || typeof navigator.credentials.create !== 'function' || typeof navigator.credentials.get !== 'function') { pnlBio.supported = false; return Promise.resolve(false); }
+      if (typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') { pnlBio.supported = false; return Promise.resolve(false); }
+      return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) {
+        pnlBio.supported = !!ok;
+        return !!ok;
+      }).catch(function () { pnlBio.supported = false; return false; });
+    } catch (err) { pnlBio.supported = false; return Promise.resolve(false); }
+  }
+
+  function pnlBioRender() {
+    var row = $('pnlBioRow');
+    var gateBtn = $('pnlPinBioBtn');
+    var pinHas = pnlPinHas();
+    var registered = pnlBioHas();
+    var supported = pnlBio.supported === true;
+    if (row) {
+      row.hidden = !(pinHas && supported);
+      var tag = $('pnlBioTag'), sub = $('pnlBioSub'), btn = $('pnlBioActionBtn');
+      if (tag) { tag.textContent = registered ? '등록됨' : '미등록'; tag.className = 'tag ' + (registered ? 'tag-ok' : 'tag-neutral'); }
+      if (sub) sub.textContent = registered ? '이 기기의 Face ID · 지문으로 손익 탭을 열 수 있어요.' : '이 기기의 Face ID · 지문으로 손익 탭을 열어요. 4자리 비밀번호는 그대로 둬요.';
+      if (btn) { btn.textContent = pnlBio.busy ? '처리 중…' : (registered ? '해제' : '등록하기'); btn.disabled = pnlBio.busy; }
+    }
+    if (gateBtn) {
+      var canUnlock = pinHas && registered && supported && pnlGate.step === 'lock';
+      gateBtn.hidden = !canUnlock;
+      gateBtn.disabled = !canUnlock || pnlBio.busy;
+    }
+  }
+
+  function pnlBioRegister() {
+    if (pnlBio.busy || !pnlPinHas()) return;
+    if (pnlBio.supported !== true) {
+      /* 지원 여부를 아직 모를 때: 확인만 하고, 실제 등록은 다음 누름에서(사용자 제스처 유지) */
+      pnlBioSupported().then(function (ok) {
+        pnlBioRender();
+        if (ok) toast('한 번 더 눌러 생체인증 등록을 진행해 주세요');
+        else toast('이 기기에서는 생체인증을 쓸 수 없어요');
+      });
+      return;
+    }
+    pnlBio.busy = true;
+    pnlBioRender();
+    var opts = {
+      publicKey: {
+        challenge: pnlBioRandom(32),
+        rp: { name: isGonjiamMode() ? '김소장 곤지암' : '김소장' },
+        user: { id: pnlBioRandom(16), name: 'pnl-unlock', displayName: '손익 잠금 해제' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
+        timeout: 60000,
+        attestation: 'none'
+      }
+    };
+    var p;
+    try { p = navigator.credentials.create(opts); }
+    catch (err) { pnlBio.busy = false; pnlBioRender(); toast('생체인증을 등록하지 못했어요. 다시 시도해 주세요'); return; }
+    p.then(function (cred) {
+      pnlBio.busy = false;
+      var rawId = null;
+      try { rawId = (cred && cred.rawId) ? new Uint8Array(cred.rawId) : null; } catch (err) { rawId = null; }
+      if (!cred || !rawId || !rawId.length) { pnlBioRender(); toast('생체인증을 등록하지 못했어요. 다시 시도해 주세요'); return; }
+      pnlBioWrite(pnlB64UrlEncode(rawId));
+      pnlBioRender();
+      pnlGateRender();
+      toast('Face ID · 지문 잠금 해제를 등록했어요');
+    }).catch(function (err) {
+      pnlBio.busy = false;
+      pnlBioRender();
+      var name = (err && err.name) || '';
+      if (name === 'NotAllowedError' || name === 'AbortError') toast('생체인증 등록을 취소했어요');
+      else toast('생체인증을 등록하지 못했어요. 다시 시도해 주세요');
+    });
+  }
+
+  function pnlBioUnregister() {
+    pnlBioRemove();
+    pnlBioRender();
+    pnlGateRender();
+    toast('생체인증 잠금 해제를 해제했어요');
+  }
+
+  function pnlBioUnlock() {
+    var rec = pnlBioRead();
+    if (!rec || pnlBio.busy) return;
+    if (pnlBio.supported !== true) {
+      pnlGate.msg = '이 기기에서는 생체인증을 쓸 수 없어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGateRender();
+      return;
+    }
+    var allowId;
+    try { allowId = pnlB64UrlDecode(rec.credId); }
+    catch (err) { pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.'; pnlGateRender(); return; }
+    pnlBio.busy = true;
+    pnlGate.msg = '';
+    pnlGateRender();
+    var opts = {
+      publicKey: {
+        challenge: pnlBioRandom(32),
+        allowCredentials: [{ id: allowId, type: 'public-key', transports: ['internal'] }],
+        timeout: 60000,
+        userVerification: 'required'
+      }
+    };
+    var p;
+    try { p = navigator.credentials.get(opts); }
+    catch (err) { pnlBio.busy = false; pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.'; pnlGateRender(); return; }
+    p.then(function (cred) {
+      pnlBio.busy = false;
+      var ok = false;
+      try { ok = !!(cred && cred.rawId && pnlB64UrlEncode(new Uint8Array(cred.rawId)) === rec.credId); } catch (err) { ok = false; }
+      if (!ok) {
+        pnlGate.msg = '생체인증을 확인하지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+        pnlGateRender();
+        return;
+      }
+      pnlGate.buf = '';
+      pnlGate.msg = '';
+      pnlGate.fails = 0;
+      pnlGate.lockUntil = 0;
+      pnlPinUnlocked = true;
+      pnlGateRender();
+      pnlApplyLockUi();
+      toast('Face ID · 지문으로 열었어요');
+    }).catch(function (err) {
+      pnlBio.busy = false;
+      var name = (err && err.name) || '';
+      if (name === 'NotAllowedError' || name === 'AbortError') pnlGate.msg = '생체인증이 취소됐어요. 아래 4자리 숫자로 입력해 주세요.';
+      else pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGateRender();
+    });
+  }
+
   function pnlBuildPad(container, handler) {
     if (!container) return;
     var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
@@ -4333,6 +4514,7 @@
     status.textContent = has ? '설정됨' : '아직 설정되지 않았어요';
     if (tag) { tag.textContent = has ? '설정됨' : '미설정'; tag.className = 'tag ' + (has ? 'tag-ok' : 'tag-neutral'); }
     btn.textContent = has ? '비밀번호 변경' : '설정하기';
+    pnlBioRender();
   }
 
   function pnlGateRender() {
@@ -4353,7 +4535,8 @@
       if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
     } else {
       title.textContent = '🔒 손익 비밀번호';
-      sub.textContent = '4자리 숫자를 입력해 주세요';
+      var bioReady = pnlPinHas() && pnlBioHas() && pnlBio.supported === true;
+      sub.textContent = bioReady ? '4자리 숫자를 입력하거나 아래 Face ID · 지문으로 열어요' : '4자리 숫자를 입력해 주세요';
       if (foot) foot.textContent = '비밀번호를 잊어버리면 앱 데이터 초기화 후 다시 설정할 수 있어요.';
     }
     pnlSetDots('pnlPinGateDots', pnlGate.buf.length);
@@ -4365,8 +4548,9 @@
     msgEl.hidden = !msg;
     var pad = $('pnlPinGatePad');
     if (pad) {
-      Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = lockedOut || pnlGate.busy; });
+      Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = lockedOut || pnlGate.busy || pnlBio.busy; });
     }
+    pnlBioRender();
   }
 
   function pnlGateStartLockTimer() {
@@ -4589,8 +4773,20 @@
       if (pnlPinHas()) pnlOpenChangeModal();
       else activateTab('profit');
     });
+    /* v0.1.41: 생체인증(WebAuthn) 등록/해제 버튼 · 잠금 게이트의 「Face ID · 지문으로 열기」 버튼 */
+    var bioAct = $('pnlBioActionBtn');
+    if (bioAct) bioAct.addEventListener('click', function () {
+      if (pnlBio.busy) return;
+      if (pnlBioHas()) pnlBioUnregister(); else pnlBioRegister();
+    });
+    var bioGate = $('pnlPinBioBtn');
+    if (bioGate) bioGate.addEventListener('click', pnlBioUnlock);
     pnlPinRenderCard();
     pnlApplyLockUi();
+    pnlBioSupported().then(function () {
+      pnlPinRenderCard();
+      pnlGateRender();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') { pnlRelock(); return; }
       var section = $('tab-profit');
