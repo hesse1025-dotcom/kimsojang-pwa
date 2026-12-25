@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.37';
+  var APP_VERSION = 'v0.1.38';
   /* v0.1.37: 🌍 국제유가 · 가격 신호 — data/live.json 최상위 marketSignal(WTI·브렌트·두바이·원/달러·5축 점수−10~+11·근거·▲/─/▼ 신호)를 현황 탭 카드로 표시.
      돌고래·?mode=s·곤지암 모두 공통 표시(곤지암은 '참고 지표'로만). 값이 없거나 비면 카드 숨김. */
   /* v0.1.36: 곤지암셀프 전용 진입(gonjiam.html · index.html?station=gonjiam) — 별도 localStorage 키로 돌고래주유소와 완전 분리,
@@ -393,7 +393,7 @@
       connections: [
         { icon: '🛢️', name: '하이레벨 (탱크몬)', desc: '곤지암셀프 7개 탱크 스냅샷 반영', status: '반영됨', ok: true },
         { icon: '⛽', name: '오피넷 유가', desc: '곤지암Self주유소 · 주변 5곳 가격', status: '확인됨', ok: true },
-        { icon: '🧾', name: 'S-OIL e-Biz', desc: '곤지암셀프 계정 연결 전 — 여신·주문 자동 대조', status: '미연결', ok: false },
+        { icon: '🧾', name: 'S-OIL e-Biz', desc: '여신 한도 · 주문 · 입고 대조', status: '연결됨', ok: true },
         { icon: '📋', name: 'oilreport 수급보고', desc: '곤지암셀프 계정 연결 전 — 주간 보고 자동화', status: '미연결', ok: false }
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
@@ -761,6 +761,32 @@
         opinetId: live.prices.opinetId || '',
         rows: rows
       };
+      applied = true;
+    }
+
+    // v0.1.38: 곤지암 e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
+    // creditLimit 이 null 이면 사용자가 「주문·입금」 탭에 직접 입력한 값을 그대로 유지한다.
+    if (live.ebiz && typeof live.ebiz === 'object') {
+      var geb = live.ebiz;
+      var ebTouched = false;
+      if (!store.deposit) store.deposit = { creditLimit: 0, arBalance: 0, waitAmount: 0 };
+      ['creditLimit', 'arBalance', 'waitAmount'].forEach(function (k) {
+        if (geb[k] != null && geb[k] !== '' && isFinite(Number(geb[k]))) { store.deposit[k] = Number(geb[k]); ebTouched = true; }
+      });
+      if (geb.updated) store.ebizUpdated = String(geb.updated);
+      if (ebTouched) applied = true;
+    }
+
+    // v0.1.38: 곤지암 최근 주문/배차대기/출하완료 요약 (live.json gonjiam.orders · 민감 식별자 제외)
+    if (Array.isArray(live.orders)) {
+      store.recentOrders = live.orders.filter(function (o) { return o && o.title; }).map(function (o) {
+        return {
+          title: String(o.title),
+          desc: o.desc != null ? String(o.desc) : '',
+          status: o.status != null ? String(o.status) : '',
+          cls: o.cls || 'tag-neutral'
+        };
+      });
       applied = true;
     }
 

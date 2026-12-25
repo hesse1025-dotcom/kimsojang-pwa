@@ -317,7 +317,7 @@
     "region": "경기 광주 곤지암읍",
     "address": "경기 광주시 곤지암읍 광여로 100",
     "updated": "12/25 09:23",
-    "syncedAt": "2026-12-25T09:23:00+09:00",
+    "syncedAt": "2026-12-25T11:13:00+09:00",
     "source": "hilevel(mon.hilevel.co.kr) 곤지암셀프 · opinet API",
     "tanks": [
       {
@@ -428,6 +428,44 @@
         }
       ]
     },
+    "ebiz": {
+      "updated": "12/25 11:06",
+      "creditLimit": null,
+      "arBalance": -925948,
+      "waitAmount": 142628000
+    },
+    "orders": [
+      {
+        "title": "12/26(토) 06:00 입고 · 경유 24,000L + 등유 4,000L",
+        "desc": "성남 · S-OIL수송 · e-Biz 배차대기 (주문 접수 완료)",
+        "status": "배차대기",
+        "cls": "tag-warn"
+      },
+      {
+        "title": "12/28(월) 06:00 입고 · 경유 28,000L",
+        "desc": "성남 · S-OIL수송 · e-Biz 배차대기 (주문 접수 완료)",
+        "status": "배차대기",
+        "cls": "tag-warn"
+      },
+      {
+        "title": "12/28(월) 07:00 입고 · 휘발유 28,000L",
+        "desc": "성남 · S-OIL수송 · e-Biz 배차대기 (주문 접수 완료)",
+        "status": "배차대기",
+        "cls": "tag-warn"
+      },
+      {
+        "title": "12/23(수) 출하완료 · 휘발유 20,000L → 실출하 20,140L",
+        "desc": "성남 · S-OIL수송 · 회차 3",
+        "status": "출하완료",
+        "cls": "tag-ok"
+      },
+      {
+        "title": "12/22(화) 출하완료 · 경유 28,000L → 실출하 28,129L",
+        "desc": "성남 · S-OIL수송 · 회차 1",
+        "status": "출하완료",
+        "cls": "tag-ok"
+      }
+    ],
     "connections": [
       {
         "icon": "🛢️",
@@ -446,9 +484,9 @@
       {
         "icon": "🧾",
         "name": "S-OIL e-Biz",
-        "desc": "곤지암셀프 계정 연결 전 — 여신·주문 자동 대조",
-        "status": "미연결",
-        "ok": false
+        "desc": "곤지암셀프 계정 연결됨 · 여신·주문 읽기 전용 대조",
+        "status": "연결됨",
+        "ok": true
       },
       {
         "icon": "📋",
