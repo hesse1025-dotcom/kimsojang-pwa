@@ -197,6 +197,53 @@ h1, h2, h3, p { margin: 0; }
 .net-pill .dot { width: 7px; height: 7px; border-radius: 99px; background: #F5B800; }
 .net-pill.is-off .dot { background: #FCA5A5; }
 
+/* v0.1.43: 상단 헤더 오른쪽 지점 전환 스위처 (돌고래 | 곤지암) — index.html·?mode=s 전용
+   gonjiam.html 헤더에는 .has-station-switch 가 없어 기존 레이아웃 그대로. */
+.app-header-inner.has-station-switch { gap: 8px; }
+.has-station-switch .brand { flex: 1 1 auto; gap: 10px; }
+.has-station-switch .brand-text { min-width: 0; }
+.has-station-switch .brand-text h1,
+.has-station-switch .brand-text p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.station-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .26);
+  flex-shrink: 0;
+}
+.station-seg {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, .9);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  padding: 7px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.station-seg.is-active { background: #F5B800; color: #004D2D; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+.station-seg:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+@media (max-width: 420px) {
+  .app-header-inner.has-station-switch { gap: 7px; padding-left: 13px; padding-right: 13px; }
+  .has-station-switch .brand { gap: 9px; }
+  .has-station-switch .brand-icon { width: 40px; height: 40px; }
+  .has-station-switch .brand-text h1 { font-size: 20px; }
+  .has-station-switch .brand-text p { font-size: 12px; }
+  .header-tools { gap: 5px; }
+  .has-station-switch .net-pill { padding: 5px 8px; font-size: 12px; gap: 5px; }
+  .station-seg { font-size: 11.5px; padding: 7px 7px; }
+}
+
 /* ---------- 레이아웃 ---------- */
 .wrap {
   flex: 1 1 auto;
@@ -1787,6 +1834,14 @@ body.gonjiam-mode #profitCard { display: none !important; }
 body.gonjiam-mode .push-actions { display: none; }
 body.gonjiam-mode #storeBanner .store-switch { display: none; }
 body.gonjiam-mode #storeBanner { cursor: default; }
+
+/* v0.1.43: 대표님 앱·?mode=s 에서 곤지암으로 전환 (body.station-gonjiam)
+   - 돌고래 전용 카드(규칙 설정 · POS 손익)는 숨기고, 곤지암 손익 카드 두 장만 곤지암 전용 스타일로 표시
+   - gonjiam.html 의 body.gonjiam-mode 와는 별개 */
+body.station-gonjiam .dolgorae-only { display: none !important; }
+body.station-gonjiam #profitCard { display: none !important; }
+body.station-gonjiam #gonjiamMonthlyPnlCard,
+body.station-gonjiam #gonjiamPnlCard { display: block; }
 
 /* 탱크 센서 알림(실측 이상 안내) */
 .tank-alert { display: grid; gap: 6px; margin: 10px 2px 0; }
