@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.45';
+  var APP_VERSION = 'v0.1.46';
+  /* v0.1.46: ⛽ 금일 현재까지 판매량 카드를 곤지암셀프에도 지원 — data/live.json gonjiam.intradaySales
+     (직전 14시 마감 baseAt 이후 현재 asOf 까지 누적 순출고 · 경유 T1+T2+T3 · 휘발유 T5+T6 · 고급 T4 · 등유 T7)를
+     돌고래(dolgorae.intradaySales)와 완전히 분리해 각 지점 카드에 자기 지점 숫자만 그린다.
+     gonjiam.intradaySales 가 없으면 곤지암 화면에서는 카드를 숨긴다(돌고래 숫자를 대신 보여 주지 않는다).
+     곤지암 7일 일평균은 gonjiam.dailyAvg 가 없으면 gonjiam.reportHistory[0](주간 수급보고 일평균)을 참고하고, 없으면 %·진행 바를 생략한다. */
   /* v0.1.45: ⛽ 금일 현재까지 판매량 카드 — 돌고래주유소 전용. data/live.json dolgorae.intradaySales
      (직전 14시 마감 baseAt 이후 현재 asOf 까지 누적 순출고 · 경유 T1+T4+T6 · 휘발유 T2+T5 · 고급 T3 · 등유 T7)를
      현황 탭 탱크 카드 바로 아래에 드럼 우선 히어로 + 4유종 그리드 + 7일 일평균 대비 진행 바로 표시한다.
@@ -402,6 +407,7 @@
       ],
       alerts: [],
       dailyAvg: null,
+      intradaySales: null,
       prices: {
         updated: '불러오는 중',
         stationName: '',
@@ -811,6 +817,36 @@
         kerosene: Number(live.dailyAvg.kerosene) || 0
       };
       applied = true;
+    }
+
+    // v0.1.46: 곤지암 금일 현재까지 판매량 (직전 14시 마감 이후 누적 순출고 · live.json gonjiam.intradaySales)
+    // 돌고래 dolgorae.intradaySales 와 완전히 분리 — 필드가 없으면 null 로 두어 곤지암 화면에서 카드를 숨긴다.
+    if (live.intradaySales && typeof live.intradaySales === 'object') {
+      var gids = live.intradaySales;
+      var gidNum = function (k) {
+        var n = Number(gids[k]);
+        return (isFinite(n) && n > 0) ? Math.round(n) : 0;
+      };
+      var gidDiesel = gidNum('diesel');
+      var gidGasoline = gidNum('gasoline');
+      var gidPremium = gidNum('premium');
+      var gidKerosene = gidNum('kerosene');
+      var gidTotal = gidNum('total');
+      if (!gidTotal) gidTotal = gidDiesel + gidGasoline + gidPremium + gidKerosene;
+      store.intradaySales = {
+        baseAt: gids.baseAt != null ? String(gids.baseAt) : '',
+        asOf: gids.asOf != null ? String(gids.asOf) : '',
+        diesel: gidDiesel,
+        gasoline: gidGasoline,
+        premium: gidPremium,
+        kerosene: gidKerosene,
+        total: gidTotal,
+        deliveryAdjusted: !!gids.deliveryAdjusted,
+        note: gids.note != null ? String(gids.note) : ''
+      };
+      applied = true;
+    } else {
+      store.intradaySales = null;
     }
 
     if (live.prices && Array.isArray(live.prices.rows)) {
@@ -1347,19 +1383,41 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.45: 금일 현재까지 판매량 (돌고래주유소 전용)                    */
+  /* v0.1.45~46: 금일 현재까지 판매량 (돌고래주유소 · 곤지암셀프)          */
   /*   - 직전 14시 마감(baseAt) 이후 현재(asOf)까지의 누적 순출고        */
   /*   - data/live.json dolgorae.intradaySales (경유 T1+T4+T6 · 휘발유  */
-  /*     T2+T5 · 고급 T3 · 등유 T7), 화면은 드럼 우선·리터 병기          */
-  /*   - 곤지암(gonjiam.html · ?mode=ops · 지점 전환)에서는 숨김          */
+  /*     T2+T5 · 고급 T3 · 등유 T7) / gonjiam.intradaySales (경유       */
+  /*     T1+T2+T3 · 휘발유 T5+T6 · 고급 T4 · 등유 T7) — 완전히 분리     */
+  /*   - 각 지점 카드에는 자기 지점 숫자만 그린다. gonjiam.intradaySales */
+  /*     가 없으면 곤지암 화면에서는 카드를 숨긴다(돌고래 숫자 대체 금지).*/
+  /*   - 화면은 드럼 우선·리터 병기, 7일 일평균 대비 %·진행 바          */
   /* ------------------------------------------------------------------ */
   var INTRADAY_NOTE_FALLBACK = '직전 14시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)';
+
+  /* v0.1.46: 카드에 쓸 일평균(리터) — store.dailyAvg 우선, 곤지암은 없으면 주간 수급보고 일평균을 참고, 없으면 생략 */
+  function intradayAvgInfo(store) {
+    var avgObj = (store && store.dailyAvg) || {};
+    var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
+    if (avgTotal > 0) return { total: avgTotal, label: '7일 일평균 ' + fmtDrums(avgTotal) + ' 드럼' };
+    if (store && store.id === 'gonjiam' && Array.isArray(store.reportHistory) && store.reportHistory.length) {
+      var rep = store.reportHistory[0] || {};
+      var liters = Number(String(rep.avgLiters != null ? rep.avgLiters : '').replace(/[^0-9.]/g, ''));
+      if (!(liters > 0) && rep.avgDrums != null) {
+        var drums = Number(String(rep.avgDrums).replace(/[^0-9.]/g, ''));
+        if (drums > 0) liters = drums * LITERS_PER_DRUM;
+      }
+      if (liters > 0) {
+        return { total: liters, label: (rep.subtitle ? String(rep.subtitle) + ' ' : '주간 ') + '일평균 ' + fmtDrums(liters) + ' 드럼' };
+      }
+    }
+    return { total: 0, label: '7일 일평균 없음' };
+  }
 
   function renderIntradaySales(store) {
     var card = $('intradaySalesCard');
     if (!card) return;
-    var data = (store && store.id === 'dolgorae') ? store.intradaySales : null;
-    if (!data || !(Number(data.total) > 0) || isGonjiamStation()) {
+    var data = (store && (store.id === 'dolgorae' || store.id === 'gonjiam')) ? store.intradaySales : null;
+    if (!data || !(Number(data.total) > 0)) {
       card.hidden = true;
       return;
     }
@@ -1382,15 +1440,18 @@
     $('intradayHeroNum').innerHTML = esc(fmtDrums(total)) + '<span class="unit"> 드럼</span>';
     $('intradayHeroSub').textContent = '(' + fmt(total) + ' L)';
 
-    var avgObj = store.dailyAvg || {};
-    var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
+    var avgInfo = intradayAvgInfo(store);
+    var avgTotal = avgInfo.total;
     var pct = avgTotal > 0 ? total / avgTotal * 100 : null;
-    $('intradayAvgLabel').textContent = avgTotal > 0 ? '7일 일평균 ' + fmtDrums(avgTotal) + ' 드럼' : '7일 일평균 없음';
+    var avgBox = $('intradayAvg');
+    var bar = $('intradayBar');
+    if (avgBox) avgBox.hidden = pct == null;
+    if (bar) bar.hidden = pct == null;
+    $('intradayAvgLabel').textContent = avgInfo.label;
     $('intradayAvgVal').textContent = pct != null ? fmt1(pct) + '%' : '—';
     var fill = $('intradayBarFill');
     if (fill) fill.style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%';
-    var bar = $('intradayBar');
-    if (bar) bar.setAttribute('aria-label', pct != null ? '7일 일평균 대비 ' + fmt1(pct) + '% 진행' : '7일 일평균 없음');
+    if (bar) bar.setAttribute('aria-label', pct != null ? avgInfo.label + ' 대비 ' + fmt1(pct) + '% 진행' : '7일 일평균 없음');
 
     $('intradayGrid').innerHTML = FUEL_KEYS.map(function (f) {
       var liters = Math.max(0, Number(data[f]) || 0);

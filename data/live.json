@@ -336,8 +336,8 @@
     "name": "곤지암 셀프 S-OIL",
     "region": "경기 광주 곤지암읍",
     "address": "경기 광주시 곤지암읍 광여로 100",
-    "updated": "12/25 09:23",
-    "syncedAt": "2026-12-25T11:13:00+09:00",
+    "updated": "12/25 22:28",
+    "syncedAt": "2026-12-25T22:28:00+09:00",
     "source": "hilevel(mon.hilevel.co.kr) 곤지암셀프 · opinet API",
     "tanks": [
       {
@@ -345,7 +345,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 19374,
+        "vol": 16093,
         "cap": 50000
       },
       {
@@ -353,7 +353,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 4458,
+        "vol": 4127,
         "cap": 50000
       },
       {
@@ -361,7 +361,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 9296,
+        "vol": 7929,
         "cap": 50000
       },
       {
@@ -369,7 +369,7 @@
         "label": "고급휘발유",
         "fuel": "premium",
         "role": "premium",
-        "vol": 11312,
+        "vol": 10882,
         "cap": 50000
       },
       {
@@ -377,7 +377,7 @@
         "label": "휘발유",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 0,
+        "vol": 19904,
         "cap": 50000
       },
       {
@@ -385,7 +385,7 @@
         "label": "휘발유",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 9163,
+        "vol": 8296,
         "cap": 50000
       },
       {
@@ -393,15 +393,26 @@
         "label": "등유",
         "fuel": "kerosene",
         "role": "kerosene",
-        "vol": 1477,
+        "vol": 1080,
         "cap": 10000
       }
     ],
     "alerts": [
-      "T5 휘발유 센서 상태이상 — 09:19 실측 21,837 L → 지금은 0 L로 표시돼요. 「재고 입력」으로 직접 고칠 수 있어요.",
+      "T5 휘발유 통신 상태이상 간헐 발생 — 13:09·15:09·19:09·20:09 시간별 기록이 0 L로 표시돼요. 22:28 실측은 19,904 L(양호)예요.",
       "T2 경유 수분감지 상태이상 — 03:09부터 계속되고 있어요."
     ],
     "dailyAvg": null,
+    "intradaySales": {
+      "baseAt": "12/25 14:09",
+      "asOf": "12/25 22:28",
+      "diesel": 2614,
+      "gasoline": 1300,
+      "premium": 328,
+      "kerosene": 262,
+      "total": 4504,
+      "deliveryAdjusted": false,
+      "note": "입고 없음 · 14:09 시간별 표 실측 차감 · T2 수분감지 상태이상 지속 · T5 통신 간헐 상태이상(0 L 표시, 22:28 실측 19,904 L 정상)"
+    },
     "prices": {
       "updated": "12/25 09:31",
       "source": "opinet-api",
