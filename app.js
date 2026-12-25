@@ -10,8 +10,21 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.35';
+  var APP_VERSION = 'v0.1.36';
+  /* v0.1.36: 곤지암셀프 전용 진입(gonjiam.html · index.html?station=gonjiam) — 별도 localStorage 키로 돌고래주유소와 완전 분리,
+     항상 곤지암셀프 업장 + 전쟁지원금 제외(?mode=s) 보기 고정, 첫 실행 4단계 튜토리얼, 간이 손익 카드, 사용 매뉴얼(manual.html) */
   /* v0.1.35: 주간 수급보고 팝업 — 일평균 드럼 히어로 + 유종별 1주일 요약 표, 현황 탭 맨 아래 '주간 수급보고' 카드 → 주차별 이력 모달 */
+  /* v0.1.36: 곤지암셀프 전용 진입 판별 — gonjiam.html 은 window.__KSJ_STATION__='gonjiam',
+     index.html?station=gonjiam 으로도 열린다. 이때는 돌고래주유소 상태·Worker 데이터를 전혀 섞지 않는다. */
+  var STATION_LOCK = (function () {
+    try {
+      if (window.__KSJ_STATION__ === 'gonjiam') return 'gonjiam';
+      if (new URLSearchParams(location.search).get('station') === 'gonjiam') return 'gonjiam';
+    } catch (err) { /* ignore */ }
+    return null;
+  })();
+  function isGonjiamMode() { return STATION_LOCK === 'gonjiam'; }
+  if (isGonjiamMode()) STORAGE_KEY = 'kimsojang.gonjiam.v1';
   /* v0.1.34: 보관증 UI 일시 숨김 (사용자 지시 — 코드·Worker API·staff/coupon/wallet 페이지는 그대로 보존).
      true로 바꾸면 하단 '보관증' 탭과 설정 탭의 직원·PIN 관리가 그대로 되살아난다. */
   var VOUCHER_TAB_ENABLED = false;
@@ -45,11 +58,13 @@
   var viewMode = 'full';
   function initViewMode() {
     try {
+      // v0.1.36: 곤지암 전용 진입은 항상 전쟁지원금 제외(?mode=s) 보기로 고정 (기기 저장값은 건드리지 않는다)
+      if (isGonjiamMode()) { viewMode = 's'; return; }
       var qm = new URLSearchParams(location.search).get('mode');
       if (qm === 's') { viewMode = 's'; localStorage.setItem(VIEW_MODE_KEY, 's'); }
       else if (qm === 'full') { viewMode = 'full'; localStorage.removeItem(VIEW_MODE_KEY); }
       else { viewMode = localStorage.getItem(VIEW_MODE_KEY) === 's' ? 's' : 'full'; }
-    } catch (err) { viewMode = 'full'; }
+    } catch (err) { viewMode = isGonjiamMode() ? 's' : 'full'; }
   }
   function isSimpleView() { return viewMode === 's'; }
   /* 전용 보기에서는 전쟁지원금 관련 단어가 화면에 남지 않도록 동적 문구도 한 번 더 걸러낸다. */
@@ -60,6 +75,17 @@
   }
   /* 전용 보기일 때 '전쟁지원금 (별도)' 통계 카드·'공식 제외 · 별도 참고' 박스는 DOM에서 제거한다. */
   function applyViewModeDom() {
+    if (isGonjiamMode()) {
+      /* 곤지암 전용: 돌고래주유소 전용 카드(POS 손익 등)·규칙 설정 카드를 DOM에서 제거해 숫자가 섞이지 않게 한다 */
+      if (document.body) document.body.classList.add('gonjiam-mode');
+      var pc = $('profitCard');
+      if (pc && pc.parentNode) pc.parentNode.removeChild(pc);
+      var dOnly = document.querySelectorAll('.dolgorae-only');
+      Array.prototype.forEach.call(dOnly, function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+    } else {
+      var gOnly = document.querySelectorAll('.gonjiam-only');
+      Array.prototype.forEach.call(gOnly, function (el) { el.hidden = true; });
+    }
     if (!isSimpleView()) return;
     var warCard = $('statWarCard');
     if (warCard && warCard.parentNode) warCard.parentNode.removeChild(warCard);
@@ -335,47 +361,65 @@
   }
 
   function defaultGonjiam() {
+    /* v0.1.36: 곤지암셀프 실제 하이레벨(탱크몬) 구성 — 경유 3탱크(각 50,000L) · 고급 1탱크(50,000L) · 휘발유 2탱크(각 50,000L) · 등유 1탱크(10,000L).
+       수치는 2026-12-25 09:19~09:23 KST 실측 스냅샷(이후 data/live.json gonjiam 으로 동기화). */
     return {
       id: 'gonjiam',
       name: '곤지암 셀프 S-OIL',
-      region: '경기 광주',
+      region: '경기 광주 곤지암읍',
       kind: '셀프',
-      mode: 'template',
-      updated: '샘플 템플릿',
+      mode: 'live',
+      updated: '12/25 09:23',
+      syncedAt: '2026-12-25T09:23:00+09:00',
       tanks: [
-        { id: 'T1', label: '경유', fuel: 'diesel', role: 'dieselMain', vol: 16800, cap: 30000 },
-        { id: 'T2', label: '휘발유', fuel: 'gasoline', role: 'gasMain', vol: 11200, cap: 30000 },
-        { id: 'T3', label: '고급', fuel: 'premium', role: 'premium', vol: 3600, cap: 20000 },
-        { id: 'T4', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 2400, cap: 10000 }
+        { id: 'T1', label: '경유', fuel: 'diesel', role: 'dieselMain', vol: 19374, cap: 50000 },
+        { id: 'T2', label: '경유', fuel: 'diesel', role: 'aux', vol: 4458, cap: 50000 },
+        { id: 'T3', label: '경유', fuel: 'diesel', role: 'aux', vol: 9296, cap: 50000 },
+        { id: 'T4', label: '고급', fuel: 'premium', role: 'premium', vol: 11312, cap: 50000 },
+        { id: 'T5', label: '휘발유', fuel: 'gasoline', role: 'gasMain', vol: 0, cap: 50000 },
+        { id: 'T6', label: '휘발유', fuel: 'gasoline', role: 'aux', vol: 9163, cap: 50000 },
+        { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1477, cap: 10000 }
       ],
-      dailyAvg: { diesel: 4200, gasoline: 3100, premium: 180, kerosene: 90 },
+      alerts: [],
+      dailyAvg: null,
       prices: {
-        updated: '샘플',
-        rows: [
-          { name: '곤지암 셀프 (샘플)', mine: true, gasoline: 1699, diesel: 1689, premium: 2199 },
-          { name: '인근 A 주유소 (샘플)', gasoline: 1709, diesel: 1699, premium: null },
-          { name: '인근 B 주유소 (샘플)', gasoline: 1715, diesel: 1705, premium: 2215 }
-        ]
+        updated: '불러오는 중',
+        stationName: '',
+        address: '',
+        rows: []
       },
       connections: [
-        { icon: '🛢️', name: '탱크몬 (하이레벨)', desc: '연결하면 4개 탱크를 자동 인식해요', status: '미연결', ok: false },
-        { icon: '🧾', name: 'S-OIL e-Biz', desc: '연결하면 여신 한도·주문을 읽어와요', status: '미연결', ok: false },
-        { icon: '📋', name: 'oilreport 수급보고', desc: '연결하면 주간 보고를 자동화해요', status: '미연결', ok: false }
+        { icon: '🛢️', name: '하이레벨 (탱크몬)', desc: '곤지암셀프 7개 탱크 스냅샷 반영', status: '반영됨', ok: true },
+        { icon: '⛽', name: '오피넷 유가', desc: '곤지암Self주유소 · 주변 5곳 가격', status: '확인됨', ok: true },
+        { icon: '🧾', name: 'S-OIL e-Biz', desc: '곤지암셀프 계정 연결 전 — 여신·주문 자동 대조', status: '미연결', ok: false },
+        { icon: '📋', name: 'oilreport 수급보고', desc: '곤지암셀프 계정 연결 전 — 주간 보고 자동화', status: '미연결', ok: false }
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 20000, baseGasoline: 20000, premiumMin: 3000, premiumDrums: 40, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
-      deposit: { creditLimit: 100000000, arBalance: 0, waitAmount: 0 },
+      deposit: { creditLimit: 0, arBalance: 0, waitAmount: 0 },
       expenses: [
         { name: '임대료', amount: 0 },
-        { name: '인건비', amount: 0 }
+        { name: '인건비', amount: 0 },
+        { name: '기타', amount: 0 }
       ],
       profitMode: 'pos',
       profit: null,
+      simplePnl: { margin: 0, cardFee: 0, other: 0 },
       recentOrders: []
     };
   }
 
   function freshState() {
+    // v0.1.36: 곤지암 전용 진입은 자기저장 키(kimsojang.gonjiam.v1)에 곤지암 업장만 둔다 → 돌고래 데이터와 완전 분리
+    if (isGonjiamMode()) {
+      return {
+        version: 2,
+        activeStoreId: 'gonjiam',
+        stores: [defaultGonjiam()],
+        reservations: [],
+        theme: 'system'
+      };
+    }
     return {
       version: 1,
       activeStoreId: 'dolgorae',
@@ -393,6 +437,16 @@
       if (!parsed || !Array.isArray(parsed.stores) || !parsed.stores.length) return freshState();
       if (!Array.isArray(parsed.reservations)) parsed.reservations = [];
       if (!parsed.theme) parsed.theme = 'system';
+      if (isGonjiamMode()) {
+        parsed.stores = parsed.stores.filter(function (s) { return s && s.id === 'gonjiam'; });
+        if (!parsed.stores.length) return freshState();
+        parsed.activeStoreId = 'gonjiam';
+        var g = parsed.stores[0];
+        if (!Array.isArray(g.alerts)) g.alerts = [];
+        if (!g.simplePnl || typeof g.simplePnl !== 'object') g.simplePnl = { margin: 0, cardFee: 0, other: 0 };
+        if (!Array.isArray(g.expenses) || !g.expenses.length) g.expenses = defaultExpensesFor(g);
+        return parsed;
+      }
       if (!parsed.stores.some(function (s) { return s.id === parsed.activeStoreId; })) {
         parsed.activeStoreId = parsed.stores[0].id;
       }
@@ -404,6 +458,10 @@
         // v0.1.28: 월별 손익(monthlyPnL)이 없으면 기본값(2026-11 확정 · 2026-12 정산 예정)으로 채운다 (이후 live.json 동기화로 갱신).
         if (s && s.id === 'dolgorae' && !Array.isArray(s.monthlyPnL)) {
           s.monthlyPnL = clone(defaultDolgorae().monthlyPnL);
+        }
+        if (s && s.id === 'gonjiam') {
+          if (!Array.isArray(s.alerts)) s.alerts = [];
+          if (!s.simplePnl || typeof s.simplePnl !== 'object') s.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         }
       });
       return parsed;
@@ -424,7 +482,7 @@
 
   function defaultExpensesFor(store) {
     if (store.id === 'dolgorae') return [{ name: '임대료', amount: 10000000 }, { name: '인건비 (직원 4명)', amount: 12000000 }];
-    return [{ name: '임대료', amount: 0 }, { name: '인건비', amount: 0 }];
+    return [{ name: '임대료', amount: 0 }, { name: '인건비', amount: 0 }, { name: '기타', amount: 0 }];
   }
 
   function totalExpenses(store) {
@@ -633,6 +691,95 @@
     return applied;
   }
 
+  /* v0.1.36: data/live.json 의 gonjiam 섹션을 곤지암 업장에 반영한다.
+     - 재고(tanks)는 사용자가 「재고 입력」으로 직접 수정한 적(store.manualAt)이 있으면 덮어쓰지 않는다.
+     - 유가·연결상태·알림은 항상 최신으로 반영한다. */
+  function applyLiveGonjiam(live) {
+    if (!live || typeof live !== 'object') return false;
+    var store = state.stores.filter(function (s) { return s.id === 'gonjiam'; })[0];
+    if (!store) return false;
+    var applied = false;
+
+    if (typeof live.updated === 'string' && live.updated) {
+      store.updated = live.updated;
+      applied = true;
+    }
+    if (typeof live.region === 'string' && live.region) store.region = live.region;
+    if (typeof live.address === 'string' && live.address) store.address = live.address;
+
+    if (Array.isArray(live.tanks) && live.tanks.length && !store.manualAt) {
+      var prev = {};
+      (store.tanks || []).forEach(function (t) { prev[t.id] = t; });
+      var tanks = live.tanks.filter(function (t) {
+        return t && t.id != null && t.vol != null && isFinite(Number(t.vol));
+      }).map(function (t) {
+        var base = prev[t.id] || {};
+        return {
+          id: String(t.id),
+          label: t.label != null ? String(t.label) : (base.label || String(t.id)),
+          fuel: t.fuel || base.fuel || 'diesel',
+          role: t.role || base.role || 'aux',
+          vol: Math.max(0, Number(t.vol) || 0),
+          cap: Number(t.cap) || base.cap || 50000
+        };
+      });
+      if (tanks.length) { store.tanks = tanks; applied = true; }
+    }
+
+    if (Array.isArray(live.alerts)) {
+      store.alerts = live.alerts.filter(function (a) { return a != null && String(a).trim(); }).map(String);
+      applied = true;
+    }
+
+    if (live.dailyAvg && typeof live.dailyAvg === 'object') {
+      store.dailyAvg = {
+        diesel: Number(live.dailyAvg.diesel) || 0,
+        gasoline: Number(live.dailyAvg.gasoline) || 0,
+        premium: Number(live.dailyAvg.premium) || 0,
+        kerosene: Number(live.dailyAvg.kerosene) || 0
+      };
+      applied = true;
+    }
+
+    if (live.prices && Array.isArray(live.prices.rows)) {
+      var rows = live.prices.rows.filter(function (r) { return r && r.name; }).map(function (r) {
+        return {
+          name: String(r.name),
+          mine: !!r.mine,
+          gasoline: (typeof r.gasoline === 'number' && isFinite(r.gasoline)) ? r.gasoline : null,
+          diesel: (typeof r.diesel === 'number' && isFinite(r.diesel)) ? r.diesel : null,
+          premium: (typeof r.premium === 'number' && isFinite(r.premium)) ? r.premium : null
+        };
+      });
+      store.prices = {
+        updated: live.prices.updated || (store.prices && store.prices.updated) || '',
+        source: live.prices.source || 'opinet-api',
+        stationName: live.prices.stationName || '',
+        address: live.prices.address || '',
+        opinetId: live.prices.opinetId || '',
+        rows: rows
+      };
+      applied = true;
+    }
+
+    if (Array.isArray(live.connections) && live.connections.length) {
+      store.connections = live.connections.filter(function (c) { return c && c.name; }).map(function (c) {
+        return {
+          icon: c.icon || '',
+          name: String(c.name),
+          desc: c.desc != null ? String(c.desc) : '',
+          status: c.status || (c.ok ? '연결됨' : '미연결'),
+          ok: !!c.ok
+        };
+      });
+      applied = true;
+    }
+
+    if (live.syncedAt) store.syncedAt = String(live.syncedAt);
+    store.mode = 'live';
+    return applied;
+  }
+
   function renderSyncStatus() {
     var el = $('liveSyncState');
     var btn = $('liveRefreshBtn');
@@ -669,10 +816,36 @@
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
       return res.json();
     });
+    if (isGonjiamMode()) {
+      // v0.1.36: 곤지암 전용 — live.json 의 gonjiam 섹션만 읽는다 (돌고래 오피넷 API·Worker 데이터는 호출하지 않음)
+      return liveReq.then(function (data) {
+        var gok = applyLiveGonjiam(data && data.gonjiam);
+        if (!gok) throw new Error('live.json gonjiam 형식 오류');
+        liveSync.loading = false;
+        liveSync.ok = true;
+        liveSync.error = null;
+        liveSync.at = new Date();
+        saveState();
+        renderStore();
+        if (manual) toast('곤지암셀프 데이터를 불러왔어요');
+        return true;
+      }).catch(function (err) {
+        liveSync.loading = false;
+        liveSync.ok = false;
+        liveSync.error = (err && err.message) ? err.message : String(err);
+        if (liveSync.at == null) liveSync.at = new Date();
+        renderSyncStatus();
+        renderConnections(activeStore());
+        saveState();
+        if (manual) toast('실시간 데이터를 불러오지 못했어요');
+        return false;
+      });
+    }
     var apiReq = fetchOpinetPrices();
     return Promise.all([liveReq, apiReq]).then(function (both) {
       var data = both[0], opinet = both[1];
       var ok = applyLiveDolgorae(data && data.dolgorae);
+      if (data && data.gonjiam) applyLiveGonjiam(data.gonjiam);
       if (!ok) throw new Error('live.json 형식 오류');
       if (opinet) {
         opinetLive.ok = true;
@@ -806,6 +979,8 @@
     el.hidden = true;
     // v0.1.34: 수급보고 완료 팝업은 어떤 방식으로 닫든(버튼·×·배경·Escape) 해당 id를 닫음으로 저장
     if (wasOpen && id === 'reportNoticeModal') markReportNoticeDismissed();
+    // v0.1.36: 곤지암 튜토리얼은 어떤 방식으로 닫아도 다시 자동으로 뜨지 않게 기록
+    if (wasOpen && id === 'gonjiamTutorialModal') markGonjiamTutorialDone();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
   }
   document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -863,6 +1038,19 @@
     }).join('');
 
     $('tankUpdated').textContent = store.updated + (store.mode === 'live' ? ' 기준' : '') + ' · 단위 L';
+    var alertEl = $('tankAlert');
+    if (alertEl) {
+      var alerts = Array.isArray(store.alerts) ? store.alerts.filter(function (a) { return a != null && String(a).trim(); }) : [];
+      if (alerts.length) {
+        alertEl.innerHTML = alerts.map(function (a) {
+          return '<div class="tank-alert-row"><span aria-hidden="true">⚠️</span><span>' + esc(a) + '</span></div>';
+        }).join('');
+        alertEl.hidden = false;
+      } else {
+        alertEl.innerHTML = '';
+        alertEl.hidden = true;
+      }
+    }
   }
 
   function renderFuelSummary(store) {
@@ -1105,7 +1293,17 @@
     } else {
       upd.textContent = label;
     }
+    var stEl = $('priceStation');
+    if (stEl) {
+      var stText = [p.stationName, p.address].filter(Boolean).join(' · ');
+      stEl.textContent = stText;
+      stEl.hidden = !stText;
+    }
     var rows = p.rows || [];
+    if (!rows.length) {
+      $('priceRows').innerHTML = '<p class="footnote" style="margin:0;padding:10px 2px;">아직 불러온 주변 유가가 없어요. ↻ 버튼으로 다시 불러와 주세요.</p>';
+      return;
+    }
     var mins = {};
     ['gasoline', 'diesel', 'premium'].forEach(function (k) {
       var vals = rows.map(function (r) { return r[k]; }).filter(function (v) { return typeof v === 'number' && v > 0; });
@@ -1330,8 +1528,42 @@
     if (fnEl) fnEl.textContent = simple ? simpleViewText(m.footnote || '') : (m.footnote || '');
   }
 
+  /* v0.1.36: 곤지암 전용 간이 손익 — 이번 달 유류 차익·카드수수료·기타 수익을 넣으면 예상 순이익을 계산한다.
+     돌고래주유소의 월별 POS 손익·전쟁지원금 계산과 완전히 별개이며, 저장은 곤지암 전용 키(kimsojang.gonjiam.v1)에만 한다. */
+  function renderGonjiamPnl(store) {
+    store = store || activeStore();
+    var p = store.simplePnl || {};
+    setCommaValue($('gpMargin'), Number(p.margin) || 0);
+    setCommaValue($('gpCardFee'), Number(p.cardFee) || 0);
+    setCommaValue($('gpOther'), Number(p.other) || 0);
+    updateGonjiamPnl();
+  }
+
+  function updateGonjiamPnl() {
+    var store = activeStore();
+    var margin = numFrom('gpMargin');
+    var fee = numFrom('gpCardFee');
+    var other = numFrom('gpOther');
+    store.simplePnl = { margin: margin, cardFee: fee, other: other };
+    saveState();
+    var pre = margin + other - fee;
+    var after = Math.round(pre / 1.1);
+    var exp = totalExpenses(store);
+    var net = Math.round(after - exp);
+    var preEl = $('gpPreVat'), afterEl = $('gpAfterVat'), expEl = $('gpExpense'), netEl = $('gpNet');
+    if (preEl) { preEl.textContent = fmtSigned(pre) + '원'; preEl.classList.toggle('pos', pre >= 0); preEl.classList.toggle('neg', pre < 0); }
+    if (afterEl) { afterEl.textContent = fmtSigned(after) + '원'; afterEl.classList.toggle('pos', after >= 0); afterEl.classList.toggle('neg', after < 0); }
+    if (expEl) expEl.textContent = '−' + fmt(exp) + '원';
+    if (netEl) {
+      netEl.innerHTML = (net < 0 ? '−' : '+') + fmt(Math.abs(net)) + '<span class="unit">원</span>';
+      netEl.classList.toggle('is-negative', net < 0);
+      netEl.classList.toggle('is-positive', net >= 0);
+    }
+  }
+
   function renderProfit(store) {
     store = store || activeStore();
+    if (isGonjiamMode()) { renderGonjiamPnl(store); return; }
     var list = monthlyListFor(store);
     var idx = pickProfitMonthIndex(list);
     var m = idx >= 0 ? list[idx] : null;
@@ -1605,11 +1837,13 @@
   /* ------------------------------------------------------------------ */
   function renderStore() {
     var store = activeStore();
-    document.title = '김소장 · ' + store.name;
+    document.title = (isGonjiamMode() ? '김소장 곤지암 · ' : '김소장 · ') + store.name;
     renderStoreBanner(store);
-    populateRules(store);
+    if (!isGonjiamMode()) {
+      populateRules(store);
+      populateSettings(store);
+    }
     populateDeposit(store);
-    populateSettings(store);
     applyTheme();
     renderTanks(store);
     renderFuelSummary(store);
@@ -1620,11 +1854,12 @@
     renderProfit(store);
     renderExpenses(store);
     updateDeposit();
-    renderTimeline(store);
+    if (!isGonjiamMode()) renderTimeline(store);
     renderStoreList();
     renderSyncStatus();
     $('appVersion').textContent = APP_VERSION;
     renderServerBanners();
+    renderReportHistoryCard();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1632,6 +1867,7 @@
   /* ------------------------------------------------------------------ */
   // 업장 배너 / 시트
   $('storeBanner').addEventListener('click', function () {
+    if (isGonjiamMode()) return;   // 곤지암 전용 진입에서는 업장 전환을 막는다
     renderStoreList();
     openModal('storeSheet');
   });
@@ -1723,6 +1959,12 @@
       store.tanks[i].vol = Math.round(val);
     });
     if (store.mode === 'template') store.updated = '직접 입력';
+    if (isGonjiamMode()) {
+      // v0.1.36: 곤지암에서 직접 고친 재고는 이후 live.json 동기화가 덮어쓰지 않게 표시
+      var now = new Date();
+      store.manualAt = now.toISOString();
+      store.updated = pad2(now.getMonth() + 1) + '/' + pad2(now.getDate()) + ' ' + fmtClock(now);
+    }
     saveState();
     closeModal('tankModal');
     renderTanks(store);
@@ -1735,6 +1977,14 @@
   $('depAr').dataset.allowNegative = '1';
   ['depCreditLimit', 'depAr', 'depWait'
   ].forEach(function (id) { bindCommaInput($(id)); });
+
+  // v0.1.36: 곤지암 간이 손익 입력 (유류 차익·카드수수료·기타 수익)
+  ['gpMargin', 'gpCardFee', 'gpOther'].forEach(function (id) {
+    var el = $(id);
+    if (!el) return;
+    bindCommaInput(el);
+    el.addEventListener('input', updateGonjiamPnl);
+  });
 
   // 자동주문 규칙
   function bindRule(id, key, isNumber, isSelect) {
@@ -1894,11 +2144,19 @@
 
   // 데이터 초기화
   $('resetDataBtn').addEventListener('click', function () {
-    if (!window.confirm('이 기기에 저장된 테스트 데이터(업장 추가·수정값·지출·사전예약)를 모두 초기화할까요?')) return;
+    var msg = isGonjiamMode()
+      ? '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산·지출·간이 손익)을 처음 상태로 되돌릴까요?'
+      : '이 기기에 저장된 테스트 데이터(업장 추가·수정값·지출·사전예약)를 모두 초기화할까요?';
+    if (!window.confirm(msg)) return;
     state = freshState();
     saveState();
     renderStore();
-    toast('테스트 데이터를 초기화했어요');
+    if (isGonjiamMode()) {
+      syncLive(false);
+      toast('처음 상태로 되돌렸어요');
+    } else {
+      toast('테스트 데이터를 초기화했어요');
+    }
   });
 
   /* ------------------------------------------------------------------ */
@@ -1945,6 +2203,7 @@
   }
 
   function fetchServerState() {
+    if (isGonjiamMode()) return Promise.resolve(false);   // v0.1.36: 곤지암 전용 진입은 돌고래 Worker 상태를 읽지 않는다
     if (serverStateFetching) return Promise.resolve(false);
     serverStateFetching = true;
     return apiFetch('/api/state', { cache: 'no-store' }).then(function (data) {
@@ -1974,6 +2233,12 @@
 
   function renderServerBanners() {
     var store = activeStore();
+    if (isGonjiamMode()) {
+      // v0.1.36: 곤지암 전용 — 돌고래주유소 미입금 경고 배너·주문 확인 배너·팝업을 띄우지 않는다
+      if ($('unpaidAlertBanner')) $('unpaidAlertBanner').hidden = true;
+      if ($('pendingOrderBanner')) $('pendingOrderBanner').hidden = true;
+      return;
+    }
     // 1) 미입금 경고 배너: 돌고래주유소 필요 입금액 > 0 (계산기 값 또는 서버 알림 중 큰 값)
     var banner = $('unpaidAlertBanner');
     if (banner) {
@@ -2133,6 +2398,7 @@
   function syncOrderModalWithState() {
     var modal = $('orderConfirmModal');
     if (!modal) return;
+    if (isGonjiamMode()) { if (!modal.hidden) closeModal('orderConfirmModal'); return; }   // v0.1.36: 곤지암 전용은 돌고래 주문 확인 팝업 금지
     var order = serverState.pendingOrder;
     var isPending = !!(order && order.status === 'pending');
     if (!isPending) {
@@ -2202,6 +2468,10 @@
   function syncReportNoticeModal() {
     var modal = $('reportNoticeModal');
     renderReportHistoryCard();
+    if (isGonjiamMode()) {   // v0.1.36: 곤지암 전용 — 돌고래 주간 수급보고 팝업 금지
+      if (modal && !modal.hidden) closeModal('reportNoticeModal');
+      return;
+    }
     if (!modal) return;
     var n = serverState.reportNotice;
     var active = !!(n && n.active !== false);
@@ -2301,6 +2571,14 @@
   function renderReportHistoryCard() {
     var card = $('reportHistCard');
     if (!card) return;
+    if (isGonjiamMode()) {
+      // v0.1.36: 곤지암셀프는 아직 등록된 수급보고가 없다 — 빈 상태 안내만 보여 준다
+      $('rhcSubMain').textContent = '아직 등록된 수급보고가 없어요';
+      var goEl = card.querySelector('.rhc-go');
+      if (goEl) goEl.hidden = true;
+      card.hidden = false;
+      return;
+    }
     var list = reportHistoryList();
     if (!list.length) { card.hidden = true; return; }
     var latest = list[0];
@@ -3296,6 +3574,89 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* v0.1.36: 곤지암셀프 첫 실행 튜토리얼(4단계) · 사용 설명서            */
+  /* ------------------------------------------------------------------ */
+  var GONJIAM_TUTORIAL_KEY = 'ksj_gonjiam_tutorial_v1';
+  var gtStep = 0;
+  var GT_STEPS = 4;
+
+  function gonjiamTutorialDone() {
+    try { return localStorage.getItem(GONJIAM_TUTORIAL_KEY) === '1'; } catch (err) { return false; }
+  }
+  function markGonjiamTutorialDone() {
+    try { localStorage.setItem(GONJIAM_TUTORIAL_KEY, '1'); } catch (err) { /* ignore */ }
+  }
+  function renderGonjiamTutorialStep() {
+    var steps = document.querySelectorAll('#gtSteps .gt-step');
+    Array.prototype.forEach.call(steps, function (el, i) { el.classList.toggle('active', i === gtStep); });
+    var count = $('gtCount');
+    if (count) count.textContent = (gtStep + 1) + ' / ' + GT_STEPS;
+    var dots = $('gtDots');
+    if (dots) {
+      var html = '';
+      for (var i = 0; i < GT_STEPS; i++) html += '<span class="gt-dot' + (i === gtStep ? ' active' : '') + '"></span>';
+      dots.innerHTML = html;
+    }
+    var nextBtn = $('gtNextBtn'), startBtn = $('gtStartBtn'), skipBtn = $('gtSkipBtn');
+    if (nextBtn) nextBtn.hidden = gtStep >= GT_STEPS - 1;
+    if (startBtn) startBtn.hidden = gtStep < GT_STEPS - 1;
+    if (skipBtn) skipBtn.textContent = gtStep >= GT_STEPS - 1 ? '닫기' : '건너뛰기';
+  }
+  function openGonjiamTutorial(startAt) {
+    var modal = $('gonjiamTutorialModal');
+    if (!modal) return;
+    gtStep = Math.max(0, Math.min(GT_STEPS - 1, Number(startAt) || 0));
+    renderGonjiamTutorialStep();
+    openModal('gonjiamTutorialModal');
+  }
+  function closeGonjiamTutorial() {
+    markGonjiamTutorialDone();
+    closeModal('gonjiamTutorialModal');
+  }
+  function initGonjiamTutorial() {
+    if (!isGonjiamMode()) return;
+    var modal = $('gonjiamTutorialModal');
+    if (!modal) return;
+    if ($('gtNextBtn')) $('gtNextBtn').addEventListener('click', function () {
+      if (gtStep < GT_STEPS - 1) { gtStep += 1; renderGonjiamTutorialStep(); }
+    });
+    if ($('gtSkipBtn')) $('gtSkipBtn').addEventListener('click', closeGonjiamTutorial);
+    if ($('gtStartBtn')) $('gtStartBtn').addEventListener('click', function () {
+      closeGonjiamTutorial();
+      activateTab('status');
+      toast('어서 오세요! 필요한 건 여기서 다 볼 수 있어요');
+    });
+    if ($('tutorialReplayBtn')) $('tutorialReplayBtn').addEventListener('click', function () { openGonjiamTutorial(0); });
+    // 좌우로 밀어서(스와이프) 단계 이동
+    var stepsEl = $('gtSteps');
+    if (stepsEl) {
+      var sx = null;
+      stepsEl.addEventListener('touchstart', function (e) { if (e.touches && e.touches[0]) sx = e.touches[0].clientX; }, { passive: true });
+      stepsEl.addEventListener('touchend', function (e) {
+        if (sx == null) return;
+        var ex = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : sx;
+        var dx = ex - sx; sx = null;
+        if (Math.abs(dx) < 40) return;
+        if (dx < 0 && gtStep < GT_STEPS - 1) { gtStep += 1; renderGonjiamTutorialStep(); }
+        else if (dx > 0 && gtStep > 0) { gtStep -= 1; renderGonjiamTutorialStep(); }
+      }, { passive: true });
+    }
+    if (!gonjiamTutorialDone()) openGonjiamTutorial(0);
+  }
+
+  function applyGonjiamUi() {
+    // 설정 탭: 아이폰 푸시 알림은 곤지암 전용 준비 중 안내 (돌고래 Worker 푸시 구독 금지)
+    var status = $('pushStatus'), tag = $('pushTag'), hint = $('pushHint');
+    if (status) status.textContent = '곤지암 전용 푸시 알림은 준비 중이에요';
+    if (tag) { tag.textContent = '준비 중'; tag.className = 'tag tag-neutral'; }
+    if (hint) hint.textContent = '지금은 앱을 열 때마다 최신 재고와 주변 유가를 자동으로 불러와요. 알림 기능은 다음 업데이트에서 열려요.';
+    var resetBtn = $('resetDataBtn');
+    if (resetBtn) resetBtn.textContent = '이 기기 데이터 초기화';
+    var sw = document.querySelector('#storeBanner .store-switch');
+    if (sw) sw.hidden = true;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   initViewMode();
@@ -3303,6 +3664,7 @@
   applyViewModeDom();
   applyTheme();
   updateNet();
+  if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   if (VOUCHER_TAB_ENABLED) { loadVoucherToken(); renderVoucherTab(); }
 
@@ -3336,13 +3698,19 @@
   setInterval(function () {
     if (document.visibilityState === 'visible') fetchServerState();
   }, 10000);
-  initPush();
+  if (isGonjiamMode()) {
+    initGonjiamTutorial();
+  } else {
+    initPush();
+  }
 
   // 마지막으로 보던 탭 복원 (푸시 알림의 ?tab=voucher 딥링크 우선, 예전 ?tab=rules는 설정 탭으로)
   try {
     var qtab = normalizeTab(new URLSearchParams(location.search).get('tab') || '');
     if (qtab && document.getElementById('tab-' + qtab)) {
       activateTab(qtab);
+    } else if (isGonjiamMode()) {
+      activateTab('status');
     } else {
       var savedTab = normalizeTab(sessionStorage.getItem('kimsojang.tab') || '');
       if (savedTab && document.getElementById('tab-' + savedTab)) activateTab(savedTab);

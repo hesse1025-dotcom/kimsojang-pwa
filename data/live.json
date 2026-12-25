@@ -311,5 +311,152 @@
         "ok": true
       }
     ]
+  },
+  "gonjiam": {
+    "name": "곤지암 셀프 S-OIL",
+    "region": "경기 광주 곤지암읍",
+    "address": "경기 광주시 곤지암읍 광여로 100",
+    "updated": "12/25 09:23",
+    "syncedAt": "2026-12-25T09:23:00+09:00",
+    "source": "hilevel(mon.hilevel.co.kr) 곤지암셀프 · opinet API",
+    "tanks": [
+      {
+        "id": "T1",
+        "label": "경유",
+        "fuel": "diesel",
+        "role": "dieselMain",
+        "vol": 19374,
+        "cap": 50000
+      },
+      {
+        "id": "T2",
+        "label": "경유",
+        "fuel": "diesel",
+        "role": "aux",
+        "vol": 4458,
+        "cap": 50000
+      },
+      {
+        "id": "T3",
+        "label": "경유",
+        "fuel": "diesel",
+        "role": "aux",
+        "vol": 9296,
+        "cap": 50000
+      },
+      {
+        "id": "T4",
+        "label": "고급",
+        "fuel": "premium",
+        "role": "premium",
+        "vol": 11312,
+        "cap": 50000
+      },
+      {
+        "id": "T5",
+        "label": "휘발유",
+        "fuel": "gasoline",
+        "role": "gasMain",
+        "vol": 0,
+        "cap": 50000
+      },
+      {
+        "id": "T6",
+        "label": "휘발유",
+        "fuel": "gasoline",
+        "role": "aux",
+        "vol": 9163,
+        "cap": 50000
+      },
+      {
+        "id": "T7",
+        "label": "등유",
+        "fuel": "kerosene",
+        "role": "kerosene",
+        "vol": 1477,
+        "cap": 10000
+      }
+    ],
+    "alerts": [
+      "T5 휘발유 센서 상태이상 — 09:19 실측 21,837 L → 지금은 0 L로 표시돼요. 「재고 입력」으로 직접 고칠 수 있어요.",
+      "T2 경유 수분감지 상태이상 — 03:09부터 계속되고 있어요."
+    ],
+    "dailyAvg": null,
+    "prices": {
+      "updated": "12/25 09:31",
+      "source": "opinet-api",
+      "stationName": "곤지암Self주유소",
+      "address": "경기 광주시 곤지암읍 광여로 100",
+      "opinetId": "A0007327",
+      "rows": [
+        {
+          "name": "곤지암Self주유소",
+          "mine": true,
+          "gasoline": 1774,
+          "diesel": 1763,
+          "premium": 2195
+        },
+        {
+          "name": "㈜선경오일 (750m)",
+          "gasoline": 1766,
+          "diesel": 1765,
+          "premium": null
+        },
+        {
+          "name": "㈜오일파워 (1.1km)",
+          "gasoline": 1769,
+          "diesel": 1759,
+          "premium": null
+        },
+        {
+          "name": "명품셀프주유소 (789m)",
+          "gasoline": 1769,
+          "diesel": 1769,
+          "premium": null
+        },
+        {
+          "name": "(주)금강에너지 (757m)",
+          "gasoline": 1772,
+          "diesel": 1768,
+          "premium": null
+        },
+        {
+          "name": "㈜현에너지 세준 (670m)",
+          "gasoline": 1798,
+          "diesel": 1798,
+          "premium": null
+        }
+      ]
+    },
+    "connections": [
+      {
+        "icon": "🛢️",
+        "name": "하이레벨 (탱크몬)",
+        "desc": "곤지암셀프 7개 탱크 스냅샷 반영",
+        "status": "반영됨",
+        "ok": true
+      },
+      {
+        "icon": "⛽",
+        "name": "오피넷 유가",
+        "desc": "곤지암Self주유소 · 주변 5곳 가격",
+        "status": "확인됨",
+        "ok": true
+      },
+      {
+        "icon": "🧾",
+        "name": "S-OIL e-Biz",
+        "desc": "곤지암셀프 계정 연결 전 — 여신·주문 자동 대조",
+        "status": "미연결",
+        "ok": false
+      },
+      {
+        "icon": "📋",
+        "name": "oilreport 수급보고",
+        "desc": "곤지암셀프 계정 연결 전 — 주간 보고 자동화",
+        "status": "미연결",
+        "ok": false
+      }
+    ]
   }
 }
