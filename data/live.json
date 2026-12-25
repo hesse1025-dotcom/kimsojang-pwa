@@ -430,7 +430,7 @@
     },
     "ebiz": {
       "updated": "12/25 11:06",
-      "creditLimit": null,
+      "creditLimit": 150000000,
       "arBalance": -925948,
       "waitAmount": 142628000
     },
