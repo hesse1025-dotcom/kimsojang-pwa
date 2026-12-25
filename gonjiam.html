@@ -28,7 +28,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=35">
+  <link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -259,6 +259,56 @@
           <p class="pnl-msg" id="pnlPinGateMsg" role="alert" hidden></p>
           <div class="pnl-pad" id="pnlPinGatePad" role="group" aria-label="숫자 키패드"></div>
           <p class="pnl-gate-foot" id="pnlPinGateFoot">비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.</p>
+        </div>
+
+        <!-- v0.1.39: 곤지암 2026년 11월 오피넷 약식 유류 차익 (data/live.json gonjiam.monthlyPnL) -->
+        <div class="card gonjiam-only gmp-card" id="gonjiamMonthlyPnlCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="gmpTitle">📊 2026년 11월 유류 차익</h2>
+              <p class="quiet" id="gmpSub">오피넷 약식 · e-Biz 출하 기준</p>
+            </div>
+            <span class="tag tag-neutral" id="gmpTag">오피넷 약식</span>
+          </div>
+          <div class="gmp-hero">
+            <span class="gmp-hero-label">순수 유류 차익 <em>(VAT 포함)</em></span>
+            <strong class="gmp-hero-num" id="gmpMargin">—</strong>
+            <p class="gmp-hero-sub" id="gmpMarginSub"></p>
+          </div>
+          <div class="gmp-stats">
+            <div class="gmp-stat">
+              <span class="gmp-stat-label">추정 매출 <em>(VAT 포함)</em></span>
+              <strong id="gmpRevenue">—</strong>
+            </div>
+            <div class="gmp-stat">
+              <span class="gmp-stat-label">e-Biz 매입 <em>(VAT 포함)</em></span>
+              <strong id="gmpPurchase">—</strong>
+            </div>
+            <div class="gmp-stat">
+              <span class="gmp-stat-label">출하량</span>
+              <strong id="gmpVolume">—</strong>
+            </div>
+            <div class="gmp-stat gmp-stat-hl">
+              <span class="gmp-stat-label">공급가 기준 차익 <em>(÷ 1.1)</em></span>
+              <strong id="gmpSupplyMargin">—</strong>
+            </div>
+          </div>
+          <h3 class="gmp-section-title">유종별 차익 <span class="quiet">(VAT 포함)</span></h3>
+          <div class="gmp-fuels" id="gmpFuels"></div>
+          <div id="gmpIncSection">
+            <h3 class="gmp-section-title">e-Biz 입금 장려금</h3>
+            <div class="gmp-inc-list" id="gmpIncentives"></div>
+            <div class="gmp-inc-total">
+              <span>장려금 소계</span>
+              <strong id="gmpIncTotal">—</strong>
+            </div>
+          </div>
+          <div class="gmp-combined">
+            <span class="gmp-combined-label">합계 (고정지출 미반영 · 참고)</span>
+            <strong class="gmp-combined-num" id="gmpCombined">—</strong>
+            <span class="gmp-combined-formula" id="gmpCombinedFormula"></span>
+          </div>
+          <p class="footnote" id="gmpFootnote"></p>
         </div>
 
         <!-- v0.1.36: 곤지암셀프 전용 간이 손익 (돌고래 월별 POS 손익 카드와 완전 분리) -->
@@ -515,6 +565,22 @@
             <button class="btn btn-secondary" type="button" id="tutorialReplayBtn">처음 설정 다시 보기</button>
             <a class="btn btn-primary" href="manual.html" id="manualOpenBtn">사용 매뉴얼 열기</a>
           </div>
+        </div>
+
+        <!-- v0.1.39: 곤지암 — 화면 글자 크기 (큰 글씨 기본 · 동생분 전용 보기에서는 보통이 기본) -->
+        <div class="card gonjiam-only" id="fontSizeCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">🔤 화면 글자 크기</h2>
+              <p class="quiet">글씨가 작게 느껴지면 큰 글씨로 바꿔 보세요</p>
+            </div>
+            <span class="tag tag-neutral" id="fontSizeTag">큰 글씨</span>
+          </div>
+          <div class="seg seg-block fontsize-seg" id="fontSizeSeg" role="group" aria-label="화면 글자 크기">
+            <button type="button" data-font-size="large" class="active">큰 글씨 (어르신용)</button>
+            <button type="button" data-font-size="normal">보통 (기본)</button>
+          </div>
+          <p class="footnote">선택한 글자 크기는 이 기기에만 저장돼요.</p>
         </div>
 
         <!-- v0.1.39: 손익·지출 4자리 PIN 잠금 관리 -->
@@ -1072,6 +1138,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=41" defer></script>
+  <script src="app.js?v=42" defer></script>
 </body>
 </html>

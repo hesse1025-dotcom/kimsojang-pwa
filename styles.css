@@ -2102,3 +2102,226 @@ body.gonjiam-mode .ms-target { display: none; }
 .pnl-pin-desc { margin: 8px 0 0; text-align: center; font-weight: 600; }
 .pnl-pin-sheet .pnl-dots { margin-top: 14px; }
 .pnl-pin-sheet .pnl-pad { margin-bottom: 6px; }
+
+/* ==========================================================================
+   v0.1.39 — 곤지암 화면 글자 크기 2모드 · 월별 오피넷 약식 유류 차익 · 동생분 전용 3탭
+   ========================================================================== */
+/* 하단 3탭 (곤지암 동생분 전용 ?mode=ops) */
+.bottom-nav.nav-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* 화면 글자 크기 설정 토글 (설정 탭 · 곤지암 전용) */
+.fontsize-seg { margin-bottom: 4px; }
+.fontsize-seg button { font-size: 14.5px; min-height: 46px; white-space: normal; line-height: 1.25; }
+
+/* 곤지암 — 월별 오피넷 약식 유류 차익 카드 */
+.gmp-card { border-top: 4px solid var(--brand); }
+.gmp-hero { background: var(--brand-soft); border-radius: 16px; padding: 14px 15px; }
+.gmp-hero-label { display: block; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.gmp-hero-label em { font-style: normal; font-weight: 600; }
+.gmp-hero-num {
+  display: block;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand);
+}
+.gmp-hero-num.is-negative { color: var(--bad); }
+.gmp-hero-num .unit { font-size: 17px; }
+.gmp-hero-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.gmp-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+.gmp-stat { background: var(--surface-2); border-radius: 13px; padding: 10px 11px; min-width: 0; }
+.gmp-stat-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.3; word-break: keep-all; }
+.gmp-stat-label em { font-style: normal; }
+.gmp-stat strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gmp-stat-hl { background: var(--warn-bg); }
+.gmp-stat-hl strong { color: var(--warn); }
+.gmp-section-title { margin: 16px 2px 6px; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.gmp-section-title .quiet { font-weight: 600; }
+.gmp-fuels { display: grid; gap: 6px; }
+.gmp-fuel { background: var(--surface-2); border-radius: 12px; padding: 9px 11px; }
+.gmp-fuel-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gmp-fuel-name { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 800; white-space: nowrap; }
+.gmp-fuel-margin { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gmp-fuel-margin.pos { color: var(--good); }
+.gmp-fuel-margin.neg { color: var(--bad); }
+.gmp-fuel-sub { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.gmp-inc-list { display: grid; gap: 2px; }
+.gmp-inc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--line); }
+.gmp-inc-row:last-child { border-bottom: 0; }
+.gmp-inc-row span { font-size: 14px; font-weight: 700; color: var(--text); }
+.gmp-inc-row strong { font-size: 14.5px; font-weight: 800; color: var(--good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gmp-inc-total { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px; padding: 8px 2px 0; border-top: 1px solid var(--line); }
+.gmp-inc-total span { font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.gmp-inc-total strong { font-size: 16px; font-weight: 800; color: var(--good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gmp-combined { margin-top: 10px; background: var(--brand-soft); border-radius: 14px; padding: 12px 13px; }
+.gmp-combined-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.gmp-combined-num {
+  display: block;
+  margin-top: 2px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+.gmp-combined-formula {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   큰 글씨 모드 (html.font-large · body.font-large) — 어르신용 곤지암 기본값
+   390px 모바일에서 가로 넘침 없이 시원하게 키우고, 탱크·연료칩은 배치를 넓힌다.
+   ========================================================================== */
+html.font-large .brand-text h1 { font-size: 25px; }
+html.font-large .brand-text p { font-size: 15px; }
+html.font-large .net-pill { font-size: 14.5px; }
+html.font-large .store-eyebrow { font-size: 13.5px; }
+html.font-large .store-name { font-size: 22px; }
+html.font-large .store-meta { font-size: 14px; }
+html.font-large .store-switch { font-size: 15px; }
+
+html.font-large .card-title { font-size: 21px; }
+html.font-large .quiet { font-size: 15px; }
+html.font-large .footnote { font-size: 14px; line-height: 1.55; }
+html.font-large .sub-title { font-size: 16.5px; }
+html.font-large .tag { font-size: 13.5px; padding: 5px 10px; }
+html.font-large .chip-btn { font-size: 15.5px; min-height: 40px; padding: 9px 14px; }
+html.font-large .sync-state { font-size: 13px; }
+html.font-large .sync-btn { width: 28px; height: 28px; font-size: 17px; }
+html.font-large .settings-group-title { font-size: 15px; }
+
+/* 현황 — 탱크 재고: 7열 → 4열 재배치로 숫자를 크게 */
+html.font-large .tank-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+html.font-large .tank { gap: 4px; padding: 10px 2px 11px; border-radius: 14px; }
+html.font-large .tank-id { font-size: 15px; }
+html.font-large .tank-label { font-size: 15px; }
+html.font-large .tank-bar { max-width: 40px; height: 96px; margin: 3px 0 2px; }
+html.font-large .tank-pct { font-size: 15px; }
+html.font-large .tank-vol { font-size: 16px; letter-spacing: -0.03em; }
+html.font-large .tank-grid[data-count="4"] .tank-bar { max-width: 56px; }
+html.font-large .tank-grid[data-count="4"] .tank-vol { font-size: 18px; }
+html.font-large .tank-grid[data-count="4"] .tank-label { font-size: 16px; }
+html.font-large .tank-alert-row { font-size: 15px; }
+html.font-large .fuel-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.font-large .fuel-chip { padding: 11px 12px; border-radius: 14px; }
+html.font-large .fuel-chip-head { font-size: 14.5px; gap: 6px; }
+html.font-large .fuel-chip-total { font-size: 19px; }
+html.font-large .fuel-chip-days { font-size: 13.5px; }
+
+/* 현황 — 오피넷 주변 유가 · 국제유가 · 주간 수급보고 카드 */
+html.font-large .price-row { font-size: 17px; padding: 10px 5px; }
+html.font-large .price-head { font-size: 14px; padding: 2px 6px 4px; }
+html.font-large .price-name { font-size: 14px; }
+html.font-large .price-val { font-size: 18px; }
+html.font-large .price-station { font-size: 14px; }
+html.font-large .price-val.is-best::after { font-size: 10px; }
+html.font-large .ms-sub { font-size: 14px; }
+html.font-large .ms-badge { font-size: 14px; }
+html.font-large .ms-quote-label { font-size: 12.5px; }
+html.font-large .ms-quote-price { font-size: 16.5px; }
+html.font-large .ms-quote-price .ms-unit { font-size: 11.5px; }
+html.font-large .ms-quote-chg { font-size: 12.5px; }
+html.font-large .ms-score { font-size: 14px; }
+html.font-large .ms-axes { font-size: 13.5px; }
+html.font-large .ms-summary { font-size: 15.5px; }
+html.font-large .ms-drivers li { font-size: 14px; }
+html.font-large .ms-foot { font-size: 13px; }
+html.font-large .rhc-title { font-size: 18px; }
+html.font-large .rhc-sub { font-size: 14.5px; }
+
+/* 주문·입금 — 필요 입금액 계산기 · 최근 주문 */
+html.font-large .result-label { font-size: 15.5px; }
+html.font-large .result-num { font-size: 38px; }
+html.font-large .unit { font-size: 19px; }
+html.font-large .result-formula { font-size: 14px; }
+html.font-large .field-row { min-height: 60px; }
+html.font-large .field-label { font-size: 17px; }
+html.font-large .inp { font-size: 18px; min-height: 50px; width: 150px; padding: 10px 12px; }
+html.font-large select.inp { min-width: 168px; }
+html.font-large .row-item { padding: 13px 14px; }
+html.font-large .row-title { font-size: 17px; }
+html.font-large .row-desc { font-size: 14.5px; }
+html.font-large .btn { font-size: 17px; min-height: 54px; }
+
+/* 손익·지출 — 간이 손익 · 11월 유류 차익 · 고정지출 */
+html.font-large .pnl-row { font-size: 16.5px; }
+html.font-large .pnl-row.total { font-size: 18px; }
+html.font-large .ref-box strong { font-size: 15px; }
+html.font-large .ref-box p { font-size: 15px; }
+html.font-large .exp-total { font-size: 19px; }
+html.font-large .expense-name { font-size: 16.5px; }
+html.font-large .expense-amount { font-size: 16.5px; width: 138px; }
+html.font-large .expense-del { font-size: 20px; width: 38px; height: 40px; }
+html.font-large .empty-state strong { font-size: 19px; }
+html.font-large .empty-state p { font-size: 15.5px; }
+html.font-large .gmp-hero-label { font-size: 15.5px; }
+html.font-large .gmp-hero-num { font-size: 40px; }
+html.font-large .gmp-hero-num .unit { font-size: 20px; }
+html.font-large .gmp-hero-sub { font-size: 15px; }
+html.font-large .gmp-stat-label { font-size: 13.5px; }
+html.font-large .gmp-stat strong { font-size: 17px; }
+html.font-large .gmp-section-title { font-size: 16.5px; }
+html.font-large .gmp-fuel-name { font-size: 17px; }
+html.font-large .gmp-fuel-margin { font-size: 17.5px; }
+html.font-large .gmp-fuel-sub { font-size: 14px; }
+html.font-large .gmp-inc-row span { font-size: 16.5px; }
+html.font-large .gmp-inc-row strong { font-size: 17px; }
+html.font-large .gmp-inc-total span { font-size: 15.5px; }
+html.font-large .gmp-inc-total strong { font-size: 19px; }
+html.font-large .gmp-combined-label { font-size: 14.5px; }
+html.font-large .gmp-combined-num { font-size: 27px; }
+html.font-large .gmp-combined-formula { font-size: 13.5px; }
+
+/* 설정 · 시트/모달 · 튜토리얼 · 하단 탭 · PIN 패드 */
+html.font-large .conn-icon { width: 40px; height: 40px; font-size: 20px; }
+html.font-large .conn-name { font-size: 16.5px; }
+html.font-large .conn-desc { font-size: 14.5px; }
+html.font-large .sheet-head h2 { font-size: 22.5px; }
+html.font-large .sheet-desc { font-size: 15.5px; }
+html.font-large .icon-btn { width: 42px; height: 42px; font-size: 18px; }
+html.font-large .toast { font-size: 15.5px; }
+html.font-large .fontsize-seg button { font-size: 16px; min-height: 52px; }
+html.font-large .gt-count { font-size: 17px; height: 34px; }
+html.font-large .gt-emoji { width: 112px; height: 112px; font-size: 62px; }
+html.font-large .gt-title { font-size: 29px; }
+html.font-large .gt-desc { font-size: 21.5px; }
+html.font-large .gt-actions .gt-skip { min-width: 104px; font-size: 16px; }
+html.font-large .gt-actions .gt-next, html.font-large .gt-actions .gt-start { min-height: 58px; font-size: 20px; }
+html.font-large .nav-btn { font-size: 13.5px; min-height: 62px; gap: 3px; }
+html.font-large .nav-btn svg { width: 26px; height: 26px; }
+html.font-large .pnl-gate { padding: 24px 14px 20px; }
+html.font-large .pnl-gate-title { font-size: 25px; }
+html.font-large .pnl-gate-sub { font-size: 17px; }
+html.font-large .pnl-dots { gap: 16px; }
+html.font-large .pnl-dot { width: 18px; height: 18px; }
+html.font-large .pnl-msg { font-size: 16px; }
+html.font-large .pnl-gate-foot { font-size: 14.5px; }
+html.font-large .pnl-pad { max-width: 300px; gap: 11px; }
+html.font-large .pnl-key { width: 78px; height: 78px; font-size: 32px; }
+html.font-large .pnl-key-del { font-size: 26px; }
+html.font-large .pnl-key-gap { width: 78px; height: 78px; }

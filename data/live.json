@@ -504,6 +504,72 @@
         "status": "미연결",
         "ok": false
       }
+    ],
+    "monthlyPnL": [
+      {
+        "key": "2026-11",
+        "monthLabel": "2026년 11월 유류 차익",
+        "shortLabel": "2026년 11월",
+        "basis": "오피넷 약식 · 고정지출 미반영",
+        "updated": "2026-12-25",
+        "volume": 288180,
+        "estRevenue": 532331800,
+        "purchaseTotal": 511870656,
+        "purchaseSupply": 465336959,
+        "purchaseVat": 46533697,
+        "marginTotal": 20461144,
+        "marginPerLiter": 71.0,
+        "marginSupply": 18601041,
+        "fuels": [
+          {
+            "fuel": "diesel",
+            "label": "경유",
+            "volume": 188015,
+            "price": 1825,
+            "estRevenue": 343127375,
+            "margin": 10473443
+          },
+          {
+            "fuel": "gasoline",
+            "label": "휘발유",
+            "volume": 84165,
+            "price": 1845,
+            "estRevenue": 155284425,
+            "margin": 5156573
+          },
+          {
+            "fuel": "premium",
+            "label": "고급",
+            "volume": 12000,
+            "price": 2335,
+            "estRevenue": 28020000,
+            "margin": 4449480
+          },
+          {
+            "fuel": "kerosene",
+            "label": "등유",
+            "volume": 4000,
+            "price": 1475,
+            "estRevenue": 5900000,
+            "margin": 381648
+          }
+        ],
+        "incentives": {
+          "note": "장려금 VAT 별도 확인 필요 · e-Biz 자동 반영",
+          "total": 8198850,
+          "items": [
+            {
+              "name": "판매장려금 (10월분)",
+              "amount": 676410
+            },
+            {
+              "name": "경쟁력강화 지원장려금",
+              "amount": 7522440
+            }
+          ]
+        },
+        "footnote": "e-Biz 11월 출하량(288,180L) × 오피넷 월평균가 약식 · 순수 유류 차익 기준 · 고정지출 미반영 · 수급보고 미연결로 기초/기말 재고 보정 미적용(11/25~30 재고 +9,411L 증가)"
+      }
     ]
   },
   "marketSignal": {
