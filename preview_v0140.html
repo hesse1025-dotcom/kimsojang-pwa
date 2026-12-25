@@ -3,12 +3,19 @@
 <style>
 html,body{margin:0;padding:0;background:#7a7a7a;overflow:hidden;}
 #f1{display:block;position:absolute;top:0;left:0;width:390px;height:844px;border:0;background:#fff;}
+#ctl{position:fixed;right:16px;top:16px;display:flex;gap:8px;align-items:center;font:700 16px system-ui;color:#fff;}
+#ctl button{font:700 16px system-ui;padding:8px 12px;border-radius:8px;border:0;background:#fff;cursor:pointer;}
 </style></head>
 <body>
-<iframe id="f1" src="./gonjiam.html?t=v0140c" title="390x844 미리보기"></iframe>
+<iframe id="f1" src="./gonjiam.html?t=v0140d" title="390x844 미리보기"></iframe>
+<div id="ctl"><button type="button" id="up">y −100</button><span id="yv">y 0</span><button type="button" id="down">y +100</button></div>
 <script>
 (function(){
   var f = document.getElementById('f1');
+  var curY = 0;
+  function setY(v){ curY = Math.max(0, Math.round(v)); f.style.top = (-curY) + 'px'; document.getElementById('yv').textContent = 'y ' + curY; }
+  document.getElementById('up').addEventListener('click', function(){ setY(curY - 100); });
+  document.getElementById('down').addEventListener('click', function(){ setY(curY + 100); });
   try {
     var q = new URLSearchParams(location.search);
     var p = q.get('p');
@@ -16,7 +23,7 @@ html,body{margin:0;padding:0;background:#7a7a7a;overflow:hidden;}
     var h = Number(q.get('h'));
     if (h > 0) f.style.height = h + 'px';
     var y = Number(q.get('y'));
-    if (y > 0) f.style.top = (-y) + 'px';
+    if (y > 0) setY(y);
   } catch (e) {}
   f.addEventListener('load', function () {
     try {
