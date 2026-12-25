@@ -34,7 +34,7 @@ html,body{margin:0;padding:0;background:#7a7a7a;overflow:hidden;}
       if (String(d.URL).indexOf('about:blank') === 0) return;
       var st = d.createElement('style');
       st.id = 'pv-noscroll';
-      st.textContent = 'html::-webkit-scrollbar{display:none!important} html{scrollbar-width:none!important}';
+      st.textContent = '*::-webkit-scrollbar{display:none!important} *{scrollbar-width:none!important}';
       d.head.appendChild(st);
       if (BIP && !d.__pvBip) {
         d.__pvBip = true;
