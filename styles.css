@@ -2264,14 +2264,15 @@ html.font-large .sync-state { font-size: 13px; }
 html.font-large .sync-btn { width: 28px; height: 28px; font-size: 17px; }
 html.font-large .settings-group-title { font-size: 15px; }
 
-/* 현황 — 탱크 재고: 7열 → 4열 재배치로 숫자를 크게 */
-html.font-large .tank-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-html.font-large .tank { gap: 4px; padding: 10px 2px 11px; border-radius: 14px; }
-html.font-large .tank-id { font-size: 15px; }
-html.font-large .tank-label { font-size: 15px; }
-html.font-large .tank-bar { max-width: 40px; height: 96px; margin: 3px 0 2px; }
-html.font-large .tank-pct { font-size: 15px; }
-html.font-large .tank-vol { font-size: 16px; letter-spacing: -0.03em; }
+/* 현황 — 탱크 재고(v0.1.41): 큰 글씨 모드에서도 7개 막대 그래픽은 원래 7열 한 줄 유지
+   막대 안/아래 글씨(탱크번호·라벨·%·리터)만 390px 한 줄 안에서 깨지지 않게 보통 모드와 같거나 살짝 여유 있게 */
+html.font-large .tank-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+html.font-large .tank { gap: 3px; padding: 9px 0 10px; border-radius: 13px; }
+html.font-large .tank-id { font-size: 12.5px; }
+html.font-large .tank-label { font-size: clamp(10.5px, 3vw, 13px); letter-spacing: -0.03em; }
+html.font-large .tank-bar { max-width: 36px; height: 104px; margin: 2px 0 1px; }
+html.font-large .tank-pct { font-size: 12.5px; }
+html.font-large .tank-vol { font-size: clamp(11px, 3.1vw, 13px); letter-spacing: -0.045em; }
 html.font-large .tank-grid[data-count="4"] .tank-bar { max-width: 56px; }
 html.font-large .tank-grid[data-count="4"] .tank-vol { font-size: 18px; }
 html.font-large .tank-grid[data-count="4"] .tank-label { font-size: 16px; }
