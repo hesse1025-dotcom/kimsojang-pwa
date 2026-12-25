@@ -28,7 +28,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=37">
+  <link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -261,14 +261,14 @@
           <p class="pnl-gate-foot" id="pnlPinGateFoot">비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.</p>
         </div>
 
-        <!-- v0.1.39: 곤지암 2026년 11월 오피넷 약식 유류 차익 (data/live.json gonjiam.monthlyPnL) -->
+        <!-- v0.1.40: 곤지암 2026년 11월 수급보고 재고보정 정밀 유류 차익 (data/live.json gonjiam.monthlyPnL) -->
         <div class="card gonjiam-only gmp-card" id="gonjiamMonthlyPnlCard" hidden>
           <div class="card-head">
             <div>
               <h2 class="card-title" id="gmpTitle">📊 2026년 11월 유류 차익</h2>
-              <p class="quiet" id="gmpSub">오피넷 약식 · e-Biz 출하 기준</p>
+              <p class="quiet" id="gmpSub">오피넷 일별가 · 수급보고 재고보정 정밀</p>
             </div>
-            <span class="tag tag-neutral" id="gmpTag">오피넷 약식</span>
+            <span class="tag tag-neutral" id="gmpTag">수급보고 정밀</span>
           </div>
           <div class="gmp-hero">
             <span class="gmp-hero-label">순수 유류 차익 <em>(VAT 포함)</em></span>
@@ -277,16 +277,18 @@
           </div>
           <div class="gmp-stats">
             <div class="gmp-stat">
-              <span class="gmp-stat-label">추정 매출 <em>(VAT 포함)</em></span>
+              <span class="gmp-stat-label">매출 <em>(오피넷 일별가 · VAT 포함)</em></span>
               <strong id="gmpRevenue">—</strong>
             </div>
             <div class="gmp-stat">
-              <span class="gmp-stat-label">e‑Biz 매입 <em>(VAT 포함)</em></span>
+              <span class="gmp-stat-label">재고보정 원가 <em>(VAT 포함)</em></span>
               <strong id="gmpPurchase">—</strong>
+              <span class="gmp-stat-sub" id="gmpPurchaseSub"></span>
             </div>
             <div class="gmp-stat">
-              <span class="gmp-stat-label">출하량</span>
+              <span class="gmp-stat-label">판매량 <em>(수급보고)</em></span>
               <strong id="gmpVolume">—</strong>
+              <span class="gmp-stat-sub" id="gmpVolumeSub"></span>
             </div>
             <div class="gmp-stat gmp-stat-hl">
               <span class="gmp-stat-label">공급가 기준 차익 <em>(÷1.1)</em></span>
@@ -752,7 +754,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.39</span>
+            <span class="quiet" id="appVersion">v0.1.40</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -1138,6 +1140,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=43" defer></script>
+  <script src="app.js?v=44" defer></script>
 </body>
 </html>
