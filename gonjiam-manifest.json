@@ -15,6 +15,7 @@
   "orientation": "portrait",
   "background_color": "#006B3F",
   "theme_color": "#006B3F",
+  "prefer_related_applications": false,
   "categories": [
     "business",
     "finance",
@@ -32,6 +33,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png?v=5",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icons/icon-maskable-512.png?v=5",
