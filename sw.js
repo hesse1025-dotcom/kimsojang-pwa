@@ -17,7 +17,7 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=41',
+  './styles.css?v=42',
   './app.js?v=47',
   './manifest.json',
   './icons/header-avatar.png?v=1',
