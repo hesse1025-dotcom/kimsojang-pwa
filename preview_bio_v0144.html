@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>v0.1.44 생체인증 자동 호출 검수 harness (임시)</title>
+<style>html,body{margin:0;padding:0;background:#fff;overflow:hidden;} iframe{display:block;width:390px;height:844px;border:0;}</style>
+</head>
+<body>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var page = q.get('p') || 'index.html?t=1';
+  var bio = q.get('bio') || 'ok';   /* ok | cancel */
+  var seed = q.get('seed') || '';
+  var clear = q.get('clear') || '';
+  try {
+    if (clear === '1') {
+      ['ksj_pnl_pin_v1','ksj_pnl_bio_v1','ksj_gonjiam_pnl_pin_v1','ksj_gonjiam_pnl_bio_v1','ksj_owner_active_station_v1','ksj_gonjiam_ops_mode','kimsojang.gonjiam.v1'].forEach(function(k){ localStorage.removeItem(k); });
+      sessionStorage.removeItem('kimsojang.tab');
+    }
+    if (q.get('tut') === 'hide') localStorage.setItem('ksj_gonjiam_tutorial_v1', '1');
+    if (seed) {
+      var s = seed.replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      var obj = JSON.parse(atob(s));
+      Object.keys(obj).forEach(function(k){
+        localStorage.setItem(k, typeof obj[k] === 'string' ? obj[k] : JSON.stringify(obj[k]));
+      });
+    }
+  } catch (e) { window.__seedErr = String(e); }
+  var cancelJs = bio === 'cancel' ? 'true' : 'false';
+  var inject = '<scr' + 'ipt>(function(){' +
+    'var FAKE = new Uint8Array([9,8,7,6,5,4,3,2,1,0,11,22,33,44,55,66]).buffer;' +
+    'var CANCEL = ' + cancelJs + ';' +
+    'window.PublicKeyCredential = function(){};' +
+    'window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = function(){ return Promise.resolve(true); };' +
+    'window.__bioLog = [];' +
+    'window.__inClick = false;' +
+    'document.addEventListener("click", function(){ window.__inClick = true; setTimeout(function(){ window.__inClick = false; }, 0); }, true);' +
+    'var container = {' +
+      'create: function(opts){ window.__bioLog.push({op:"create", t:Date.now(), inClick: window.__inClick, active: (navigator.userActivation ? navigator.userActivation.isActive : null)}); return Promise.resolve({ rawId: FAKE, type: "public-key", id: "fake" }); },' +
+      'get: function(opts){ var n = 0, len = -1; try { n = (opts.publicKey.allowCredentials || []).length; } catch(e){} try { len = new Uint8Array(opts.publicKey.allowCredentials[0].id).byteLength; } catch(e){} window.__bioLog.push({op:"get", allow: n, allowLen: len, uv: opts && opts.publicKey && opts.publicKey.userVerification, inClick: window.__inClick, active: (navigator.userActivation ? navigator.userActivation.isActive : null), t: Date.now()}); if (CANCEL) return Promise.reject(new DOMException("cancel", "NotAllowedError")); return Promise.resolve({ rawId: FAKE, type: "public-key", id: "fake" }); }' +
+    '};' +
+    'Object.defineProperty(navigator, "credentials", { value: container, configurable: true });' +
+  '})();</scr' + 'ipt>';
+  fetch('./' + page, { cache: 'no-store' }).then(function(r){ return r.text(); }).then(function(html){
+    html = html.replace(/<head([^>]*)>/i, '<head$1><base href="./">' + inject);
+    document.open(); document.write(html); document.close();
+  });
+})();
+</script>
+</body></html>
