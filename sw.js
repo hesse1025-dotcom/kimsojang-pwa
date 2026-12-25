@@ -1,20 +1,23 @@
 /* 김소장 PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.35 (2026-12-25 주간 수급보고 팝업 — 일평균 드럼 히어로 + 유종별 1주일 요약, 현황 탭 '주간 수급보고' 카드 · 주차별 이력 모달) */
+   캐시 v0.1.36 (2026-12-25 곤지암셀프 전용 진입 gonjiam.html · 사용 매뉴얼 manual.html · 첫 실행 튜토리얼) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.35';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.36';
 var APP_SHELL = [
   './',
   './index.html',
+  './gonjiam.html',
+  './gonjiam-manifest.json',
+  './manual.html',
   './coupon.html',
   './coupon.js?v=3',
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=30',
-  './app.js?v=36',
+  './styles.css?v=31',
+  './app.js?v=37',
   './manifest.json',
   './icons/header-avatar.png?v=1',
   './icons/apple-touch-icon.png?v=5',
@@ -77,19 +80,21 @@ self.addEventListener('fetch', function (event) {
     event.respondWith(
       fetch(req).then(function (res) {
         try {
-          var isIndex = /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname);
+          var isIndex = /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname) || /\/gonjiam\.html$/.test(url.pathname);
           if (isIndex) {
+            var cacheKey = (/\/gonjiam\.html$/.test(url.pathname)) ? './gonjiam.html' : './index.html';
             var copy = res.clone();
             caches.open(CACHE_NAME).then(function (cache) {
-              cache.put('./index.html', copy).catch(function () {});
+              cache.put(cacheKey, copy).catch(function () {});
             }).catch(function () {});
           }
         } catch (err) { /* ignore */ }
         return res;
       }).catch(function () {
-        // 오프라인: 손님 쿠폰 페이지는 쿠폰 셸로, 묶음 지갑 페이지는 지갑 셸로, 나머지는 앱 셸로 폴백
+        // 오프라인: 손님 쿠폰 페이지는 쿠폰 셸로, 묶음 지갑 페이지는 지갑 셸로, 곤지암 전용 페이지는 곤지암 셸로, 나머지는 앱 셸로 폴백
         var fallback = /\/coupon\.html$/.test(url.pathname) ? './coupon.html'
           : /\/wallet\.html$/.test(url.pathname) ? './wallet.html'
+          : /\/gonjiam\.html$/.test(url.pathname) ? './gonjiam.html'
           : './index.html';
         return caches.match(fallback).then(function (cached) {
           return cached || caches.match('./index.html') || caches.match('./');

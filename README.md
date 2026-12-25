@@ -13,6 +13,8 @@
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`). 서비스 워커가 캐시하지 않는 network-only 파일 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
+| `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
+| `manual.html` | 곤지암셀프 사용 매뉴얼 (390px 모바일용 한 페이지) |
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
 | `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.21)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리**·**취소 요청**을 제공. **주민호·안소현 관리자**에게만 **관리자 마감** 탭이 추가로 보인다 |
 | `staff-manifest.json` | 직원용 보관증 PWA 매니페스트 (`start_url: ./staff.html`, 이름 「김소장 보관증 — 직원용」) |
@@ -105,6 +107,16 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.36 업데이트 (2026-12-25) — 곤지암셀프 전용 진입(`gonjiam.html`·`manual.html`) · 첫 실행 튜토리얼 · 간이 손익
+
+- **곤지암셀프 전용 진입 링크**: `gonjiam.html` (+ `gonjiam-manifest.json` — `short_name` 「김소장 곤지암」, `start_url ./gonjiam.html`, `apple-mobile-web-app-title` 「김소장 곤지암」). 사파리 공유 → 홈 화면에 추가하면 아이콘 이름이 **김소장 곤지암**이고, 열면 항상 **곤지암셀프 업장 + 전쟁지원금 제외 모드(`viewMode='s'`)** 로 바로 열린다. `index.html?station=gonjiam` 도 같다.
+- **데이터 완전 분리**: 곤지암 전용 진입은 별도 `localStorage` 키(`kimsojang.gonjiam.v1`)만 쓰고, `data/live.json` 의 **`gonjiam` 섹션**만 읽는다. 돌고래 Worker(`/api/state`·주문 확인·미입금 경고·수급보고 팝업·푸시 구독)는 호출하지 않는다. 기존 `kimsojang.pwa.v1`·`?mode=s`·돌고래 화면은 그대로.
+- **실측 반영**: `data/live.json` 에 `gonjiam` 섹션(하이레벨 탱크몬 7탱크 실측·센서 알림 `alerts`·오피넷 유가 `prices`·`connections`)을 추가 — 경유 T1·T2·T3(각 50,000L), 고급 T4(50,000L), 휘발유 T5·T6(각 50,000L), 등유 T7(10,000L). `applyLiveGonjiam()` 이 곤지암 업장에 반영하고, 「재고 입력」으로 직접 수정(`manualAt`)하면 이후 동기화가 덮어쓰지 않는다.
+- **탭별 차이**: `현황`(탱크 실측·센서 알림·오피넷 주변 유가, `주간 수급보고` 카드는 「아직 등록된 수급보고가 없어요」 빈 상태), `주문·입금`(미입금 배너·주문 확인 팝업 차단, 계산기는 0원에서 시작하는 곤지암 자체 값), `손익·지출`(돌고래 POS 손익 카드는 DOM에서 제거 — 11월 POS·12월 예정지출 숫자 0건. **이번 달 간이 손익** 카드: 유류 차익·카드수수료·기타 수익 → 예상 순이익, 월 고정지출 기본값 임대료·인건비·기타), `설정`(📘 사용 설명서 — 처음 설정 다시 보기/사용 매뉴얼, 푸시는 준비 중 안내, 곤지암 기준 연결 상태, 화면 테마·앱 정보·데이터 초기화. 돌고래 전용 주문 규칙·시간 카드는 제거).
+- **첫 실행 튜토리얼(4단계)**: `gonjiamTutorialModal` — `1/4` 홈 화면에 추가 → `2/4` 탱크 재고 → `3/4` 입금 계산 → `4/4` 지출·손익. 큰 글씨·`건너뛰기`/`다음`/`시작하기`·스와이프, 완료 시 `ksj_gonjiam_tutorial_v1` 저장. 설정 → `처음 설정 다시 보기`로 재오픈.
+- **사용 매뉴얼 `manual.html`**: 390px 모바일용 한 페이지 — ① 처음 설치 ② 최초 3분 세팅 체크리스트(여신한도·고정지출·주변 유가) ③ 매일 쓰는 3가지(재고·입금 계산·월 지출) ④ 자주 묻는 질문 ⑤ `gonjiam.html` 바로 열기 버튼.
+- **캐시**: `APP_VERSION = 'v0.1.36'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.36'`, 쿼리 버전 `styles.css?v=31` · `app.js?v=37`, `APP_SHELL` 에 `gonjiam.html`·`gonjiam-manifest.json`·`manual.html` 추가.
 
 ### v0.1.35 업데이트 (2026-12-25) — 주간 수급보고 요약(일평균 드럼 히어로) · 현황 탭 수급보고 카드 · 주차별 이력 모달
 

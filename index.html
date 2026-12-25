@@ -27,7 +27,7 @@
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -81,6 +81,7 @@
             <span class="sync-state" id="liveSyncState" role="status" aria-live="polite">실시간 연동 확인 중</span>
           </div>
           <div class="tank-grid" id="tankGrid" aria-live="polite"></div>
+          <div class="tank-alert" id="tankAlert" role="status" hidden></div>
           <div class="fuel-summary" id="fuelSummary"></div>
         </div>
 
@@ -158,7 +159,10 @@
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title">오피넷 주변 유가</h2>
+            <div>
+              <h2 class="card-title">오피넷 주변 유가</h2>
+              <p class="quiet price-station" id="priceStation" hidden></p>
+            </div>
             <span class="quiet" id="priceUpdated">12/20 09:24 · 원/L</span>
           </div>
           <div class="price-table" id="priceTable">
@@ -222,6 +226,41 @@
 
       <!-- ================= TAB 3: 손익·지출 ================= -->
       <section id="tab-profit" class="tab-panel" role="tabpanel" aria-label="손익·지출">
+        <!-- v0.1.36: 곤지암셀프 전용 간이 손익 (돌고래 월별 POS 손익 카드와 완전 분리) -->
+        <div class="card gonjiam-only" id="gonjiamPnlCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">이번 달 간이 손익</h2>
+              <p class="quiet">숫자를 넣으면 예상 순이익을 바로 계산해요 · 이 기기에만 저장</p>
+            </div>
+          </div>
+          <div class="result-box" style="margin-top:0;margin-bottom:13px;">
+            <div class="result-label">예상 순이익</div>
+            <div class="result-num" id="gpNet">0<span class="unit">원</span></div>
+            <div class="result-formula">(유류 차익 + 기타 수익 − 카드수수료) ÷ 1.1 − 월 고정지출</div>
+          </div>
+          <div class="field-list">
+            <div class="field-row">
+              <label class="field-label" for="gpMargin">이번 달 유류 차익 (원)</label>
+              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="gpMargin" placeholder="0">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="gpCardFee">카드수수료 (원)</label>
+              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="gpCardFee" placeholder="0">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="gpOther">기타 수익 (원)</label>
+              <input class="inp" type="text" inputmode="numeric" autocomplete="off" id="gpOther" placeholder="0">
+            </div>
+          </div>
+          <div class="pnl-list">
+            <div class="pnl-row sub"><span class="lbl">차감 전 합계</span><span class="val" id="gpPreVat">0원</span></div>
+            <div class="pnl-row sub"><span class="lbl">부가세 환산 (÷ 1.1)</span><span class="val" id="gpAfterVat">0원</span></div>
+            <div class="pnl-row sub"><span class="lbl">월 고정지출</span><span class="val neg" id="gpExpense">−0원</span></div>
+          </div>
+          <p class="footnote">부가세는 ÷ 1.1로 환산하고, 아래 월 고정지출은 그대로 빼요. 세금 신고용이 아닌 간이 참고용이에요.</p>
+        </div>
+
         <div class="card" id="profitCard">
           <div class="card-head">
             <div>
@@ -429,6 +468,20 @@
 
       <!-- ================= TAB 5: 설정 ================= -->
       <section id="tab-settings" class="tab-panel" role="tabpanel" aria-label="설정">
+        <!-- v0.1.36: 곤지암셀프 전용 — 사용 설명서 · 처음 설정 다시 보기 -->
+        <div class="card gonjiam-only" id="gonjiamGuideCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">📘 사용 설명서</h2>
+              <p class="quiet">처음 설정을 다시 보거나 매뉴얼을 열어볼 수 있어요</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" id="tutorialReplayBtn">처음 설정 다시 보기</button>
+            <a class="btn btn-primary" href="manual.html" id="manualOpenBtn">사용 매뉴얼 열기</a>
+          </div>
+        </div>
+
         <div class="card" id="pushCard">
           <div class="card-head">
             <div>
@@ -467,8 +520,8 @@
           <div class="voucher-staff-list" id="voucherStaffList" hidden></div>
         </div>
 
-        <h2 class="settings-group-title">주문 규칙 · 시간</h2>
-        <div class="card">
+        <h2 class="settings-group-title dolgorae-only">주문 규칙 · 시간</h2>
+        <div class="card dolgorae-only">
           <div class="card-head">
             <div>
               <h2 class="card-title">매일 자동 스케줄</h2>
@@ -480,7 +533,7 @@
           <div class="timeline" id="timelinePeriodic"></div>
         </div>
 
-        <div class="card">
+        <div class="card dolgorae-only">
           <div class="card-head">
             <h2 class="card-title">업장 시간 설정</h2>
             <span class="quiet">업장별 저장</span>
@@ -509,7 +562,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card dolgorae-only">
           <div class="card-head">
             <h2 class="card-title">자동주문 규칙</h2>
             <span class="quiet">업장별 저장</span>
@@ -565,7 +618,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card dolgorae-only">
           <div class="card-head">
             <h2 class="card-title">자동화 연동 안내</h2>
             <span class="tag tag-ok">승인 후 실행</span>
@@ -585,7 +638,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.35</span>
+            <span class="quiet" id="appVersion">v0.1.36</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -912,8 +965,47 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 곤지암셀프 최초 실행 튜토리얼 (v0.1.36 — 첫 접속 시 자동 1회) ===== -->
+  <div class="modal-backdrop gt-backdrop" id="gonjiamTutorialModal" role="dialog" aria-modal="true" aria-labelledby="gtTitle" hidden>
+    <div class="sheet gt-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="gt-top">
+        <span class="gt-count" id="gtCount">1 / 4</span>
+        <button class="icon-btn" type="button" data-close="gonjiamTutorialModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="gt-steps" id="gtSteps">
+        <section class="gt-step active" data-step="0">
+          <div class="gt-emoji" aria-hidden="true">📲</div>
+          <h2 class="gt-title" id="gtTitle">홈 화면에 앱으로 추가하기</h2>
+          <p class="gt-desc">사파리 아래 <strong>공유(□↑)</strong> 버튼을 누르고<br><strong>「홈 화면에 추가」</strong>를 고르면<br>다음부터 아이콘으로 바로 열려요.</p>
+        </section>
+        <section class="gt-step" data-step="1">
+          <div class="gt-emoji" aria-hidden="true">⛽</div>
+          <h2 class="gt-title">우리 주유소 탱크 재고 보기</h2>
+          <p class="gt-desc"><strong>현황</strong> 탭에서 탱크별 잔량을 확인해요.<br>「재고 입력」을 누르면 직접 고칠 수도 있어요.</p>
+        </section>
+        <section class="gt-step" data-step="2">
+          <div class="gt-emoji" aria-hidden="true">🧮</div>
+          <h2 class="gt-title">오늘 입금할 금액 계산하기</h2>
+          <p class="gt-desc"><strong>주문·입금</strong> 탭에서 여신 한도 · 채권잔액 · 출하대기 숫자만 넣으면<br>입금할 금액을 자동으로 계산해요.</p>
+        </section>
+        <section class="gt-step" data-step="3">
+          <div class="gt-emoji" aria-hidden="true">📊</div>
+          <h2 class="gt-title">매달 지출·손익 관리하기</h2>
+          <p class="gt-desc"><strong>손익·지출</strong> 탭에서 유류 차익과<br>임대료 · 인건비 같은 고정비를 넣어요.<br>언제든 <strong>설정</strong>에서 다시 볼 수 있어요.</p>
+        </section>
+      </div>
+      <div class="gt-dots" id="gtDots" aria-hidden="true"></div>
+      <div class="gt-actions">
+        <button class="btn btn-secondary gt-skip" type="button" id="gtSkipBtn">건너뛰기</button>
+        <button class="btn btn-primary gt-next" type="button" id="gtNextBtn">다음</button>
+        <button class="btn btn-primary gt-start" type="button" id="gtStartBtn" hidden>시작하기</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=36" defer></script>
+  <script src="app.js?v=37" defer></script>
 </body>
 </html>
