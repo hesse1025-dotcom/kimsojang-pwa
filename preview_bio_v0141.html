@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>v0.1.41 생체인증 UI 검수 harness (임시)</title>
+<style>html,body{margin:0;padding:0;background:#fff;overflow:hidden;} iframe{display:block;width:390px;height:844px;border:0;}</style>
+</head>
+<body>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var page = q.get('p') || 'gonjiam.html?mode=owner';
+  var bio = q.get('bio') || 'ok';   /* ok | cancel */
+  var cancelJs = bio === 'cancel' ? 'true' : 'false';
+  var inject = '<scr' + 'ipt>(function(){' +
+    'var FAKE = new Uint8Array([9,8,7,6,5,4,3,2,1,0,11,22,33,44,55,66]).buffer;' +
+    'var CANCEL = ' + cancelJs + ';' +
+    'window.PublicKeyCredential = function(){};' +
+    'window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = function(){ return Promise.resolve(true); };' +
+    'window.__bioLog = [];' +
+    'var container = {' +
+      'create: function(opts){ window.__bioLog.push({op:"create", rp: opts && opts.publicKey && opts.publicKey.rp, sel: opts && opts.publicKey && opts.publicKey.authenticatorSelection, algs: opts && opts.publicKey && opts.publicKey.pubKeyCredParams}); return Promise.resolve({ rawId: FAKE, type: "public-key", id: "fake" }); },' +
+      'get: function(opts){ var n = 0; try { n = (opts.publicKey.allowCredentials || []).length; } catch(e){} var len = -1; try { len = new Uint8Array(opts.publicKey.allowCredentials[0].id).byteLength; } catch(e){} window.__bioLog.push({op:"get", allow: n, allowLen: len, uv: opts && opts.publicKey && opts.publicKey.userVerification}); if (CANCEL) return Promise.reject(new DOMException("cancel", "NotAllowedError")); return Promise.resolve({ rawId: FAKE, type: "public-key", id: "fake" }); }' +
+    '};' +
+    'Object.defineProperty(navigator, "credentials", { value: container, configurable: true });' +
+  '})();</scr' + 'ipt>';
+  fetch('./' + page, { cache: 'no-store' }).then(function(r){ return r.text(); }).then(function(html){
+    html = html.replace(/<head([^>]*)>/i, '<head$1><base href="./">' + inject);
+    document.open(); document.write(html); document.close();
+  });
+})();
+</script>
+</body></html>
