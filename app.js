@@ -10,7 +10,9 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.40';
+  var APP_VERSION = 'v0.1.41';
+  /* v0.1.41: 📱 삼성 갤럭시(안드로이드) 설치 안내 — 튜토리얼 1단계·매뉴얼을 크롬(⋮ → 홈 화면에 추가/앱 설치)·삼성 인터넷(≡ → 현재 페이지 추가 → 홈 화면) 기준으로 교체,
+     beforeinstallprompt 가 잡히면 1단계에 「📲 홈 화면에 바로 설치하기」 원터치 버튼 노출, gonjiam-manifest 아이콘(maskable 192 추가)·쿼리 버전 갱신 */
   /* v0.1.39: 🔒 손익·지출 4자리 PIN 잠금 — 돌고래·안소현(?mode=s)·곤지암 모두 적용. 각 기기에서 최초 직접 설정,
      SHA-256(salt + pin) 해시만 localStorage에 저장(평문 저장·서버 전송 없음), 다른 탭 이동·백그라운드 시 자동 재잠금,
      설정 탭 `🔒 손익 비밀번호` 카드에서 설정·변경. 저장 키: 돌고래 `ksj_pnl_pin_v1` / 곤지암 `ksj_gonjiam_pnl_pin_v1` */
@@ -2836,7 +2838,7 @@
     var week = reportSimpleTxt(reportWeekLabel(latest)) || reportSimpleTxt(latest.title) || '수급보고';
     var avg = reportSimpleTxt(latest.avgDrums);
     var mainParts = [week];
-    if (avg) mainParts.push('일평균 ' + avg + ' 드럼');
+    if (avg) mainParts.push('일평균 ' + avg + '드럼');
     $('rhcSubMain').textContent = mainParts.join(' · ');
     if (goBtn) goBtn.hidden = false;
     card.hidden = false;
@@ -4004,8 +4006,8 @@
   /* v0.1.40: 어머님용(4단계) · 동생분용 ?mode=ops(3단계 — 손익 관련 문구 없음) */
   var GT_OWNER_STEPS = [
     {
-      emoji: '📲', title: '홈 화면에 앱으로 추가하기',
-      desc: '사파리 아래 <strong>공유(□↑)</strong> 버튼을 누르고<br><strong>「홈 화면에 추가」</strong>를 고르면<br>다음부터 아이콘으로 바로 열려요.'
+      emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
+      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> → <strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> → <strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
     },
     {
       emoji: '🔤', title: '글자 크기 · 탱크 재고',
@@ -4022,8 +4024,8 @@
   ];
   var GT_OPS_STEPS = [
     {
-      emoji: '📲', title: '홈 화면에 앱으로 추가하기',
-      desc: '사파리 아래 <strong>공유(□↑)</strong> 버튼을 누르고<br><strong>「홈 화면에 추가」</strong>를 고르면<br>다음부터 아이콘으로 바로 열려요.'
+      emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
+      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> → <strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> → <strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
     },
     {
       emoji: '⛽', title: '탱크 재고 · 오피넷 유가',
@@ -4045,7 +4047,45 @@
     try { localStorage.removeItem(GONJIAM_TUTORIAL_KEY); } catch (err) { /* ignore */ }
   }
   function gtStepList() { return gtOps ? GT_OPS_STEPS : GT_OWNER_STEPS; }
+
+  /* v0.1.41: 안드로이드(삼성 갤럭시) — beforeinstallprompt 이벤트가 잡히면 1단계에 「📲 홈 화면에 바로 설치하기」 원터치 버튼을 보여 준다.
+     이벤트가 없으면(미지원 브라우저·이미 설치됨) 버튼 없이 크롬·삼성 인터넷 방법 안내만 보인다. */
+  var gtInstallEvt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    if (!isGonjiamMode() || isStandalonePWA()) return;
+    try { e.preventDefault(); } catch (err) { /* ignore */ }
+    gtInstallEvt = e;
+    updateGtInstallBtn();
+  });
+  window.addEventListener('appinstalled', function () {
+    if (!isGonjiamMode()) return;
+    gtInstallEvt = null;
+    updateGtInstallBtn();
+    toast('홈 화면에 설치했어요');
+  });
+  function updateGtInstallBtn() {
+    var wrap = $('gtInstallWrap');
+    if (!wrap) return;
+    var show = !!gtInstallEvt && !isStandalonePWA();
+    wrap.hidden = !show;
+    var btn = $('gtInstallBtn');
+    if (btn) { btn.hidden = !show; btn.disabled = !show; }
+  }
+  function gtInstallClick() {
+    var evt = gtInstallEvt;
+    if (!evt || typeof evt.prompt !== 'function') return;
+    gtInstallEvt = null;   /* prompt()는 이벤트당 한 번만 쓸 수 있다 — 쓰고 나면 버튼을 숨기고 방법 안내만 남긴다 */
+    try { evt.prompt(); } catch (err) { updateGtInstallBtn(); return; }
+    try {
+      var choice = evt.userChoice;
+      if (choice && typeof choice.then === 'function') {
+        choice.then(function () { updateGtInstallBtn(); }).catch(function () { updateGtInstallBtn(); });
+      } else { updateGtInstallBtn(); }
+    } catch (err) { updateGtInstallBtn(); }
+  }
+
   function renderGonjiamTutorialStep() {
+    updateGtInstallBtn();
     var steps = document.querySelectorAll('#gtSteps .gt-step');
     Array.prototype.forEach.call(steps, function (el, i) { el.classList.toggle('active', i === gtStep); });
     var count = $('gtCount');
@@ -4090,13 +4130,24 @@
     var host = $('gtSteps');
     if (host) {
       host.innerHTML = list.map(function (s, i) {
+        var install = s.install
+          ? '<div class="gt-install-wrap" id="gtInstallWrap" hidden>' +
+              '<button class="gt-install-btn" type="button" id="gtInstallBtn">📲 홈 화면에 바로 설치하기</button>' +
+              '<p class="gt-install-sub">버튼을 누르면 홈 화면에 바로 추가돼요</p>' +
+            '</div>'
+          : '';
         return '<section class="gt-step" data-step="' + i + '">' +
           '<div class="gt-emoji" aria-hidden="true">' + s.emoji + '</div>' +
           '<h2 class="gt-title" id="gtTitle' + i + '">' + s.title + '</h2>' +
+          install +
           '<p class="gt-desc">' + s.desc + '</p>' +
           '</section>';
       }).join('');
     }
+    if (host) host.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('#gtInstallBtn') : null;
+      if (btn) gtInstallClick();
+    });
     modal.setAttribute('data-gt-mode', gtOps ? 'ops' : 'owner');
     if ($('gtNextBtn')) $('gtNextBtn').addEventListener('click', function () {
       if (gtStep < GT_STEPS - 1) { gtStep += 1; renderGonjiamTutorialStep(); }
@@ -4123,6 +4174,7 @@
         else if (dx > 0 && gtStep > 0) { gtStep -= 1; renderGonjiamTutorialStep(); }
       }, { passive: true });
     }
+    updateGtInstallBtn();
     if (!gonjiamTutorialDone()) openGonjiamTutorial(0);
   }
 

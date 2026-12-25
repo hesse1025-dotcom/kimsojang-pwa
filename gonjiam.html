@@ -24,11 +24,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=5">
 
   <!-- PWA manifest & theme (모든 경로는 상대 경로: GitHub Pages 서브패스에서도 동작) -->
-  <link rel="manifest" href="gonjiam-manifest.json?v=1">
+  <link rel="manifest" href="gonjiam-manifest.json?v=2">
   <meta name="theme-color" content="#006B3F" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#064D30" media="(prefers-color-scheme: dark)">
 
-  <link rel="stylesheet" href="styles.css?v=39">
+  <link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -199,8 +199,9 @@
           <span class="rhc-icon" aria-hidden="true">📊</span>
           <span class="rhc-main">
             <strong class="rhc-title">주간 수급보고</strong>
-            <span class="rhc-sub"><span id="rhcSubMain">—</span><span class="rhc-go"> · 지난 보고 보기 ›</span></span>
+            <span class="rhc-sub" id="rhcSubMain">—</span>
           </span>
+          <span class="rhc-go">지난 보고 ›</span>
         </button>
 
       </section>
@@ -1120,6 +1121,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=45" defer></script>
+  <script src="app.js?v=46" defer></script>
 </body>
 </html>

@@ -1664,33 +1664,53 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 }
 
 /* ---------- v0.1.35: 현황 탭 맨 아래 '📊 주간 수급보고' 카드 · 주차별 이력 모달 ---------- */
+/* v0.1.41: 2줄 카드형으로 확대 — 패딩 16px 18px+ · 아이콘 48px(📊 25px) · 제목 16px · 수치 14px · 오른쪽 '지난 보고 ›' 칩 */
 .report-hist-card {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 13px;
   width: 100%;
+  min-height: 84px;
   text-align: left;
   border-left: 5px solid var(--brand);
-  padding: 13px 14px;
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: 0 8px 20px rgba(8, 40, 26, .10), 0 1px 0 rgba(8, 40, 26, .04);
   cursor: pointer;
   transition: transform .12s ease;
 }
 .report-hist-card:active { transform: scale(.985); }
 .rhc-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   background: var(--brand-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 25px;
+  line-height: 1;
   flex-shrink: 0;
 }
-.rhc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.rhc-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); }
-.rhc-sub { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.4; font-variant-numeric: tabular-nums; }
-.rhc-go { color: var(--brand); font-weight: 800; white-space: nowrap; }
+.rhc-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.rhc-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); }
+.rhc-sub { font-size: 14px; font-weight: 700; color: var(--brand-strong); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.rhc-go {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.rhc-go[hidden] { display: none; }
 .report-history-sheet { padding-top: 14px; }
 .rh-list {
   display: grid;
@@ -1835,6 +1855,33 @@ body.gonjiam-mode #storeBanner { cursor: default; }
   word-break: keep-all;
 }
 .gt-desc strong { color: var(--brand); font-weight: 800; }
+/* v0.1.41: 안드로이드(삼성 갤럭시) — beforeinstallprompt 잡히면 1단계에 바로 설치 버튼 */
+.gt-install-wrap { margin: 16px 0 0; }
+.gt-install-wrap[hidden] { display: none !important; }
+.gt-install-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--yellow);
+  color: #1A1500;
+  font-family: inherit;
+  font-size: 19.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  word-break: keep-all;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .14);
+}
+.gt-install-btn:active { transform: translateY(1px); }
+.gt-install-btn[disabled] { opacity: .6; }
+.gt-install-sub { margin: 8px 0 0; text-align: center; font-size: 14.5px; font-weight: 700; color: var(--muted); line-height: 1.45; }
 .gt-dots { display: flex; justify-content: center; gap: 7px; margin: 20px 0 16px; }
 .gt-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--track); transition: width .15s ease, background .15s ease; }
 .gt-dot.active { width: 22px; background: var(--brand); }
@@ -2253,8 +2300,11 @@ html.font-large .ms-axes { font-size: 13.5px; }
 html.font-large .ms-summary { font-size: 15.5px; }
 html.font-large .ms-drivers li { font-size: 14px; }
 html.font-large .ms-foot { font-size: 13px; }
+html.font-large .report-hist-card { padding: 18px 20px; min-height: 96px; gap: 14px; border-radius: 20px; }
+html.font-large .rhc-icon { width: 54px; height: 54px; border-radius: 16px; font-size: 28px; }
 html.font-large .rhc-title { font-size: 18px; }
-html.font-large .rhc-sub { font-size: 14.5px; }
+html.font-large .rhc-sub { font-size: 16px; }
+html.font-large .rhc-go { font-size: 15px; min-height: 44px; padding: 0 14px; }
 
 /* 주문·입금 — 필요 입금액 계산기 · 최근 주문 */
 html.font-large .result-label { font-size: 15.5px; }
@@ -2314,6 +2364,7 @@ html.font-large .gt-count { font-size: 17px; height: 34px; }
 html.font-large .gt-emoji { width: 112px; height: 112px; font-size: 62px; }
 html.font-large .gt-title { font-size: 29px; }
 html.font-large .gt-desc { font-size: 21.5px; }
+html.font-large .gt-install-btn { font-size: 21.5px; min-height: 66px; }
 html.font-large .gt-actions .gt-skip { min-width: 104px; font-size: 16px; }
 html.font-large .gt-actions .gt-next, html.font-large .gt-actions .gt-start { min-height: 58px; font-size: 20px; }
 html.font-large .gt-actions .gt-manual { min-height: 58px; font-size: 19px; }
