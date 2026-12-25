@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.39';
+  var APP_VERSION = 'v0.1.40';
   /* v0.1.39: 🔒 손익·지출 4자리 PIN 잠금 — 돌고래·안소현(?mode=s)·곤지암 모두 적용. 각 기기에서 최초 직접 설정,
      SHA-256(salt + pin) 해시만 localStorage에 저장(평문 저장·서버 전송 없음), 다른 탭 이동·백그라운드 시 자동 재잠금,
      설정 탭 `🔒 손익 비밀번호` 카드에서 설정·변경. 저장 키: 돌고래 `ksj_pnl_pin_v1` / 곤지암 `ksj_gonjiam_pnl_pin_v1` */
@@ -397,7 +397,7 @@
         { icon: '🛢️', name: '하이레벨 (탱크몬)', desc: '곤지암셀프 7개 탱크 스냅샷 반영', status: '반영됨', ok: true },
         { icon: '⛽', name: '오피넷 유가', desc: '곤지암Self주유소 · 주변 5곳 가격', status: '확인됨', ok: true },
         { icon: '🧾', name: 'S-OIL e-Biz', desc: '여신 한도 · 주문 · 입고 대조', status: '연결됨', ok: true },
-        { icon: '📋', name: 'oilreport 수급보고', desc: '곤지암셀프 계정 연결 전 — 주간 보고 자동화', status: '미연결', ok: false }
+        { icon: '📋', name: 'oilreport 수급보고', desc: '곤지암셀프 계정 연결됨 · 주간 보고 44~51주 제출 확인', status: '연결됨', ok: true }
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 20000, baseGasoline: 20000, premiumMin: 3000, premiumDrums: 40, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
@@ -411,6 +411,7 @@
       profit: null,
       simplePnl: { margin: 0, cardFee: 0, other: 0 },
       monthlyPnL: [],
+      reportHistory: [],
       recentOrders: []
     };
   }
@@ -449,6 +450,7 @@
         parsed.activeStoreId = 'gonjiam';
         var g = parsed.stores[0];
         if (!Array.isArray(g.alerts)) g.alerts = [];
+        if (!Array.isArray(g.reportHistory)) g.reportHistory = [];
         if (!g.simplePnl || typeof g.simplePnl !== 'object') g.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         if (!Array.isArray(g.expenses) || !g.expenses.length) g.expenses = defaultExpensesFor(g);
         return parsed;
@@ -467,6 +469,7 @@
         }
         if (s && s.id === 'gonjiam') {
           if (!Array.isArray(s.alerts)) s.alerts = [];
+          if (!Array.isArray(s.reportHistory)) s.reportHistory = [];
           if (!s.simplePnl || typeof s.simplePnl !== 'object') s.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         }
       });
@@ -807,7 +810,8 @@
       applied = true;
     }
 
-    // v0.1.39: 곤지암 월별 오피넷 약식 유류 차익 + e-Biz 입금 장려금 (live.json gonjiam.monthlyPnL)
+    // v0.1.39: 곤지암 월별 유류 차익 + e-Biz 입금 장려금 (live.json gonjiam.monthlyPnL)
+    // v0.1.40: 수급보고 재고보정 정밀 수치 — 매출(오피넷 일별가)·재고보정 원가·원/L·e-Biz 입하 대조 필드 추가
     if (Array.isArray(live.monthlyPnL)) {
       store.monthlyPnL = live.monthlyPnL.filter(function (m) {
         return m && /^\d{4}-\d{2}$/.test(String(m.key || ''));
@@ -818,6 +822,7 @@
             label: String(f.label),
             volume: Number(f.volume) || 0,
             price: Number(f.price) || 0,
+            perLiter: f.perLiter != null ? Number(f.perLiter) : null,
             estRevenue: Number(f.estRevenue) || 0,
             margin: Number(f.margin) || 0
           };
@@ -828,12 +833,17 @@
           monthLabel: m.monthLabel != null ? String(m.monthLabel) : String(m.key),
           shortLabel: m.shortLabel != null ? String(m.shortLabel) : String(m.key),
           basis: m.basis != null ? String(m.basis) : '',
+          tag: m.tag != null ? String(m.tag) : '',
+          volumeLabel: m.volumeLabel != null ? String(m.volumeLabel) : '',
           updated: m.updated != null ? String(m.updated) : '',
           volume: m.volume != null ? Number(m.volume) : null,
+          inboundVolume: m.inboundVolume != null ? Number(m.inboundVolume) : null,
           estRevenue: m.estRevenue != null ? Number(m.estRevenue) : null,
           purchaseTotal: m.purchaseTotal != null ? Number(m.purchaseTotal) : null,
           purchaseSupply: m.purchaseSupply != null ? Number(m.purchaseSupply) : null,
           purchaseVat: m.purchaseVat != null ? Number(m.purchaseVat) : null,
+          stockAdj: m.stockAdj != null ? Number(m.stockAdj) : null,
+          costAdjusted: m.costAdjusted != null ? Number(m.costAdjusted) : null,
           marginTotal: m.marginTotal != null ? Number(m.marginTotal) : null,
           marginPerLiter: m.marginPerLiter != null ? Number(m.marginPerLiter) : null,
           marginSupply: m.marginSupply != null ? Number(m.marginSupply) : null,
@@ -846,6 +856,40 @@
             }) : []
           } : null,
           footnote: m.footnote != null ? String(m.footnote) : ''
+        };
+      });
+      applied = true;
+    }
+
+    // v0.1.40: 곤지암 주간 수급보고 이력 (live.json gonjiam.reportHistory) — 현황 탭 카드·이력 모달용
+    if (Array.isArray(live.reportHistory)) {
+      store.reportHistory = live.reportHistory.filter(function (n) {
+        return n && n.id != null && String(n.id).trim();
+      }).map(function (n) {
+        return {
+          id: String(n.id),
+          title: n.title != null ? String(n.title) : '',
+          subtitle: n.subtitle != null ? String(n.subtitle) : '',
+          period: n.period != null ? String(n.period) : '',
+          summary: n.summary != null ? String(n.summary) : '',
+          avgDrums: n.avgDrums != null ? String(n.avgDrums) : '',
+          avgLiters: n.avgLiters != null ? String(n.avgLiters) : '',
+          totalSales: n.totalSales != null ? String(n.totalSales) : '',
+          totalInbound: n.totalInbound != null ? String(n.totalInbound) : '',
+          startStock: n.startStock != null ? String(n.startStock) : '',
+          endStock: n.endStock != null ? String(n.endStock) : '',
+          rows: Array.isArray(n.rows) ? n.rows.filter(function (r) { return r && r.fuel != null; }).map(function (r) {
+            return {
+              fuel: String(r.fuel),
+              inbound: r.inbound != null ? String(r.inbound) : '',
+              avg: r.avg != null ? String(r.avg) : '',
+              avgL: r.avgL != null ? String(r.avgL) : '',
+              sales: r.sales != null ? String(r.sales) : ''
+            };
+          }) : [],
+          note: n.note != null ? String(n.note) : '',
+          submittedAt: n.submittedAt != null ? String(n.submittedAt) : '',
+          active: n.active !== false
         };
       });
       applied = true;
@@ -1652,8 +1696,9 @@
     }
   }
 
-  /* v0.1.39: 곤지암 월별 오피넷 약식 유류 차익 카드 — data/live.json gonjiam.monthlyPnL 의 최신 월.
-     순수 유류 차익(오피넷 약식) 아래에 e-Biz 입금 장려금(판매장려금·경쟁력강화 지원장려금)을 별도 항목으로 더한다. */
+  /* v0.1.39: 곤지암 월별 유류 차익 카드 — data/live.json gonjiam.monthlyPnL 의 최신 월.
+     v0.1.40: 수급보고 재고보정 정밀 수치(매출 오피넷 일별가 · 재고보정 원가 · 판매량 · 원/L) 표시.
+     순수 유류 차익 아래에 e-Biz 입금 장려금(판매장려금·경쟁력강화 지원장려금)을 별도 항목으로 더한다. */
   function renderGonjiamMonthlyPnl(store) {
     var card = $('gonjiamMonthlyPnlCard');
     if (!card) return;
@@ -1677,9 +1722,9 @@
     $('gmpTitle').textContent = '📊 ' + (m.monthLabel || (m.key + ' 유류 차익'));
     var subParts = [];
     if (m.basis) subParts.push(m.basis);
-    if (m.volume != null) subParts.push('e\u2011Biz 출하 ' + fmt(m.volume) + 'L 기준');
+    if (m.volume != null) subParts.push((m.volumeLabel || 'e\u2011Biz 출하') + ' ' + fmt(m.volume) + ' L');
     $('gmpSub').textContent = subParts.join(' · ');
-    if ($('gmpTag')) $('gmpTag').textContent = '오피넷 약식';
+    if ($('gmpTag')) $('gmpTag').textContent = m.tag || '오피넷 약식';
 
     var hero = $('gmpMargin');
     hero.innerHTML = (marginTotal < 0 ? '−' : '') + fmt(Math.abs(marginTotal)) + '<span class="unit">원</span>';
@@ -1690,8 +1735,17 @@
     $('gmpMarginSub').textContent = sub.join(' · ');
 
     $('gmpRevenue').textContent = m.estRevenue != null ? fmt(m.estRevenue) + '원' : '—';
-    $('gmpPurchase').textContent = m.purchaseTotal != null ? fmt(m.purchaseTotal) + '원' : '—';
+    var costVal = m.costAdjusted != null ? m.costAdjusted : m.purchaseTotal;
+    $('gmpPurchase').textContent = costVal != null ? fmt(costVal) + '원' : '—';
+    if ($('gmpPurchaseSub')) {
+      $('gmpPurchaseSub').textContent = (m.stockAdj != null && m.purchaseTotal != null)
+        ? ('매입 ' + fmt(m.purchaseTotal) + '원 + 재고보정 ' + fmtSigned(m.stockAdj) + '원')
+        : '';
+    }
     $('gmpVolume').textContent = m.volume != null ? fmt(m.volume) + ' L' : '—';
+    if ($('gmpVolumeSub')) {
+      $('gmpVolumeSub').textContent = m.inboundVolume != null ? ('입하 ' + fmt(m.inboundVolume) + ' L · e\u2011Biz 일치') : '';
+    }
     $('gmpSupplyMargin').textContent = m.marginSupply != null ? fmt(m.marginSupply) + '원' : '—';
 
     var fuelsEl = $('gmpFuels');
@@ -1704,7 +1758,9 @@
             '<span class="gmp-fuel-name"><span class="fuel-dot ' + fu.className + '"></span>' + esc(f.label) + '</span>' +
             '<strong class="gmp-fuel-margin ' + (amt >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(amt) + '원</strong>' +
           '</div>' +
-          '<div class="gmp-fuel-sub">' + fmt(f.volume) + ' L × ' + fmt(f.price) + '원/L</div>' +
+          '<div class="gmp-fuel-sub">' + (f.perLiter != null
+            ? ('판매 ' + fmt(f.volume) + ' L · ' + Number(f.perLiter).toFixed(2) + '원/L')
+            : (fmt(f.volume) + ' L × ' + fmt(f.price) + '원/L')) + '</div>' +
         '</div>';
       }).join('');
     }
@@ -2641,6 +2697,12 @@
     return out;
   }
   function reportHistoryList() {
+    if (isGonjiamMode()) {
+      // v0.1.40: 곤지암은 data/live.json gonjiam.reportHistory 를 업장 상태에서 읽는다 (돌고래 Worker 와 분리)
+      var gs = activeStore();
+      var gl = (gs && Array.isArray(gs.reportHistory)) ? gs.reportHistory.slice() : [];
+      return gl.filter(function (n) { return n && n.active !== false; });
+    }
     var list = Array.isArray(serverState.reportHistory) ? serverState.reportHistory.slice() : [];
     if (!list.length && serverState.reportNotice) list = [serverState.reportNotice];
     return list.filter(function (n) { return n && n.active !== false; });
@@ -2721,7 +2783,7 @@
           '<span class="rn-fuel">' + esc(fuel) + '</span>' +
           '<span class="rn-inbound">' + esc(inbound || '—') + '</span>' +
           '<span class="rn-avg-cell"><strong class="rn-avg">' + esc(avg || '—') + '</strong>' +
-            (avgL ? '<small class="rn-avg-l">' + esc(avgL) + '</small>' : '') +
+            ((avgL || r.sales) ? '<small class="rn-avg-l">' + esc([avgL, r.sales ? ('판매 ' + txt(r.sales)) : ''].filter(Boolean).join(' · ')) + '</small>' : '') +
           '</span>' +
         '</div>';
       }).join('');
@@ -2752,22 +2814,27 @@
   function renderReportHistoryCard() {
     var card = $('reportHistCard');
     if (!card) return;
-    if (isGonjiamMode()) {
-      // v0.1.36: 곤지암셀프는 아직 등록된 수급보고가 없다 — 빈 상태 안내만 보여 준다
-      $('rhcSubMain').textContent = '아직 등록된 수급보고가 없어요';
-      var goEl = card.querySelector('.rhc-go');
-      if (goEl) goEl.hidden = true;
-      card.hidden = false;
+    var isGon = isGonjiamMode();
+    var list = reportHistoryList();
+    var goBtn = card.querySelector('.rhc-go');
+    if (!list.length) {
+      if (isGon) {
+        // v0.1.36: 곤지암셀프 수급보고가 없을 때는 빈 상태 안내만 보여 준다
+        $('rhcSubMain').textContent = '아직 등록된 수급보고가 없어요';
+        if (goBtn) goBtn.hidden = true;
+        card.hidden = false;
+        return;
+      }
+      card.hidden = true;
       return;
     }
-    var list = reportHistoryList();
-    if (!list.length) { card.hidden = true; return; }
     var latest = list[0];
     var week = reportSimpleTxt(reportWeekLabel(latest)) || reportSimpleTxt(latest.title) || '수급보고';
     var avg = reportSimpleTxt(latest.avgDrums);
     var mainParts = [week];
     if (avg) mainParts.push('일평균 ' + avg + ' 드럼');
     $('rhcSubMain').textContent = mainParts.join(' · ');
+    if (goBtn) goBtn.hidden = false;
     card.hidden = false;
   }
 
