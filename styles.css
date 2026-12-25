@@ -2279,6 +2279,7 @@ html.font-large .expense-amount { font-size: 16.5px; width: 138px; }
 html.font-large .expense-del { font-size: 20px; width: 38px; height: 40px; }
 html.font-large .empty-state strong { font-size: 19px; }
 html.font-large .empty-state p { font-size: 15.5px; }
+html.font-large #gmpTag { display: none; }
 html.font-large .gmp-hero-label { font-size: 15.5px; }
 html.font-large .gmp-hero-num { font-size: 40px; }
 html.font-large .gmp-hero-num .unit { font-size: 20px; }

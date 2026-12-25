@@ -1677,7 +1677,7 @@
     $('gmpTitle').textContent = '📊 ' + (m.monthLabel || (m.key + ' 유류 차익'));
     var subParts = [];
     if (m.basis) subParts.push(m.basis);
-    if (m.volume != null) subParts.push('e-Biz 출하 ' + fmt(m.volume) + 'L 기준');
+    if (m.volume != null) subParts.push('e\u2011Biz 출하 ' + fmt(m.volume) + 'L 기준');
     $('gmpSub').textContent = subParts.join(' · ');
     if ($('gmpTag')) $('gmpTag').textContent = '오피넷 약식';
 
