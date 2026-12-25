@@ -116,7 +116,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **`gonjiam-manifest.json` 안드로이드 호환 점검**: `display: "standalone"` · `start_url: "./gonjiam.html"` · `scope: "./"` · `id` 유지 확인, `prefer_related_applications: false` 추가, **maskable 192 아이콘(`icons/icon-maskable-192.png`) 신설** — icons = any 192·512 + maskable 192·512. 쿼리 `gonjiam-manifest.json?v=2`.
 - **현황 탭 맨 아래 `주간 수급보고` 카드(`#reportHistCard`) 확대** (돌고래·`?mode=s`·곤지암 공통, 위치는 그대로): 납작한 한 줄 배너 → **2줄 카드형**(패딩 `16px 18px`, 라운드 18px, 그림자 강화, border-left 5px 유지). 왼쪽 `📊` 25px(48px 사각), 제목 `주간 수급보고` 16px 굵게, 아래 줄 `51주차 · 일평균 64.7드럼` 14px 굵게(브랜드 색), 오른쪽 **`지난 보고 ›`** 칩(40px 터치 영역). `font-large` 모드에서는 제목 18px · 수치 16px · 칩 15px(44px)로 한 번 더 확대.
 - **`font-large`(큰 글씨) 모드 탱크 재고 7열 한 줄 복원**: v0.1.39에서 4열로 바꿨던 `.font-large .tank-grid`를 원래대로 **`grid-template-columns: repeat(7, minmax(0, 1fr))`** 7열 한 줄로 되돌렸다. 탱크번호 12.5px · 라벨 `clamp(10.5px, 3vw, 13px)` · `%` 12.5px · 리터 `clamp(11px, 3.1vw, 13px)` · 막대 max-width 36px(높이 104px)로 390px 한 줄 안에서 깨지지 않게 보통 모드와 같거나 살짝 여유 있게 조정. 막대 그래픽 이외의 상단 유종 합계 칩 · 오피넷 주변 유가 · 국제유가 신호 · 주간 수급보고 카드 · 주문·입금 계산기 · 손익·지출 · PIN 패드 · 하단 탭 · 튜토리얼 큰 글씨는 그대로 유지.
-- **캐시**: `APP_VERSION = 'v0.1.41'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.41'`, 쿼리 버전 `styles.css?v=41` · `app.js?v=46` (`index.html`·`gonjiam.html`), `sw.js` APP_SHELL에 maskable 192 아이콘 추가.
+- **캐시**: `APP_VERSION = 'v0.1.41'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.41'`, 쿼리 버전 `styles.css?v=41` · `app.js?v=47` (`index.html`·`gonjiam.html`), `sw.js` APP_SHELL에 maskable 192 아이콘 추가.
 - **고정**: `data/live.json` 무수정.
 
 ### v0.1.40 업데이트 (2026-12-25) — 📊 곤지암 11월 수급보고 재고보정 정밀 손익 · 51주차 수급보고 연동
