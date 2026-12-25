@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.43';
+  var APP_VERSION = 'v0.1.44';
+  /* v0.1.44: 👆 손익·지출 생체인증 자동 호출 — Face ID · 지문을 한 번 등록해 두면 `손익·지출` 탭을 누르는
+     사용자 제스처 안에서 곧바로 WebAuthn(credentials.get) 프롬프트를 자동으로 1회 띄워, 버튼을 따로 누르지
+     않아도 잠금이 풀린다. 취소·실패·미지원이면 조용히 기존 「Face ID · 지문으로 열기」 버튼 + 4자리 PIN 패드
+     폴백. 앱 복귀(visibilitychange) 직후에는 제스처가 없으므로 자동 호출하지 않는다. */
   /* v0.1.43: 🔄 돌고래 ↔ 곤지암 전환 — 대표님 본 앱(index.html) · 안소현님 보기(?mode=s) 상단 헤더 오른쪽에
      `돌고래 | 곤지암` 세그먼트 스위처. 곤지암 선택 시 돌고래 상태와 분리된 곤지암 업장(gonjiam) 데이터를
      그대로 렌더링하고(POS 손익·전쟁지원금 숨김, 곤지암 유류 차익·간이 손익·51주차 수급보고), 튜토리얼은 띄우지 않는다.
@@ -1110,7 +1114,12 @@
     else window.scrollTo(0, 0);
   }
   document.querySelectorAll('.nav-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () { activateTab(btn.dataset.tab); });
+    btn.addEventListener('click', function () {
+      var tab = btn.dataset.tab;
+      activateTab(tab);
+      /* v0.1.44: `손익·지출` 탭 클릭 → 잠금 게이트를 띄우는 같은 사용자 제스처 안에서 생체인증 자동 호출(등록 기기만) */
+      if (tab === 'profit') pnlBioAutoUnlock();
+    });
   });
 
   /* ------------------------------------------------------------------ */
@@ -4402,6 +4411,8 @@
   /* ------------------------------------------------------------------ */
   var PNL_BIO_STORAGE_KEY = isGonjiamMode() ? 'ksj_gonjiam_pnl_bio_v1' : 'ksj_pnl_bio_v1';
   var pnlBio = { supported: null, busy: false };
+  /* v0.1.44: 자동 호출 중복 방지 플래그 — 탭 클릭 한 번에 최대 1회만 credentials.get */
+  var pnlBioAutoInFlight = false;
 
   function pnlB64UrlEncode(bytes) {
     var s = '';
@@ -4522,21 +4533,42 @@
     toast('생체인증 잠금 해제를 해제했어요');
   }
 
-  function pnlBioUnlock() {
+  /* v0.1.44: `손익·지출` 탭 클릭(user gesture) 안에서 즉시 호출 — PIN 설정 · 생체인증 등록 · 지원 · 잠금 상태일 때만 */
+  function pnlBioAutoEligible() {
+    if (pnlBioAutoInFlight || pnlBio.busy) return false;
+    if (pnlPinUnlocked || !pnlPinHas() || !pnlBioHas()) return false;
+    if (pnlBio.supported !== true || pnlGate.step !== 'lock') return false;
+    return true;
+  }
+  function pnlBioAutoUnlock() {
+    if (!pnlBioAutoEligible()) return false;
+    pnlBioAutoInFlight = true;
+    pnlBioUnlock({ auto: true });
+    return true;
+  }
+
+  function pnlBioUnlock(opts) {
+    var auto = !!(opts && opts.auto === true);
     var rec = pnlBioRead();
-    if (!rec || pnlBio.busy) return;
+    if (!rec || pnlBio.busy) { if (auto) pnlBioAutoInFlight = false; return; }
     if (pnlBio.supported !== true) {
+      if (auto) { pnlBioAutoInFlight = false; return; } /* 자동 호출은 조용히 — PIN 패드만 남긴다 */
       pnlGate.msg = '이 기기에서는 생체인증을 쓸 수 없어요. 아래 4자리 숫자로 입력해 주세요.';
       pnlGateRender();
       return;
     }
     var allowId;
     try { allowId = pnlB64UrlDecode(rec.credId); }
-    catch (err) { pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.'; pnlGateRender(); return; }
+    catch (err) {
+      if (auto) { pnlBioAutoInFlight = false; return; }
+      pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGateRender();
+      return;
+    }
     pnlBio.busy = true;
     pnlGate.msg = '';
     pnlGateRender();
-    var opts = {
+    var optsGet = {
       publicKey: {
         challenge: pnlBioRandom(32),
         allowCredentials: [{ id: allowId, type: 'public-key', transports: ['internal'] }],
@@ -4545,14 +4577,22 @@
       }
     };
     var p;
-    try { p = navigator.credentials.get(opts); }
-    catch (err) { pnlBio.busy = false; pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.'; pnlGateRender(); return; }
+    try { p = navigator.credentials.get(optsGet); }
+    catch (err) {
+      pnlBio.busy = false;
+      pnlBioAutoInFlight = false;
+      if (auto) { pnlGate.msg = ''; pnlGateRender(); return; }
+      pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGateRender();
+      return;
+    }
     p.then(function (cred) {
       pnlBio.busy = false;
+      pnlBioAutoInFlight = false;
       var ok = false;
       try { ok = !!(cred && cred.rawId && pnlB64UrlEncode(new Uint8Array(cred.rawId)) === rec.credId); } catch (err) { ok = false; }
       if (!ok) {
-        pnlGate.msg = '생체인증을 확인하지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+        pnlGate.msg = auto ? '' : '생체인증을 확인하지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
         pnlGateRender();
         return;
       }
@@ -4566,9 +4606,15 @@
       toast('Face ID · 지문으로 열었어요');
     }).catch(function (err) {
       pnlBio.busy = false;
-      var name = (err && err.name) || '';
-      if (name === 'NotAllowedError' || name === 'AbortError') pnlGate.msg = '생체인증이 취소됐어요. 아래 4자리 숫자로 입력해 주세요.';
-      else pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlBioAutoInFlight = false;
+      if (auto) {
+        /* v0.1.44: 자동 호출의 취소·실패는 조용히 — 「Face ID · 지문으로 열기」 버튼 + 4자리 PIN 패드 그대로 */
+        pnlGate.msg = '';
+      } else {
+        var name = (err && err.name) || '';
+        if (name === 'NotAllowedError' || name === 'AbortError') pnlGate.msg = '생체인증이 취소됐어요. 아래 4자리 숫자로 입력해 주세요.';
+        else pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      }
       pnlGateRender();
     });
   }

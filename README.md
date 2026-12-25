@@ -108,6 +108,16 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.44 업데이트 (2026-12-25) — 👆 손익·지출 생체인증(Face ID · 지문) 자동 호출
+
+- **적용 대상**: `index.html`, `index.html?mode=s`, `gonjiam.html` 공통(`?mode=ops`는 손익 탭 자체가 없어 변경 없음).
+- **동작**: 손익·지출 생체인증을 한 번 등록해 둔 기기에서는 이제 `손익·지출` 탭을 누르기만 하면 **별도 버튼 클릭 없이 WebAuthn(Face ID · 지문) 프롬프트가 자동으로 1회** 뜬다. 확인되면 즉시 잠금이 풀리고 손익 화면이 열린다.
+- **구현**: 하단 탭 버튼(`.nav-btn[data-tab="profit"]`) 클릭 핸들러 안에서 `activateTab('profit')`(잠금 게이트 `#pnlPinGate` 표시)에 이어 **같은 사용자 제스처 안에서 동기적으로** `pnlBioAutoUnlock()` → `pnlBioUnlock({ auto: true })` → `navigator.credentials.get(...)`를 호출한다(iOS Safari/PWA·Android Chrome의 user gesture 제한 회피). `pnlBioAutoInFlight` 플래그 + `pnlBio.busy`로 **탭 클릭 한 번에 최대 1회**만 호출하며, 렌더·프라미스 콜백에서 재호출하지 않아 무한 루프가 없다.
+- **호출 조건**: PIN 설정(`ksj_pnl_pin_v1` / `ksj_gonjiam_pnl_pin_v1`) + 생체인증 등록(`ksj_pnl_bio_v1` / `ksj_gonjiam_pnl_bio_v1`) + 플랫폼 인증 지원(`pnlBio.supported === true`) + 잠금 상태(`pnlGate.step === 'lock'`)일 때만. 미등록 기기에서는 자동 호출이 없다.
+- **조용한 폴백**: 자동 호출이 취소·실패(`NotAllowedError` · `AbortError` · `TimeoutError` · 검증 불일치 · 미지원)하면 에러 문구를 띄우지 않고 기존 **「Face ID · 지문으로 열기」 버튼(`#pnlPinBioBtn`) + 4자리 PIN 숫자 패드**를 그대로 남겨 언제든 재시도·PIN 해제가 가능하다. 「Face ID · 지문으로 열기」 버튼을 직접 누를 때는 기존처럼 한 줄 안내 후 PIN 폴백.
+- **탭 재클릭·지점 전환·앱 복귀**: 다른 탭으로 나갔다가 `손익·지출` 탭을 다시 누를 때, 지점 전환(`돌고래` ↔ `곤지암`)으로 재잠금된 뒤 `손익·지출` 탭을 다시 누를 때 자동 호출이 1회 시도된다. `visibilitychange`로 앱에 복귀하면 기존대로 자동 재잠금되고(게이트 표시) **제스처가 없으므로 자동 호출하지 않는다** — 복귀 후 사용자가 `손익·지출` 탭(또는 열기 버튼)을 누르면 자동 실행.
+- **캐시**: `APP_VERSION = 'v0.1.44'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.44'`, 쿼리 버전 `app.js?v=51` (`index.html`·`gonjiam.html`·`sw.js` APP_SHELL). `styles.css?v=45` · `data/live.json` 무수정.
+
 ### v0.1.43 업데이트 (2026-12-25) — 🔄 돌고래 ↔ 곤지암 전환 (대표님 앱 · 안소현님 보기 헤더 오른쪽 스위처)
 
 - **위치·대상**: `index.html`(대표님 본 앱)과 `index.html?mode=s`(안소현님 보기)의 상단 딥그린 헤더 **오른쪽 위**(온라인 표시 옆)에 컴팩트한 2버튼 세그먼트 스위처 `돌고래 | 곤지암`(`#stationSwitch`)을 두었다. 선택된 지점은 S-OIL 노란색(`#F5B800`)으로 강조된다. `gonjiam.html`·`gonjiam.html?mode=ops`에는 스위처 마크업 자체가 없어 기존 곤지암 단일 전용 동작이 그대로다(어머님·동생분 화면 무영향).
