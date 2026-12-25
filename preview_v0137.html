@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>v0.1.37 검수용 임시 미리보기</title>
+<style>
+html,body{margin:0;padding:0;background:#7a7a7a;}
+iframe{display:block;position:absolute;top:0;width:390px;height:844px;border:0;background:#fff;}
+#f1{left:0}#f2{left:400px}#f3{left:800px}
+</style></head>
+<body>
+<iframe id="f1" src="./index.html?t=v0137a" title="돌고래 390x844"></iframe>
+<iframe id="f2" src="./index.html?mode=s&amp;t=v0137b" title="안소현 ?mode=s 390x844"></iframe>
+<iframe id="f3" src="./gonjiam.html?t=v0137c" title="곤지암 390x844"></iframe>
+<script>
+function scrollCard(fr){
+  try{
+    var d=fr.contentDocument; if(!d) return;
+    var el=d.getElementById('marketSignalCard');
+    if(el && !el.hidden){ el.scrollIntoView({block:'center'}); }
+  }catch(e){}
+}
+['f1','f2','f3'].forEach(function(id){
+  var fr=document.getElementById(id);
+  fr.addEventListener('load', function(){ setTimeout(function(){ scrollCard(fr); }, 1400); });
+});
+</script>
+</body></html>
