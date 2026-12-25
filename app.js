@@ -410,6 +410,7 @@
       profitMode: 'pos',
       profit: null,
       simplePnl: { margin: 0, cardFee: 0, other: 0 },
+      monthlyPnL: [],
       recentOrders: []
     };
   }
@@ -806,6 +807,50 @@
       applied = true;
     }
 
+    // v0.1.39: 곤지암 월별 오피넷 약식 유류 차익 + e-Biz 입금 장려금 (live.json gonjiam.monthlyPnL)
+    if (Array.isArray(live.monthlyPnL)) {
+      store.monthlyPnL = live.monthlyPnL.filter(function (m) {
+        return m && /^\d{4}-\d{2}$/.test(String(m.key || ''));
+      }).map(function (m) {
+        var fuels = Array.isArray(m.fuels) ? m.fuels.filter(function (f) { return f && f.label != null; }).map(function (f) {
+          return {
+            fuel: f.fuel || 'diesel',
+            label: String(f.label),
+            volume: Number(f.volume) || 0,
+            price: Number(f.price) || 0,
+            estRevenue: Number(f.estRevenue) || 0,
+            margin: Number(f.margin) || 0
+          };
+        }) : [];
+        var inc = (m.incentives && typeof m.incentives === 'object') ? m.incentives : null;
+        return {
+          key: String(m.key),
+          monthLabel: m.monthLabel != null ? String(m.monthLabel) : String(m.key),
+          shortLabel: m.shortLabel != null ? String(m.shortLabel) : String(m.key),
+          basis: m.basis != null ? String(m.basis) : '',
+          updated: m.updated != null ? String(m.updated) : '',
+          volume: m.volume != null ? Number(m.volume) : null,
+          estRevenue: m.estRevenue != null ? Number(m.estRevenue) : null,
+          purchaseTotal: m.purchaseTotal != null ? Number(m.purchaseTotal) : null,
+          purchaseSupply: m.purchaseSupply != null ? Number(m.purchaseSupply) : null,
+          purchaseVat: m.purchaseVat != null ? Number(m.purchaseVat) : null,
+          marginTotal: m.marginTotal != null ? Number(m.marginTotal) : null,
+          marginPerLiter: m.marginPerLiter != null ? Number(m.marginPerLiter) : null,
+          marginSupply: m.marginSupply != null ? Number(m.marginSupply) : null,
+          fuels: fuels,
+          incentives: inc ? {
+            note: inc.note != null ? String(inc.note) : '',
+            total: Number(inc.total) || 0,
+            items: Array.isArray(inc.items) ? inc.items.filter(function (it) { return it && it.name != null; }).map(function (it) {
+              return { name: String(it.name), amount: Number(it.amount) || 0 };
+            }) : []
+          } : null,
+          footnote: m.footnote != null ? String(m.footnote) : ''
+        };
+      });
+      applied = true;
+    }
+
     if (live.syncedAt) store.syncedAt = String(live.syncedAt);
     store.mode = 'live';
     return applied;
@@ -955,6 +1000,8 @@
     name = TAB_ALIASES[name] || name || '';
     // v0.1.34: 보관증 탭이 숨겨진 동안 ?tab=voucher 는 현황 탭으로 안전하게 폴백
     if (name === 'voucher' && !VOUCHER_TAB_ENABLED) return 'status';
+    // v0.1.39: 곤지암 동생분 전용 보기(?mode=ops)는 손익·지출 탭을 쓰지 않는다 → 현황으로 폴백
+    if (name === 'profit' && isGonjiamOpsMode()) return 'status';
     return name;
   }
 
@@ -1605,9 +1652,94 @@
     }
   }
 
+  /* v0.1.39: 곤지암 월별 오피넷 약식 유류 차익 카드 — data/live.json gonjiam.monthlyPnL 의 최신 월.
+     순수 유류 차익(오피넷 약식) 아래에 e-Biz 입금 장려금(판매장려금·경쟁력강화 지원장려금)을 별도 항목으로 더한다. */
+  function renderGonjiamMonthlyPnl(store) {
+    var card = $('gonjiamMonthlyPnlCard');
+    if (!card) return;
+    if (!isGonjiamMode()) { card.hidden = true; return; }
+    store = store || activeStore();
+    var list = Array.isArray(store.monthlyPnL) ? store.monthlyPnL.filter(function (m) {
+      return m && /^\d{4}-\d{2}$/.test(String(m.key || '')) && m.marginTotal != null;
+    }) : [];
+    list.sort(function (a, b) { return a.key < b.key ? 1 : a.key > b.key ? -1 : 0; });
+    var m = list[0];
+    if (!m) { card.hidden = true; return; }
+    card.hidden = false;
+
+    var marginTotal = Number(m.marginTotal) || 0;
+    var supply = Number(m.marginSupply) || 0;
+    var inc = m.incentives && typeof m.incentives === 'object' ? m.incentives : null;
+    var incItems = inc && Array.isArray(inc.items) ? inc.items : [];
+    var incTotal = inc ? (Number(inc.total) || 0) : 0;
+    var combined = supply + incTotal;
+
+    $('gmpTitle').textContent = '📊 ' + (m.monthLabel || (m.key + ' 유류 차익'));
+    var subParts = [];
+    if (m.basis) subParts.push(m.basis);
+    if (m.volume != null) subParts.push('e-Biz 출하 ' + fmt(m.volume) + 'L 기준');
+    $('gmpSub').textContent = subParts.join(' · ');
+    if ($('gmpTag')) $('gmpTag').textContent = '오피넷 약식';
+
+    var hero = $('gmpMargin');
+    hero.innerHTML = (marginTotal < 0 ? '−' : '') + fmt(Math.abs(marginTotal)) + '<span class="unit">원</span>';
+    hero.classList.toggle('is-negative', marginTotal < 0);
+    var sub = [];
+    if (m.marginPerLiter != null) sub.push('평균 ' + Number(m.marginPerLiter).toFixed(2) + '원/L');
+    sub.push('공급가 기준 ' + fmtSigned(supply) + '원');
+    $('gmpMarginSub').textContent = sub.join(' · ');
+
+    $('gmpRevenue').textContent = m.estRevenue != null ? fmt(m.estRevenue) + '원' : '—';
+    $('gmpPurchase').textContent = m.purchaseTotal != null ? fmt(m.purchaseTotal) + '원' : '—';
+    $('gmpVolume').textContent = m.volume != null ? fmt(m.volume) + ' L' : '—';
+    $('gmpSupplyMargin').textContent = m.marginSupply != null ? fmt(m.marginSupply) + '원' : '—';
+
+    var fuelsEl = $('gmpFuels');
+    if (fuelsEl) {
+      fuelsEl.innerHTML = (m.fuels || []).map(function (f) {
+        var fu = FUELS[f.fuel] || FUELS.diesel;
+        var amt = Number(f.margin) || 0;
+        return '<div class="gmp-fuel">' +
+          '<div class="gmp-fuel-top">' +
+            '<span class="gmp-fuel-name"><span class="fuel-dot ' + fu.className + '"></span>' + esc(f.label) + '</span>' +
+            '<strong class="gmp-fuel-margin ' + (amt >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(amt) + '원</strong>' +
+          '</div>' +
+          '<div class="gmp-fuel-sub">' + fmt(f.volume) + ' L × ' + fmt(f.price) + '원/L</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    var incSection = $('gmpIncSection');
+    var incEl = $('gmpIncentives');
+    var showInc = !!(inc && incItems.length);
+    if (incSection) incSection.hidden = !showInc;
+    if (incEl && showInc) {
+      incEl.innerHTML = incItems.map(function (it) {
+        return '<div class="gmp-inc-row"><span>' + esc(it.name) + '</span><strong>+' + fmt(it.amount) + '원</strong></div>';
+      }).join('');
+    }
+    if ($('gmpIncTotal')) $('gmpIncTotal').textContent = '+' + fmt(incTotal) + '원';
+    var combinedBox = document.querySelector('#gonjiamMonthlyPnlCard .gmp-combined');
+    if (combinedBox) combinedBox.hidden = !showInc;
+    if ($('gmpCombined')) $('gmpCombined').textContent = fmt(combined) + '원';
+    if ($('gmpCombinedFormula')) {
+      $('gmpCombinedFormula').textContent = '유류 차익(공급가) ' + fmt(supply) + '원 + 장려금 ' + fmt(incTotal) + '원';
+    }
+    var fnEl = $('gmpFootnote');
+    if (fnEl) {
+      var fn = m.footnote || '';
+      if (inc && inc.note) fn += (fn ? ' · ' : '') + inc.note;
+      fnEl.textContent = fn;
+    }
+  }
+
   function renderProfit(store) {
     store = store || activeStore();
-    if (isGonjiamMode()) { renderGonjiamPnl(store); return; }
+    if (isGonjiamMode()) {
+      if (!isGonjiamOpsMode()) renderGonjiamPnl(store);
+      renderGonjiamMonthlyPnl(store);
+      return;
+    }
     var list = monthlyListFor(store);
     var idx = pickProfitMonthIndex(list);
     var m = idx >= 0 ? list[idx] : null;
@@ -4283,10 +4415,92 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* v0.1.39: 곤지암 동생분 전용 보기 (?mode=ops) — 손익·지출 탭 차단      */
+  /*   - ?mode=ops 로 한 번 열면 ksj_gonjiam_ops_mode='1' 저장, ?mode=owner 로 해제 */
+  /*   - 하단 3탭(현황·주문·입장·설정), 손익·지출 탭·손익 비밀번호 카드 숨김   */
+  /* ------------------------------------------------------------------ */
+  var GONJIAM_OPS_KEY = 'ksj_gonjiam_ops_mode';
+  var gonjiamOps = false;
+  function initGonjiamOpsMode() {
+    if (!isGonjiamMode()) { gonjiamOps = false; return; }
+    try {
+      var qm = new URLSearchParams(location.search).get('mode');
+      if (qm === 'ops') localStorage.setItem(GONJIAM_OPS_KEY, '1');
+      else if (qm === 'owner') localStorage.removeItem(GONJIAM_OPS_KEY);
+      gonjiamOps = localStorage.getItem(GONJIAM_OPS_KEY) === '1';
+    } catch (err) { gonjiamOps = false; }
+  }
+  function isGonjiamOpsMode() { return isGonjiamMode() && gonjiamOps; }
+  function applyGonjiamOpsUi() {
+    if (!isGonjiamOpsMode()) return;
+    document.body.classList.add('gonjiam-ops');
+    // 하단 탭: 손익·지출 제거 → 3탭 균등
+    var pBtn = document.querySelector('.nav-btn[data-tab="profit"]');
+    if (pBtn && pBtn.parentNode) pBtn.parentNode.removeChild(pBtn);
+    var nav = document.querySelector('.bottom-nav');
+    if (nav) { nav.classList.remove('nav-4'); nav.classList.add('nav-3'); }
+    // 손익·지출 탭 숨김
+    var panel = $('tab-profit');
+    if (panel) { panel.classList.remove('active'); panel.hidden = true; }
+    // 설정 탭의 손익 비밀번호 카드 · 변경 모달 제거
+    var pinCard = $('pnlPinCard');
+    if (pinCard && pinCard.parentNode) pinCard.parentNode.removeChild(pinCard);
+    var pinModal = $('pnlPinModal');
+    if (pinModal && pinModal.parentNode) pinModal.parentNode.removeChild(pinModal);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.39: 곤지암 화면 글자 크기 (큰 글씨 기본 · 동생분 보기는 보통)     */
+  /*   - 선택값은 곤지암 전용 키 ksj_gonjiam_font_mode_v1 에 저장            */
+  /* ------------------------------------------------------------------ */
+  var FONT_MODE_KEY = 'ksj_gonjiam_font_mode_v1';
+  function fontModeRead() {
+    try {
+      var v = localStorage.getItem(FONT_MODE_KEY);
+      if (v === 'large' || v === 'normal') return v;
+    } catch (err) { /* ignore */ }
+    if (!isGonjiamMode()) return 'normal';
+    return isGonjiamOpsMode() ? 'normal' : 'large';
+  }
+  function applyFontMode() {
+    var mode = isGonjiamMode() ? fontModeRead() : 'normal';
+    var on = mode === 'large';
+    document.documentElement.classList.toggle('font-large', on);
+    if (document.body) document.body.classList.toggle('font-large', on);
+    var seg = $('fontSizeSeg');
+    if (seg) {
+      Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+        var active = b.getAttribute('data-font-size') === mode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    var tag = $('fontSizeTag');
+    if (tag) tag.textContent = on ? '큰 글씨' : '보통';
+  }
+  function initFontMode() {
+    var seg = $('fontSizeSeg');
+    if (seg) {
+      seg.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-font-size]') : null;
+        if (!btn) return;
+        var v = btn.getAttribute('data-font-size');
+        if (v !== 'large' && v !== 'normal') return;
+        try { localStorage.setItem(FONT_MODE_KEY, v); } catch (err) { /* ignore */ }
+        applyFontMode();
+        toast(v === 'large' ? '큰 글씨로 바꿨어요' : '보통 글씨로 바꿨어요');
+      });
+    }
+    applyFontMode();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
+  initGonjiamOpsMode();
   initViewMode();
   applyVoucherUiFlag();
+  applyGonjiamOpsUi();
   applyViewModeDom();
   applyTheme();
   updateNet();
@@ -4294,6 +4508,7 @@
   renderStore();
   if (VOUCHER_TAB_ENABLED) { loadVoucherToken(); renderVoucherTab(); }
   initPnlPin();
+  initFontMode();
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
   syncLive(false);
