@@ -171,16 +171,20 @@
     }
     details.qa summary {
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       font-size: 17px;
       font-weight: 800;
       line-height: 1.45;
       list-style: none;
     }
     details.qa summary::-webkit-details-marker { display: none; }
-    details.qa summary::after { content: "＋"; float: right; color: var(--brand); font-weight: 800; margin-left: 8px; }
+    details.qa summary::after { content: "＋"; flex: 0 0 auto; color: var(--brand); font-weight: 800; }
     details.qa[open] summary::after { content: "−"; }
     details.qa p { margin: 9px 0 0; font-size: 16px; line-height: 1.68; color: var(--text); }
-    .open-card { text-align: center; background: var(--brand); color: #fff; }
+    section.card.open-card { text-align: center; background: var(--brand); color: #fff; }
     .open-card h2 { color: #fff; }
     .open-card p { margin: 4px 0 16px; font-size: 16px; color: rgba(255, 255, 255, .88); line-height: 1.6; }
     .open-btn {
