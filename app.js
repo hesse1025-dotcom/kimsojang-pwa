@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.42';
+  var APP_VERSION = 'v0.1.43';
+  /* v0.1.43: 🔄 돌고래 ↔ 곤지암 전환 — 대표님 본 앱(index.html) · 안소현님 보기(?mode=s) 상단 헤더 오른쪽에
+     `돌고래 | 곤지암` 세그먼트 스위처. 곤지암 선택 시 돌고래 상태와 분리된 곤지암 업장(gonjiam) 데이터를
+     그대로 렌더링하고(POS 손익·전쟁지원금 숨김, 곤지암 유류 차익·간이 손익·51주차 수급보고), 튜토리얼은 띄우지 않는다.
+     선택값은 localStorage 'ksj_owner_active_station_v1' 에 기억(기본 dolgorae). gonjiam.html·?mode=ops 는 스위처 없음. */
   /* v0.1.41: 📱 삼성 갤럭시(안드로이드) 설치 안내 — 튜토리얼 1단계·매뉴얼을 크롬(⋮ → 홈 화면에 추가/앱 설치)·삼성 인터넷(≡ → 현재 페이지 추가 → 홈 화면) 기준으로 교체,
      beforeinstallprompt 가 잡히면 1단계에 「📲 홈 화면에 바로 설치하기」 원터치 버튼 노출, gonjiam-manifest 아이콘(maskable 192 추가)·쿼리 버전 갱신 */
   /* v0.1.39: 🔒 손익·지출 4자리 PIN 잠금 — 돌고래·안소현(?mode=s)·곤지암 모두 적용. 각 기기에서 최초 직접 설정,
@@ -484,12 +488,32 @@
 
   var state = loadState();
 
+  /* v0.1.43: 지점 전환 기억값(대표님 앱 · ?mode=s 전용) — 기본 돌고래주유소, 곤지암을 고르면 새로고침해도 유지 */
+  var STATION_PREF_KEY = 'ksj_owner_active_station_v1';
+  if (!isGonjiamMode()) {
+    try {
+      var savedStation = localStorage.getItem(STATION_PREF_KEY);
+      if ((savedStation === 'dolgorae' || savedStation === 'gonjiam') && state.stores.some(function (s) { return s.id === savedStation; })) {
+        state.activeStoreId = savedStation;
+      }
+    } catch (err) { /* ignore */ }
+  }
+
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* 저장 공간 부족 등 무시 */ }
   }
 
   function activeStore() {
     return state.stores.filter(function (s) { return s.id === state.activeStoreId; })[0] || state.stores[0];
+  }
+
+  /* v0.1.43: 현재 보고 있는 지점 — gonjiam.html(STATION_LOCK) 이거나 곤지암 업장이 활성일 때 곤지암 */
+  function currentStationId() {
+    var s = activeStore();
+    return (s && s.id === 'gonjiam') ? 'gonjiam' : 'dolgorae';
+  }
+  function isGonjiamStation() {
+    return isGonjiamMode() || currentStationId() === 'gonjiam';
   }
 
   function defaultExpensesFor(store) {
@@ -1700,7 +1724,7 @@
   function renderGonjiamMonthlyPnl(store) {
     var card = $('gonjiamMonthlyPnlCard');
     if (!card) return;
-    if (!isGonjiamMode()) { card.hidden = true; return; }
+    if (!isGonjiamStation()) { card.hidden = true; return; }
     store = store || activeStore();
     var list = Array.isArray(store.monthlyPnL) ? store.monthlyPnL.filter(function (m) {
       return m && /^\d{4}-\d{2}$/.test(String(m.key || '')) && m.marginTotal != null;
@@ -1789,7 +1813,8 @@
 
   function renderProfit(store) {
     store = store || activeStore();
-    if (isGonjiamMode()) {
+    if (isGonjiamStation()) {
+      // v0.1.43: 곤지암 업장이 활성이면(gonjiam.html · 대표님 앱 스위처 · ?mode=s 스위처) 돌고래 POS 손익 대신 곤지암 손익 카드
       if (!isGonjiamOpsMode()) renderGonjiamPnl(store);
       renderGonjiamMonthlyPnl(store);
       return;
@@ -2011,10 +2036,66 @@
     var target = state.stores.filter(function (s) { return s.id === id; })[0];
     if (!target) return;
     state.activeStoreId = id;
+    // v0.1.43: 업장 시트에서 기본 두 지점을 고를 때도 헤더 스위처 기억값을 맞춘다 (다른 업장은 기억값 해제)
+    try {
+      if (id === 'dolgorae' || id === 'gonjiam') localStorage.setItem(STATION_PREF_KEY, id);
+      else localStorage.removeItem(STATION_PREF_KEY);
+    } catch (err) { /* ignore */ }
     saveState();
     renderStore();
+    syncReportNoticeModal();
+    pnlRelock();
     closeModal('storeSheet');
     toast(target.name + ' 업장으로 전환했어요');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.43: 돌고래 ↔ 곤지암 지점 전환 (index.html · ?mode=s 전용)        */
+  /*   - 곤지암 선택 시: 곤지암 업장 데이터(gonjiam 섹션) 렌더, 돌고래 POS 손익· */
+  /*     규칙 설정 숨김, 전쟁지원금 문구 숨김, 튜토리얼 미노출                  */
+  /*   - gonjiam.html(STATION_LOCK)은 기존 body.gonjiam-mode 그대로 유지       */
+  /* ------------------------------------------------------------------ */
+  var EXPENSE_FOOTNOTE_FULL = '순이익 = (유류 차익 + 판매장려금 − 카드수수료) ÷ 1.1 − 월 고정지출. 지출은 ÷1.1 하지 않고 그대로 차감해요.';
+  var EXPENSE_FOOTNOTE_SIMPLE = '순이익 = (유류 차익 · 기타 수익 − 카드수수료) ÷ 1.1 − 월 고정지출. 지출은 ÷1.1 하지 않고 그대로 차감해요.';
+
+  function applyStationUi() {
+    if (isGonjiamMode()) return;
+    var gon = currentStationId() === 'gonjiam';
+    if (document.body) document.body.classList.toggle('station-gonjiam', gon);
+    // 대표님 앱·?mode=s 에서 보여 줄 곤지암 카드는 손익 탭의 두 카드뿐 (설치 안내·글자 크기 카드는 gonjiam 전용 그대로 숨김)
+    ['gonjiamMonthlyPnlCard', 'gonjiamPnlCard'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.hidden = !gon;
+    });
+    var expFn = $('expenseFootnote');
+    if (expFn) expFn.textContent = (gon || isSimpleView()) ? EXPENSE_FOOTNOTE_SIMPLE : EXPENSE_FOOTNOTE_FULL;
+  }
+
+  function renderStationSwitch() {
+    var sw = $('stationSwitch');
+    if (!sw) return;
+    if (isGonjiamMode()) { sw.hidden = true; return; }
+    sw.hidden = false;
+    var cur = currentStationId();
+    Array.prototype.forEach.call(sw.querySelectorAll('button[data-station]'), function (b) {
+      var on = b.getAttribute('data-station') === cur;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setActiveStation(id) {
+    if (isGonjiamMode()) return;
+    if (id !== 'dolgorae' && id !== 'gonjiam') return;
+    if (!state.stores.some(function (s) { return s.id === id; })) return;
+    try { localStorage.setItem(STATION_PREF_KEY, id); } catch (err) { /* ignore */ }
+    if (state.activeStoreId === id) { renderStationSwitch(); return; }
+    state.activeStoreId = id;
+    saveState();
+    renderStore();
+    syncReportNoticeModal();
+    pnlRelock();
+    toast(id === 'gonjiam' ? '곤지암셀프로 전환했어요' : '돌고래주유소로 전환했어요');
   }
 
   function createTemplateStore(name, region, kind, template) {
@@ -2067,6 +2148,8 @@
   /* ------------------------------------------------------------------ */
   function renderStore() {
     var store = activeStore();
+    applyStationUi();
+    renderStationSwitch();
     document.title = (isGonjiamMode() ? '김소장 곤지암 · ' : '김소장 · ') + store.name;
     renderStoreBanner(store);
     if (!isGonjiamMode()) {
@@ -2102,6 +2185,15 @@
     renderStoreList();
     openModal('storeSheet');
   });
+
+  // v0.1.43: 상단 헤더 지점 전환 스위처 (돌고래 | 곤지암) — index.html · ?mode=s 에서만 노출
+  if ($('stationSwitch')) {
+    $('stationSwitch').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-station]') : null;
+      if (!b) return;
+      setActiveStation(b.getAttribute('data-station'));
+    });
+  }
   $('storeList').addEventListener('click', function (e) {
     var del = e.target.closest('[data-del-store]');
     if (del) {
@@ -2473,8 +2565,8 @@
 
   function renderServerBanners() {
     var store = activeStore();
-    if (isGonjiamMode()) {
-      // v0.1.36: 곤지암 전용 — 돌고래주유소 미입금 경고 배너·주문 확인 배너·팝업을 띄우지 않는다
+    if (isGonjiamStation()) {
+      // v0.1.36: 곤지암 전용(및 v0.1.43 곤지암 전환) — 돌고래주유소 미입금 경고 배너·주문 확인 배너·팝업을 띄우지 않는다
       if ($('unpaidAlertBanner')) $('unpaidAlertBanner').hidden = true;
       if ($('pendingOrderBanner')) $('pendingOrderBanner').hidden = true;
       return;
@@ -2638,7 +2730,7 @@
   function syncOrderModalWithState() {
     var modal = $('orderConfirmModal');
     if (!modal) return;
-    if (isGonjiamMode()) { if (!modal.hidden) closeModal('orderConfirmModal'); return; }   // v0.1.36: 곤지암 전용은 돌고래 주문 확인 팝업 금지
+    if (isGonjiamStation()) { if (!modal.hidden) closeModal('orderConfirmModal'); return; }   // v0.1.36: 곤지암 전용(및 v0.1.43 곤지암 전환)은 돌고래 주문 확인 팝업 금지
     var order = serverState.pendingOrder;
     var isPending = !!(order && order.status === 'pending');
     if (!isPending) {
@@ -2700,7 +2792,7 @@
     return out;
   }
   function reportHistoryList() {
-    if (isGonjiamMode()) {
+    if (isGonjiamStation()) {
       // v0.1.40: 곤지암은 data/live.json gonjiam.reportHistory 를 업장 상태에서 읽는다 (돌고래 Worker 와 분리)
       var gs = activeStore();
       var gl = (gs && Array.isArray(gs.reportHistory)) ? gs.reportHistory.slice() : [];
@@ -2714,7 +2806,7 @@
   function syncReportNoticeModal() {
     var modal = $('reportNoticeModal');
     renderReportHistoryCard();
-    if (isGonjiamMode()) {   // v0.1.36: 곤지암 전용 — 돌고래 주간 수급보고 팝업 금지
+    if (isGonjiamStation()) {   // v0.1.36: 곤지암 전용(및 v0.1.43 곤지암 전환) — 돌고래 주간 수급보고 팝업 금지
       if (modal && !modal.hidden) closeModal('reportNoticeModal');
       return;
     }
@@ -2817,7 +2909,7 @@
   function renderReportHistoryCard() {
     var card = $('reportHistCard');
     if (!card) return;
-    var isGon = isGonjiamMode();
+    var isGon = isGonjiamStation();
     var list = reportHistoryList();
     var goBtn = card.querySelector('.rhc-go');
     if (!list.length) {
@@ -2926,7 +3018,7 @@
     if (!card) return;
     var ms = state.marketSignal;
     if (!marketSignalHasContent(ms)) { card.hidden = true; return; }
-    var gon = isGonjiamMode();
+    var gon = isGonjiamStation();
     var sig = ms.signal === 'up' || ms.signal === 'down' ? ms.signal : 'hold';
     card.hidden = false;
     card.classList.remove('is-up', 'is-down', 'is-hold');
@@ -4922,7 +5014,7 @@
   fetchServerState().then(function () {
     try {
       var params = new URLSearchParams(location.search);
-      if (params.get('action') === 'order-confirm') {
+      if (params.get('action') === 'order-confirm' && !isGonjiamStation()) {
         activateTab('order');
         var po = serverState.pendingOrder;
         if (po && po.status === 'pending') {

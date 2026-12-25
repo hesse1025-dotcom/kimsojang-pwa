@@ -27,14 +27,14 @@
   <meta name="color-scheme" content="light only">
   <meta name="theme-color" content="#006B3F">
 
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 
-  <!-- 상단 브랜드 헤더 -->
+  <!-- 상단 브랜드 헤더 (v0.1.43: 오른쪽 위 돌고래 ↔ 곤지암 지점 전환 스위처 — index.html·?mode=s 전용, gonjiam.html에는 없음) -->
   <header class="app-header">
-    <div class="app-header-inner">
+    <div class="app-header-inner has-station-switch">
       <div class="brand">
         <img class="brand-icon" src="icons/header-avatar.png?v=1" alt="" width="42" height="42">
         <div class="brand-text">
@@ -42,9 +42,15 @@
           <p id="brandStoreName">돌고래주유소</p>
         </div>
       </div>
-      <div class="net-pill" id="netPill" role="status" aria-live="polite">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="netText">온라인</span>
+      <div class="header-tools">
+        <div class="net-pill" id="netPill" role="status" aria-live="polite">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="netText">온라인</span>
+        </div>
+        <div class="station-switch" id="stationSwitch" role="group" aria-label="지점 전환" hidden>
+          <button type="button" class="station-seg is-active" data-station="dolgorae" aria-pressed="true">돌고래</button>
+          <button type="button" class="station-seg" data-station="gonjiam" aria-pressed="false">곤지암</button>
+        </div>
       </div>
     </div>
   </header>
@@ -764,7 +770,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.40</span>
+            <span class="quiet" id="appVersion">v0.1.43</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -1128,6 +1134,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=49" defer></script>
+  <script src="app.js?v=50" defer></script>
 </body>
 </html>
