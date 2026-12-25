@@ -25,6 +25,8 @@ html,body{margin:0;padding:0;background:#7a7a7a;overflow:hidden;}
     var y = Number(q.get('y'));
     if (y > 0) setY(y);
   } catch (e) {}
+  var BIP = false;
+  try { BIP = new URLSearchParams(location.search).get('bip') === '1'; } catch (e) {}
   function inject() {
     try {
       var d = f.contentDocument;
@@ -34,6 +36,18 @@ html,body{margin:0;padding:0;background:#7a7a7a;overflow:hidden;}
       st.id = 'pv-noscroll';
       st.textContent = 'html::-webkit-scrollbar{display:none!important} html{scrollbar-width:none!important}';
       d.head.appendChild(st);
+      if (BIP && !d.__pvBip) {
+        d.__pvBip = true;
+        var w = f.contentWindow;
+        setTimeout(function () {
+          try {
+            var e = new w.Event('beforeinstallprompt');
+            e.prompt = function () { w.__prompted = true; };
+            e.userChoice = w.Promise.resolve({ outcome: 'accepted' });
+            w.dispatchEvent(e);
+          } catch (err) {}
+        }, 300);
+      }
     } catch (e) {}
   }
   f.addEventListener('load', inject);
