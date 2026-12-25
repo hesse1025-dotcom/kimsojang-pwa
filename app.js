@@ -4007,7 +4007,7 @@
   var GT_OWNER_STEPS = [
     {
       emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
-      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> → <strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> → <strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
+      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> →<br><strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> →<br><strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
     },
     {
       emoji: '🔤', title: '글자 크기 · 탱크 재고',
@@ -4025,7 +4025,7 @@
   var GT_OPS_STEPS = [
     {
       emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
-      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> → <strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> → <strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
+      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> →<br><strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> →<br><strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
     },
     {
       emoji: '⛽', title: '탱크 재고 · 오피넷 유가',
