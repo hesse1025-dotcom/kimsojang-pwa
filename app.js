@@ -1501,13 +1501,22 @@
     var card = $('intradaySalesCard');
     if (!card) return;
     var data = (store && (store.id === 'dolgorae' || store.id === 'gonjiam')) ? store.intradaySales : null;
-    if (!data || !(Number(data.total) > 0)) {
+    /* v0.1.55 수정: 돌고래 14:05 마감 직후 total=0 이 되자 카드가 통째로 사라지던 버그.
+       이제 baseAt(마감 시각)만 있으면 total 0 이어도 카드를 숨기지 않고 0.0 드럼 (0 L) + 「마감 직후 · 새 하루 집계 중」으로 표시한다.
+       (data 자체가 없거나 baseAt 이 비었을 때만 숨김) */
+    if (!data || !data.baseAt) {
       card.hidden = true;
       return;
     }
     card.hidden = false;
 
     var total = Math.max(0, Number(data.total) || 0);
+    var isReset = !(total > 0);   /* 마감 직후 새 하루 집계(0 L) */
+    var chip = $('intradayChip');
+    if (chip) {
+      chip.textContent = isReset ? '마감 직후 · 새 하루 집계 중' : '진행 중';
+      chip.classList.toggle('is-reset', isReset);
+    }
     var baseAt = data.baseAt || '';
     var asOf = data.asOf || '';
     var periodBits = [];
