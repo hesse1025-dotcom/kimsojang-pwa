@@ -14,6 +14,7 @@ f.addEventListener('load',function(){
   setTimeout(function(){
     try{
       var d=f.contentDocument, w=f.contentWindow;
+      try{ var st=d.createElement('style'); st.textContent='::-webkit-scrollbar{display:none}html{scrollbar-width:none}'; d.head.appendChild(st); d.documentElement.style.scrollbarWidth='none'; }catch(e){}
       if(sel){ var el=d.querySelector(sel); if(el) el.scrollIntoView({block:'start'}); }
       if(dy) w.scrollBy(0,dy);
     }catch(e){}
