@@ -2774,3 +2774,33 @@ html.font-large .order-reply { padding: 11px 13px; }
 html.font-large .order-reply-name { font-size: 15px; }
 html.font-large .order-reply-text { font-size: 18.5px; }
 html.font-large .orders-empty { font-size: 17.5px; }
+
+/* ==========================================================================
+   v0.1.60: 2026년 1~11월 월별 손익 추이 카드 (손익·지출 탭 최상단, 돌고래·곤지암 공용)
+   ========================================================================== */
+.pnl-hist-card { overflow: hidden; }
+.pnl-hist-nav { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.pnl-hist-select {
+  flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--text);
+  font-size: 17px; font-weight: 900; letter-spacing: -0.02em; text-align: center;
+  font-variant-numeric: tabular-nums; appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+.pnl-hist-hero { background: var(--brand-soft); border-radius: 16px; padding: 14px 15px; margin-bottom: 12px; }
+.pnl-hist-hero-label { display: block; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.pnl-hist-hero-label em { font-style: normal; font-weight: 600; }
+.pnl-hist-hero-num { display: block; margin: 2px 0 2px; font-size: 32px; font-weight: 900; letter-spacing: -0.03em; color: var(--brand-strong); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pnl-hist-hero-num.is-negative { color: var(--bad); }
+.pnl-hist-hero-num .unit { font-size: 17px; font-weight: 800; margin-left: 2px; }
+.pnl-hist-hero-sub { margin: 2px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.45; }
+.pnl-hist-bars { display: flex; align-items: stretch; gap: 5px; height: 112px; margin: 4px 0 14px; }
+.pnl-hist-bar { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.pnl-hist-bar-val { font-size: 9.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pnl-hist-bar-fill { width: 100%; max-width: 30px; border-radius: 6px 6px 3px 3px; background: rgba(0, 107, 63, .28); min-height: 4px; transition: background .15s; }
+.pnl-hist-bar.is-neg .pnl-hist-bar-fill { background: rgba(220, 38, 38, .30); }
+.pnl-hist-bar.is-active .pnl-hist-bar-fill { background: var(--brand); }
+.pnl-hist-bar.is-active.is-neg .pnl-hist-bar-fill { background: var(--bad); }
+.pnl-hist-bar-label { font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pnl-hist-bar.is-active .pnl-hist-bar-label { color: var(--text); font-weight: 900; }
+.pnl-hist-bar:active { transform: scale(.97); }
+.pnl-hist-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }

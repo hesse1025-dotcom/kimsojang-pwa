@@ -1,10 +1,10 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.59 (2026-12-26 하이레벨 10분 자동 조회 Worker v9 연동 — /api/hilevel/latest) */
+   캐시 v0.1.60 (2026-12-26 2026년 1~11월 월별 손익 추이 카드 — data/pnl_history_2026.json) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.59';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.60';
 var APP_SHELL = [
   './',
   './index.html',
@@ -17,8 +17,8 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=55',
-  './app.js?v=71',
+  './styles.css?v=56',
+  './app.js?v=72',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
@@ -70,9 +70,9 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
 
-  // 실시간 데이터(data/live.json): 절대 캐시하지 않고 항상 네트워크에서 직접 가져온다.
+  // 실시간 데이터(data/live.json) · 월별 손익 추이(data/pnl_history_2026.json): 절대 캐시하지 않고 항상 네트워크에서 직접 가져온다.
   // (network-only · 오프라인이면 실패를 그대로 돌려줘 앱이 마지막 동기화 값을 유지하게 한다)
-  if (/\/data\/live\.json$/.test(url.pathname)) {
+  if (/\/data\/(live|pnl_history_2026)\.json$/.test(url.pathname)) {
     event.respondWith(fetch(req, { cache: 'no-store' }));
     return;
   }
