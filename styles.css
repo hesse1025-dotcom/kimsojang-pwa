@@ -2043,6 +2043,43 @@ body.station-gonjiam #gonjiamPnlCard { display: block; }
   word-break: keep-all;
 }
 .gt-kakao-hint strong { color: var(--brand); font-weight: 800; }
+/* v0.1.55: 카톡 인앱 → Chrome 원터치 버튼 · 삼성 인터넷 푸시 알림 경고 */
+.gt-kakao-btn {
+  display: block;
+  margin: 4px 0 12px;
+  padding: 15px 14px;
+  border-radius: 14px;
+  background: var(--brand);
+  color: #fff;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-decoration: none;
+  word-break: keep-all;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .14);
+}
+.gt-kakao-btn:active { transform: translateY(1px); }
+.gt-kakao-warn { margin-bottom: 10px; text-align: center; font-weight: 800; }
+.gt-kakao-btn + .gt-kakao-sub { padding-left: 0; text-align: center; }
+.gt-samsung-box { border-color: #E0A800; }
+.gt-samsung-warn { display: inline-block; margin-top: 6px; font-size: 13.5px; font-weight: 800; color: var(--warn); }
+.push-samsung-note {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--yellow);
+  background: #FFF7DF;
+  color: #5A3E00;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.push-samsung-note p { margin: 0; }
+.push-samsung-note strong { font-weight: 800; }
+.push-chrome-btn { margin-top: 10px; text-decoration: none; }
+.push-samsung-line { color: var(--warn); font-weight: 800; }
 .gt-dots { display: flex; justify-content: center; gap: 7px; margin: 20px 0 16px; }
 .gt-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--track); transition: width .15s ease, background .15s ease; }
 .gt-dot.active { width: 22px; background: var(--brand); }
@@ -2576,6 +2613,9 @@ html.font-large .gt-kakao-head { font-size: 22px; }
 html.font-large .gt-kakao-line { font-size: 20.5px; }
 html.font-large .gt-kakao-sub { font-size: 17px; }
 html.font-large .gt-kakao-hint { font-size: 16.5px; }
+html.font-large .gt-kakao-btn { display: flex; align-items: center; justify-content: center; min-height: 62px; font-size: 21px; }
+html.font-large .gt-samsung-warn { font-size: 16px; }
+html.font-large .push-samsung-note { font-size: 17px; }
 html.font-large .gt-actions .gt-skip { min-width: 104px; font-size: 16px; }
 html.font-large .gt-actions .gt-next, html.font-large .gt-actions .gt-start { min-height: 58px; font-size: 20px; }
 html.font-large .gt-actions .gt-manual { min-height: 58px; font-size: 19px; }

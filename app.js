@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.54';
+  var APP_VERSION = 'v0.1.55';
+  /* v0.1.55: 🚀 카톡 인앱(안드로이드) → Chrome 자동 전환 · 삼성 인터넷 접속 안내
+     - 2026-12-26 확인: 삼성 갤럭시에서 삼성 인터넷으로 열면 Web Push 알림 권한이 멈추고, Chrome 으로 열면 즉시 정상 등록됨
+     - 카톡 인앱(안드로이드)은 index.html·gonjiam.html <head> 스크립트가 Chrome intent:// 로 1회 자동 전환(ext=1 · sessionStorage 가드),
+       앱 안에서도 막혔을 때를 위해 튜토리얼 노란 박스에 「🚀 Chrome으로 바로 열기」 버튼을 둔다(아이폰 카톡은 kakaotalk://web/openExternal 원터치 버튼)
+     - 삼성 인터넷(SamsungBrowser)이면 설정 탭 푸시 카드에 경고 한 줄 + 「🚀 Chrome으로 열기」 버튼, 튜토리얼 1단계에 안내 박스
+     - GT_OWNER_STEPS · GT_OPS_STEPS 1단계와 manual.html 은 「크롬 또는 삼성 인터넷」 → Chrome 권장(삼성 인터넷은 푸시 알림 미작동 주의)으로 수정 */
   /* v0.1.51: 🔔 푸시 알림 개방 — 설정 탭 제목을 `푸시 알림`으로 통일하고, 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도
      알림 켜기·테스트 알림을 쓸 수 있게 열었다. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로
      지점 태그를 붙여 저장(돌고래 화면·index.html 지점 스위처는 'dolgorae' 유지). 테스트 알림은 `POST /api/push/test { endpoint }`로
@@ -89,6 +95,36 @@
     kerosene: { label: '등유', className: 'fuel-kerosene' }
   };
   var FUEL_KEYS = ['diesel', 'gasoline', 'premium', 'kerosene'];
+
+  /* ------------------------------------------------------------------ */
+  /* v0.1.55: 브라우저 감지 — 카톡 인앱 · 안드로이드 · 삼성 인터넷          */
+  /* ------------------------------------------------------------------ */
+  var APP_UA = navigator.userAgent || '';
+  var isKakaoInApp = /KAKAOTALK/i.test(APP_UA);
+  var isAndroid = /Android/i.test(APP_UA);
+  var isSamsungBrowser = /SamsungBrowser/i.test(APP_UA);
+  /* 안드로이드 Chrome intent URL — 기본 브라우저가 삼성 인터넷이어도 package=com.android.chrome 로 Chrome 이 열린다.
+     URL 에 ext=1 을 붙여 Chrome 에서 다시 자동 전환되지 않게 한다(head 스크립트·버튼이 같은 규칙을 쓴다). */
+  function chromeIntentUrl() {
+    var search = '';
+    try {
+      var qs = new URLSearchParams(location.search || '');
+      qs.set('ext', '1');
+      search = '?' + qs.toString();
+    } catch (err) {
+      search = (location.search ? location.search + '&' : '?') + 'ext=1';
+    }
+    var scheme = (location.protocol || 'https:').replace(':', '');
+    return 'intent://' + location.host + location.pathname + search +
+      '#Intent;scheme=' + scheme + ';package=com.android.chrome;end';
+  }
+  /* 아이폰 카톡 — 자동 전환은 막힐 수 있어 원터치로 기본 브라우저(사파리)를 연다 */
+  function kakaoOpenExternalUrl() {
+    return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+  }
+  function htmlAttrEscape(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
 
   /* ------------------------------------------------------------------ */
   /* 유틸                                                                */
@@ -3481,7 +3517,10 @@
   function pushAppName() { return isGonjiamMode() ? '김소장 AI 곤지암' : '김소장 AI'; }
   var PUSH_HINT_TEXT = '주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.';
   function pushDefaultHintHtml() {
-    return '홈 화면에 추가한 ' + pushAppName() + ' 앱에서 <strong>알림 켜기</strong>를 누르면 ' + PUSH_HINT_TEXT;
+    var html = '홈 화면에 추가한 ' + pushAppName() + ' 앱에서 <strong>알림 켜기</strong>를 누르면 ' + PUSH_HINT_TEXT;
+    /* v0.1.55: 삼성 인터넷에서는 알림 권한이 멈추는 사례 확인 — 강조 한 줄 추가(원터치 버튼은 카드의 #pushSamsungNote) */
+    if (isSamsungBrowser) html += '<br><strong class="push-samsung-line">⚠️ 삼성 인터넷에서는 알림이 안 될 수 있어요. Chrome 앱에서 이 주소를 열어 추가해 주세요!</strong>';
+    return html;
   }
 
   function updatePushUI() {
@@ -3493,6 +3532,13 @@
     if (!status || !tag || !btn || !testBtn) return;
     btn.disabled = true;
     testBtn.disabled = true;
+    /* v0.1.55: 삼성 인터넷 접속이면 경고 + 「🚀 Chrome으로 열기」 intent 버튼을 보여 준다 */
+    var samNote = $('pushSamsungNote');
+    if (samNote) {
+      samNote.hidden = !isSamsungBrowser;
+      var samBtn = $('pushChromeBtn');
+      if (samBtn && isSamsungBrowser) samBtn.setAttribute('href', chromeIntentUrl());
+    }
     if (hint) hint.innerHTML = pushDefaultHintHtml();
     if (!pushState.supported) {
       status.textContent = '이 브라우저는 푸시 알림을 지원하지 않아요';
@@ -3523,7 +3569,7 @@
     } else if (pushState.permission === 'denied') {
       status.textContent = pushState.ios
         ? '알림 권한이 꺼져 있어요 · 아이폰 설정 → ' + pushAppName() + ' → 알림에서 켜 주세요'
-        : '알림 권한이 꺼져 있어요 · 갤럭시 설정 → 앱 → (크롬 또는 삼성 인터넷) → 알림을 허용해 주세요';
+        : '알림 권한이 꺼져 있어요 · 갤럭시 설정 → 앱 → Chrome → 알림을 허용해 주세요';
       tag.textContent = '권한 꺼짐';
       tag.className = 'tag tag-bad';
       btn.textContent = '알림 켜기';
@@ -3680,7 +3726,7 @@
         pushState.requesting = false;
         updatePushUI();
         if (phase === 'permission') {
-          setPushStatus('브라우저 알림 창이 뜨지 않아요. 갤럭시 설정 → 앱 → (크롬 또는 삼성 인터넷) → 알림을 허용해 주세요');
+          setPushStatus('브라우저 알림 창이 뜨지 않아요. 갤럭시 설정 → 앱 → Chrome → 알림을 허용해 주세요');
           toast('알림 창이 뜨지 않아요 · 갤럭시 알림 설정을 확인해 주세요');
         } else if (phase === 'subscribe') {
           setPushStatus('알림 등록 실패 (TimeoutError: ' + (PUSH_TIMEOUT_MS / 1000) + '초 응답 없음 · 권한 ' + pushState.permission + '): 다시 눌러 주세요');
@@ -4496,14 +4542,13 @@
   var gtStep = 0;
   var gtOps = false;
   var GT_STEPS = 4;
-  /* v0.1.42: 카카오톡 인앱 브라우저 감지 — 1단계에서 「다른 브라우저로 열기」 안내를 먼저 보여 준다 */
-  var isKakaoInApp = /KAKAOTALK/i.test(navigator.userAgent || '');
+  /* v0.1.42: 카카오톡 인앱 브라우저 감지(isKakaoInApp — v0.1.55에 상단 공통 감지로 이동) — 1단계에서 「다른 브라우저로 열기」 안내를 먼저 보여 준다 */
 
   /* v0.1.40: 어머님용(4단계) · 동생분용 ?mode=ops(3단계 — 손익 관련 문구 없음) */
   var GT_OWNER_STEPS = [
     {
       emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
-      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> →<br><strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> →<br><strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
+      desc: '<strong>Chrome</strong> 앱으로 열어야 푸시 알림과 홈 화면 앱이 정상 작동해요!<br><strong>Chrome</strong> 오른쪽 위 <strong>⋮</strong> →<br><strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br>다음부터는 아이콘을 눌러 바로 열려요.<br><span class="gt-samsung-warn">⚠️ 삼성 인터넷에서는 푸시 알림이 안 될 수 있어요.</span>'
     },
     {
       emoji: '🔤', title: '글자 크기 · 탱크 재고',
@@ -4522,7 +4567,7 @@
   var GT_OPS_STEPS = [
     {
       emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
-      desc: '<strong>크롬</strong>은 오른쪽 위 <strong>⋮</strong> →<br><strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br><strong>삼성 인터넷</strong>은 오른쪽 아래 <strong>≡</strong> →<br><strong>「현재 페이지 추가」</strong> → <strong>「홈 화면」</strong><br>다음부터는 아이콘을 눌러 바로 열려요.'
+      desc: '<strong>Chrome</strong> 앱으로 열어야 푸시 알림과 홈 화면 앱이 정상 작동해요!<br><strong>Chrome</strong> 오른쪽 위 <strong>⋮</strong> →<br><strong>「홈 화면에 추가」</strong><br>(또는 <strong>「앱 설치」</strong>)<br>다음부터는 아이콘을 눌러 바로 열려요.<br><span class="gt-samsung-warn">⚠️ 삼성 인터넷에서는 푸시 알림이 안 될 수 있어요.</span>'
     },
     {
       emoji: '⛽', title: '탱크 재고 · 오피넷 유가',
@@ -4565,7 +4610,7 @@
     var wrap = $('gtInstallWrap');
     if (!wrap) return;
     /* v0.1.42: 카카오톡 인앱에서는 바로 설치할 수 없으니 버튼을 숨기고 「다른 브라우저로 열기」 안내만 보여 준다 */
-    var show = !!gtInstallEvt && !isStandalonePWA() && !isKakaoInApp;
+    var show = !!gtInstallEvt && !isStandalonePWA() && !isKakaoInApp && !isSamsungBrowser;
     wrap.hidden = !show;
     var btn = $('gtInstallBtn');
     if (btn) { btn.hidden = !show; btn.disabled = !show; }
@@ -4635,22 +4680,43 @@
               '<p class="gt-install-sub">버튼을 누르면 홈 화면에 바로 추가돼요</p>' +
             '</div>'
           : '';
-        var kakaoBox = (s.install && isKakaoInApp)
-          ? '<div class="gt-kakao-box" role="note">' +
-              '<p class="gt-kakao-head">💬 지금 카카오톡 안에서 열렸어요!</p>' +
-              '<p class="gt-kakao-line"><strong>1️⃣ 오른쪽 아래(또는 위) ⋮ → 「다른 브라우저로 열기」</strong>를 먼저 누르세요</p>' +
-              '<p class="gt-kakao-sub">안드로이드 카톡은 「다른 브라우저로 열기」 → 크롬 · 삼성 인터넷 선택</p>' +
-              '<p class="gt-kakao-line"><strong>2️⃣ 새 브라우저가 열리면 홈 화면에 추가하세요</strong></p>' +
-              '<p class="gt-kakao-sub">크롬 ⋮ → 「홈 화면에 추가」 · 삼성 인터넷 ≡ → 「현재 페이지 추가」 → 「홈 화면」</p>' +
+        var chromeHref = htmlAttrEscape(chromeIntentUrl());
+        var kakaoBox = '';
+        if (s.install && isKakaoInApp) {
+          if (isAndroid) {
+            kakaoBox = '<div class="gt-kakao-box" role="note">' +
+                '<p class="gt-kakao-head">💬 지금 카카오톡 안에서 열렸어요!</p>' +
+                '<p class="gt-kakao-line gt-kakao-warn">삼성 인터넷 대신 <strong>Chrome</strong>으로 열어야<br>푸시 알림과 홈 화면 앱이 정상 작동해요!</p>' +
+                '<a class="gt-kakao-btn" id="gtKakaoOpenBtn" href="' + chromeHref + '">🚀 Chrome으로 바로 열기</a>' +
+                '<p class="gt-kakao-sub">Chrome이 자동으로 안 열리면 위 버튼을 누르세요.<br>그래도 안 되면 오른쪽 위 ⋮ → 「다른 브라우저로 열기」 → <strong>Chrome</strong></p>' +
+                '<p class="gt-kakao-line"><strong>2️⃣ 새 브라우저가 열리면 홈 화면에 추가하세요</strong></p>' +
+                '<p class="gt-kakao-sub"><strong>Chrome</strong> 오른쪽 위 ⋮ → 「홈 화면에 추가」(또는 「앱 설치」)</p>' +
+              '</div>';
+          } else {
+            kakaoBox = '<div class="gt-kakao-box" role="note">' +
+                '<p class="gt-kakao-head">💬 지금 카카오톡 안에서 열렸어요!</p>' +
+                '<a class="gt-kakao-btn" id="gtKakaoOpenBtn" href="' + htmlAttrEscape(kakaoOpenExternalUrl()) + '">🚀 사파리로 바로 열기</a>' +
+                '<p class="gt-kakao-sub">버튼이 안 되면 오른쪽 아래(또는 위) ⋮ → 「다른 브라우저로 열기」를 누르세요</p>' +
+                '<p class="gt-kakao-line"><strong>2️⃣ 새 브라우저가 열리면 홈 화면에 추가하세요</strong></p>' +
+                '<p class="gt-kakao-sub">공유(□↑) → 「홈 화면에 추가」</p>' +
+              '</div>';
+          }
+        }
+        var samsungBox = (s.install && !isKakaoInApp && isSamsungBrowser)
+          ? '<div class="gt-kakao-box gt-samsung-box" role="note">' +
+              '<p class="gt-kakao-head">⚠️ 지금 삼성 인터넷으로 열렸어요</p>' +
+              '<p class="gt-kakao-line gt-kakao-warn"><strong>Chrome</strong> 앱으로 열어야<br>푸시 알림과 홈 화면 앱이 정상 작동해요!</p>' +
+              '<a class="gt-kakao-btn" id="gtSamsungChromeBtn" href="' + chromeHref + '">🚀 Chrome으로 바로 열기</a>' +
             '</div>'
           : '';
         var kakaoHint = (s.install && !isKakaoInApp)
-          ? '<p class="gt-kakao-hint">💬 카톡으로 받으셨다면 <strong>⋮ → 「다른 브라우저로 열기」</strong> 먼저</p>'
+          ? '<p class="gt-kakao-hint">💬 카톡으로 받으셨다면 <strong>Chrome</strong>으로 열어 주세요</p>'
           : '';
-        var desc = (s.install && isKakaoInApp) ? '' : '<p class="gt-desc">' + s.desc + '</p>';
+        var desc = (s.install && (isKakaoInApp || isSamsungBrowser)) ? '' : '<p class="gt-desc">' + s.desc + '</p>';
         var note = s.note ? '<p class="gt-desc gt-note">' + s.note + '</p>' : '';
         return '<section class="gt-step" data-step="' + i + '">' +
           kakaoBox +
+          samsungBox +
           '<div class="gt-emoji" aria-hidden="true">' + s.emoji + '</div>' +
           '<h2 class="gt-title" id="gtTitle' + i + '">' + s.title + '</h2>' +
           install +

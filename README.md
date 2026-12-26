@@ -92,7 +92,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **일일 판매량 드럼 기준 표시 (v0.1.18)**: `data/live.json`의 원본 데이터(L 정수)와 계산은 그대로 두고 화면 표시만 **드럼수 우선 · 리터 보조**로 바꿨습니다(1드럼 = 200L). 히어로 `181.6 드럼` / 아래 `36,328 L`, 7일 평균 대비 `−14.5 드럼`·`−7.4%`, 3칸 통계(`7일 누적 1,373.1 드럼`·`7일 일평균 196.2 드럼`·`최고 판매일 255.4 드럼`), 범례 `7일 일평균 196.2 드럼`, 막대 위 수치 드럼 소수 1자리(`194.1`, `1.0` 등), 일자별 목록 헤더 `판매량 (드럼)`·각 행 `181.6 드럼`+`36,328 L`·평균 대비 `−14.5 드럼`/`−7.4%`로 표시합니다. 유종 필터를 바꾸면 모든 값이 드럼 기준으로 즉시 다시 계산됩니다.
 
 - **백엔드**: Cloudflare Worker `https://kimsojang-api.hesse1025.workers.dev` (KV `KIMSOJANG_KV`). 이 저장소에는 Worker URL과 VAPID **공개키**만 들어 있고, 관리자 시크릿·VAPID 개인키는 Worker Secret에만 보관합니다.
-- **푸시 알림 (v0.1.51부터 제목 `푸시 알림` — 아이폰·안드로이드 공통)**: 설정 탭 첫 번째 `🔔 푸시 알림` 카드에서 `알림 켜기` → 권한 허용 → `pushManager.subscribe` → `POST /api/push/subscribe` (`{ station: 'gonjiam' | 'dolgorae', subscription }` — gonjiam.html·?mode=ops 는 `gonjiam`, index.html 은 `dolgorae`). 아이폰은 홈 화면에 추가한 PWA에서 열어야 하며 일반 사파리 탭에서는 `공유 → 홈 화면에 추가 후 열어 주세요` 안내가 표시됩니다. `테스트 알림 보내기`는 `POST /api/push/test { endpoint }`로 이 기기 한 대에만 서버 푸시를 보냅니다.
+- **푸시 알림 (v0.1.51부터 제목 `푸시 알림` — 아이폰·안드로이드 공통)**: 설정 탭 첫 번째 `🔔 푸시 알림` 카드에서 `알림 켜기` → 권한 허용 → `pushManager.subscribe` → `POST /api/push/subscribe` (`{ station: 'gonjiam' | 'dolgorae', subscription }` — gonjiam.html·?mode=ops 는 `gonjiam`, index.html 은 `dolgorae`). 아이폰은 홈 화면에 추가한 PWA에서 열어야 하며 일반 사파리 탭에서는 `공유 → 홈 화면에 추가 후 열어 주세요` 안내가 표시됩니다. **안드로이드 삼성 갤럭시는 Chrome에서 열어야 알림 권한이 정상 동작합니다** — 삼성 인터넷에서는 `알림 켜기`가 멈출 수 있어 v0.1.55부터 Chrome으로 안내·자동 전환합니다. `테스트 알림 보내기`는 `POST /api/push/test { endpoint }`로 이 기기 한 대에만 서버 푸시를 보냅니다.
 - **미입금 경고 배너**: 돌고래주유소 필요 입금액(`채권잔액 + max(0, 출하대기 − 여신한도)`)이 0원보다 크거나 서버 `unpaidAlert`가 활성이면 상단에 빨간 배너 `입금 필요: XX,XXX,XXX원 · 18:00 전`을 표시하고, 누르면 주문·입금 탭 요금 계산기로 이동합니다.
 - **주문 확인·수정 팝업**: `?action=order-confirm` 파라미터나 상단 `오늘 주문 확인 대기` 배너를 누르면 열립니다. 입고 예정일·현재 재고 요약·유종별 체크박스와 수량(28,000L / 20,000L / 직접 입력)·입금액 요약을 보여주고, 하단 좌우 2칸 버튼 **`보류`** / **`주문하기`**(아이콘 없음)로 `POST /api/order-decision`에 결정을 보냅니다.
 - **주문 후 필요 입금액 계산 (v0.1.16)**: 팝업의 `필요 입금액(주문 후)`은 선택한 유종·수량의 **신규 주문 합계**를 그대로 보여주던 오류를 고쳐 **`채권잔액 + max(0, (출하대기주문 + 신규 주문 합계) − 여신한도)`**로 계산합니다. 위 줄에 `신규 주문 합계`, 아래 작은 글씨에 `채권잔액 · 출하대기 · 신규 주문 − 여신한도` 산출 근거를 함께 표시하고, 체크·수량을 바꿀 때마다 실시간 다시 계산합니다. 여신 한도가 아직 0이거나 단가가 없는 유종은 서버 `expectedDeposit`으로 폴백합니다.
@@ -109,6 +109,23 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.55 업데이트 (2026-12-26) — 🚀 카톡 인앱(안드로이드) → Chrome 자동 전환 · 튜토리얼/푸시/매뉴얼 Chrome 필수 안내
+
+- **확인된 원인 (2026-12-26 14:00)**: 삼성 갤럭시에서 **삼성 인터넷으로 열면 Web Push 알림 권한(`Notification.requestPermission`)이 멈추고, Chrome으로 열면 즉시 정상 등록**됨 → 앱 전체 안내를 **Chrome 필수**로 통일했다.
+- **카톡 인앱(안드로이드) → Chrome 자동 전환** (`index.html`·`gonjiam.html` `<head>` 인라인 스크립트):
+  - UA가 `KAKAOTALK` + `Android`이고 URL에 `ext=1`이 없고 `sessionStorage['ksj_chrome_intent_v1']` 시도 기록도 없으면, `intent://<host><pathname>?<search(ext=1 포함)>#Intent;scheme=https;package=com.android.chrome;end` 로 **1회 자동 이동**(기본 브라우저가 삼성 인터넷이어도 `package=com.android.chrome`으로 Chrome이 열림). 이동 전에 시도 기록을 남겨 무한 루프를 막는다. `?mode=ops`·`?chat=1` 등 기존 파라미터는 그대로 보존된다.
+  - **iOS 카톡은 자동 전환하지 않는다**(무한 루프·막힘 방지) — 튜토리얼 노란 박스의 원터치 버튼만 둔다.
+- **튜토리얼 노란 카톡 안내 박스** (`app.js` `initGonjiamTutorial`):
+  - 안드로이드 카톡 → `💬 지금 카카오톡 안에서 열렸어요!` + `삼성 인터넷 대신 Chrome으로 열어야 푸시 알림과 홈 화면 앱이 정상 작동해요!` + 큼직한 **`🚀 Chrome으로 바로 열기`** 버튼(`#gtKakaoOpenBtn`, 같은 `intent://` 링크 — 자동 전환이 취소·차단됐을 때용).
+  - iOS 카톡 → **`🚀 사파리로 바로 열기`** 버튼(`kakaotalk://web/openExternal?url=<현재 주소>`) + `⋮ → 다른 브라우저로 열기` 안내.
+- **삼성 인터넷 감지** (`isSamsungBrowser = /SamsungBrowser/i.test(UA)`):
+  - 설정 탭 `#pushCard`의 `#pushHint`에 강조 한 줄 `⚠️ 삼성 인터넷에서는 알림이 안 될 수 있어요. Chrome 앱에서 이 주소를 열어 추가해 주세요!` + 그 아래 `#pushSamsungNote` 박스·원터치 **`🚀 Chrome으로 열기`** 버튼(`#pushChromeBtn` → `intent://…package=com.android.chrome`).
+  - 튜토리얼 1단계에 `⚠️ 지금 삼성 인터넷으로 열렸어요` 박스 + `🚀 Chrome으로 바로 열기` 버튼, 삼성 인터넷에서는 `📲 홈 화면에 바로 설치하기` 버튼을 숨긴다.
+- **튜토리얼 1단계 · 매뉴얼 문구**: `GT_OWNER_STEPS`·`GT_OPS_STEPS` 1단계와 `manual.html`의 "크롬 또는 삼성 인터넷"을 **Chrome 권장(삼성 인터넷은 푸시 알림 미작동 주의)**으로 수정. 푸시 권한 안내(`갤럭시 설정 → 앱 → Chrome → 알림`)도 Chrome 기준으로 통일. `GT_OPS_STEPS` 금칙어(손익·비밀번호·장려금·잠금) 0건 유지.
+- **캐시**: `APP_VERSION = 'v0.1.55'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.55'`, `app.js?v=66`(`index.html`·`gonjiam.html`·`sw.js`), `styles.css?v=53`(새 버튼·경고 박스 CSS — `sw.js` APP_SHELL 포함).
+- **검증**: QuickJS 격리 테스트 57/57 PASS — head 스크립트 자동 전환(안드로이드 카톡 1회·세션 가드·`ext=1` 스킵·iOS/Chrome/삼성 인터넷 미동작·`?chat=1` 보존), UA 4종 튜토리얼 HTML, 삼성 인터넷 푸시 카드 노트·버튼 href, `GT_OPS_STEPS` 금칙어.
+- **무변경**: `data/live.json` · `scheduled-actions` · Worker·KV(`chat:*`·`push:subs` 등 쓰기·삭제 없음) · manifest.
 
 ### v0.1.54 업데이트 (2026-12-26) — 🔔 갤럭시 푸시 알림 '알림 켜기' 무반응 수정 (권한 요청 호환 · 9초 타임아웃 · 상태 표시)
 
