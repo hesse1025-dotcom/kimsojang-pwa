@@ -110,6 +110,15 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.63 업데이트 (2026-12-26) — 💡 가격 제안 팝업 다듬기 (한 줄 가격 · 2~3줄 핵심 팩트 · 돌고래/곤지암 분리 · 전체 공개)
+- **한 줄 가격 카드**: 무연·경유를 2칸 가로 배치에서 **한 줄씩 가로 카드**로 바꿔 390px 모바일·큰 글씨 모드에서도 `1,765` 같은 가격이 절대 줄바꿈되지 않는다(`white-space: nowrap` · `tabular-nums`): `● 무연  1,765 → 1,765원  [유지]` / `● 경유  1,755 → 1,755원  [유지]`. 배지는 `유지` · `인상 +10원` · `인하 −5원`.
+- **공식·자잘한 글씨 제거 → `facts` 2~3줄**: `카드수수료 후 15.5원/L`, `1.4428%`, `(+145~174% 판매량 필요)`, `5원 단위 판단` 같은 수식·긴 문단(`summary` · `reason`)은 팝업에서 모두 뺐다. 대신 `facts` 배열(짧은 한 문장 2~3개)을 강조 박스로 보여 준다. 경쟁사·사입가 박스와 `2026-12-26 22:20 기준`은 유지.
+- **돌고래 / 곤지암 분리**: `data/live.json` `gonjiam.priceAdvice` 신규 추가(현재가 1,774/1,763 · 주변 5곳 기준 · 5원 단위 · `무연 −5원 인하 · 경유 유지` · `facts` 3줄, 곤지암 사입가 무연 1,724 · 경유 1,713 반영). `dolgorae.priceAdvice`는 전쟁지원금 등 금칙어 없이 `facts` 3줄로 정리(`현재가 유지 (1/1 +10원 검토)`). 팝업은 지금 보고 있는 지점의 제안만 보여 준다(돌고래면 돌고래 것, 곤지암이면 곤지암 것).
+- **전체 공개**: `canShowPriceAdvice()` 를 모든 사용자에게 열었다 — 대표님 · `?mode=s`(안소현님) · `gonjiam.html`(어머님) · `?mode=ops`(아버님·주시현님). 버튼·모달의 `.dolgorae-only` 제거, `gonjiam.html`에도 `#priceAdviceOpenBtn`·`#priceAdviceModal` 마크업 추가.
+- **지점별 하루 1번**: 본 날짜 키를 `ksj_price_advice_seen_date_dolgorae` / `ksj_price_advice_seen_date_gonjiam` 으로 분리 — 돌고래 팝업을 닫아도 곤지암으로 전환하면 곤지암 팝업이 하루 1번 뜬다.
+- **스케줄**: `scheduled-actions/⛽-돌고래주유소-유가-모니터링/action.md` — 오전 `09:12` 회차에 `dolgorae.priceAdvice`·`gonjiam.priceAdvice` 둘 다 5원 단위 + `facts` 2~3줄 형식으로 갱신(공식·수수료율·긴 문단 금지, 두 지점 모두 전쟁지원금·지원금·장려금 단어 미사용).
+- **캐시**: `APP_VERSION = 'v0.1.63'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.63'`, `app.js?v=76`, `styles.css?v=59` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).
+
 ### v0.1.62 업데이트 (2026-12-26) — 💡 오늘의 가격 제안 팝업 (돌고래주유소 전용 · 하루 1번)
 - **새 데이터**: `data/live.json` → `dolgorae.priceAdvice` — 매일 `09:12` 유가 모니터링 스케줄이 갱신한다.
   - `date`(`YYYY-MM-DD` KST) · `updatedAt` · `headline`(한 줄 결론) · `summary` · `gasoline`/`diesel`(`action` 유지/인상/인하 · `delta` 5원 단위 · `current` · `target` · `marginAfterFee` 카드수수료 `1.4428%` 차감 후 순마진) · `competitors`(탄벌 · 행정타운) · `purchaseCost`(무연/경유 사입가) · `reason`.
