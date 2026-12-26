@@ -110,6 +110,20 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.57 업데이트 (2026-12-26) — 🧹 현황·주문·손익·설정 전체 텍스트 다이어트 + `고급휘발유` → `고급` 통일
+
+- **현황 탭**: 상단 헤더 둘째 줄(업장명 서브타이틀) 제거, `현재 업장` 배너 셋째 줄(`지역 · 탱크 7개 · 기준`) 제거, `탱크별 재고` 카드의 `재고 입력` 버튼 제거(실시간 자동 연동), 탱크 7열 막대 아래 4칸 유종 요약 그리드 제거. `탱크별 재고` 메타 한 줄(`12/26 14:05 기준 · 단위 L` + ↻ + `실시간 연동됨`)과 막대 아래 리터 숫자는 유지.
+- **일일 판매량 추이**: 차트 위 범례의 `7일 일평균 ○드럼` 항목 제거(요약 카드에 이미 표시 · 차트 점선은 유지), `일자별 판매량` 부제는 `최근 7일 · 1드럼 = 200L`로 축약.
+- **금일 현재까지 판매량**: 아래 각주를 `직전 14시(곤지암 13시) 마감 이후 누적` + 실시간 메모만 남김.
+- **주문·입금**: `필요 입금액 · 계산기`의 부제·수식 줄(`채권잔액 + max(0, …)`), 하단 각주 제거 → 큰 숫자·입력칸 3개만. `최근 주문 · 입고 대조`는 배차대기 항목 설명을 `성남 · S-OIL수송 · 주문번호`로 정리(`e-Biz 배차대기`, `당초 … 변경` 제거 — `cleanOrderDesc()`, `data/live.json` 무변경). 주문 확인 모달의 수식 줄(`ocDepositDetail`)·장황한 각주도 정리.
+- **손익·지출**: 곤지암 월 유류 손익의 `gmpGuide`·`gmpFootnote`·장려금 수식 줄·중복 괄호 문구 제거, 간이 손익의 부제·수식·각주 제거, 월별 손익 히어로 중복 부제(`profitSub`)·`profitFootnote`·`expenseFootnote`·`warNote` 축약, 빈 상태 문구 축약.
+- **설정**: 설명·각주 문구 정리(사용 설명서·글자 크기·손익 비밀번호·푸시 알림·자동 스케줄·화면 정보), `자동화 연동 안내` 4단계 목록 제거 후 `안전 규칙` 한 줄 유지. 삼성 인터넷 Chrome 안내는 유지.
+- **표기 통일**: 화면 라벨 `고급휘발유` → `고급` (`shortFuelLabel()` — 탱크 라벨·유종명·주문 표시, 데이터 키·enum·`data/live.json` 무변경).
+- **안전 처리**: 제거한 요소(`brandStoreName`·`storeMeta`·`openTankEditBtn`·`fuelSummary`·`salesLegendAvg`·`depFormula`·`ocDepositDetail`·`gmpGuide`·`gmpCombinedFormula`·`gmpFootnote`·`profitFootnote`·`expenseFootnote`·`pnlPinGateFoot`) 참조는 모두 null 가드.
+- **캐시**: `APP_VERSION = 'v0.1.57'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.57'`, `app.js?v=69`, `styles.css?v=55`.
+- **검증**: QuickJS 단위 테스트(`cleanOrderDesc` → `성남 · S-OIL수송 · 21434897`, `shortFuelLabel('고급휘발유')` → `고급`) + 실배포본 390×844 스크린샷 3장(`downloads/kimsojang_v0157_clean_dolgorae.png` · `clean_sales.png` · `clean_orders.png`), 콘솔 에러 0건.
+- **무변경**: `data/live.json` · Worker · KV · `scheduled-actions` · manifest.
+
 ### v0.1.56 업데이트 (2026-12-26) — 📉 곤지암 일일 판매량 추이 연결 (`gonjiam.dailySalesHistory`)
 
 - **원인**: `applyLiveGonjiam()`이 `data/live.json` 의 `gonjiam.dailySalesHistory` 를 읽지 않아, 곤지암 업장의 `store.salesHistory` 가 늘 비어 있어 `gonjiam.html` 현황 탭 `일일 판매량 추이` 카드가 빈 상태(기록 없음)로만 보였다. (돌고래는 v0.1.17부터 `applyLiveDolgorae()`에서 연결돼 있었고, 12/26 13:00 첫 항목이 `8d81d7c` 으로 `live.json` 에 추가됨)
