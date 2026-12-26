@@ -1,10 +1,10 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.50 (2026-12-26 새 앱 아이콘 A안 — S-OIL 그린 작업복 + 크림 옐로우 배경 · 헤더 아바타 교체) */
+   캐시 v0.1.51 (2026-12-26 푸시 알림 개방 — 제목 '푸시 알림' 통일 · 곤지암 지점 구독/발송 · 안드로이드 안내) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.50';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.51';
 var APP_SHELL = [
   './',
   './index.html',
@@ -17,8 +17,8 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=50',
-  './app.js?v=61',
+  './styles.css?v=51',
+  './app.js?v=62',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
