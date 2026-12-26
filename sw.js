@@ -1,10 +1,10 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.52 (2026-12-26 튜토리얼 푸시 알림 안내 한 줄 · 곤지암 일일 판매량 카드 13시 문구 통일) */
+   캐시 v0.1.53 (2026-12-26 곤지암 운영(동생분) 발신자 이름 '주시현님(곤지암)' 반영) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.52';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.53';
 var APP_SHELL = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ var APP_SHELL = [
   './wallet.js?v=1',
   './qrcode.js?v=1',
   './styles.css?v=52',
-  './app.js?v=63',
+  './app.js?v=64',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
