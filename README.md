@@ -110,6 +110,21 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.54 업데이트 (2026-12-26) — 🔔 갤럭시 푸시 알림 '알림 켜기' 무반응 수정 (권한 요청 호환 · 9초 타임아웃 · 상태 표시)
+
+- **증상**: 어머님 삼성 갤럭시 Z폴드에서 `설정 → 푸시 알림` 배지가 `꺼짐`인 채 `알림 켜기` 버튼을 누르면 버튼만 흐릿하게(`disabled`, `.push-actions .btn:disabled { opacity:.45 }`) 멈추고 아무 반응이 없었음 — `onPushEnableClick()`이 `btn.disabled = true` 후 `Notification.requestPermission()`(callback만 받고 promise를 안 돌려주거나 응답이 없는 WebView/삼성 인터넷)에 `.then`으로 붙거나 무응답으로 hang된 것으로 추정. `gonjiam-mode`에서 버튼을 막는 별도 CSS/JS는 없었음(`btn-primary` solid green, 다른 초록 버튼 정상).
+- **클릭 즉시 피드백**: `btn.textContent = '알림 요청 중…'` + `btn.disabled = true` + `#pushStatus`에 `권한 확인 중…` → `알림 등록 중…` → `서버에 저장하는 중…`. 알림 끄기는 `알림 끄는 중…`.
+- **`Notification.requestPermission()` 양방향 호환**: `requestNotificationPermissionCompat()` — callback과 promise를 모두 받고(먼저 도착한 결과 사용), 동기 throw도 `Promise` reject로 감싼다.
+- **9초 타임아웃(`PUSH_TIMEOUT_MS = 9000`)**: 단계별로 걸어 hang되면 버튼을 자동 복구(`updatePushUI()`)하고 `#pushStatus`에 안내:
+  - 권한 단계 → `브라우저 알림 창이 뜨지 않아요. 갤럭시 설정 → 앱 → (크롬 또는 삼성 인터넷) → 알림을 허용해 주세요` (이후 늦게 허용돼도 이어서 구독 완료)
+  - 구독 단계 → `알림 등록 실패 (TimeoutError: 9초 응답 없음 · 권한 <상태>): 다시 눌러 주세요`
+  - 서버 저장 단계 → `서버 저장 실패 (TimeoutError: 9초 응답 없음): 인터넷 연결을 확인하고 다시 눌러 주세요`
+- **결과·에러 표시**: `denied` → `권한 꺼짐` 배지 + 갤럭시 설정 안내 + toast(버튼도 다시 누를 수 있게 활성화) · `default` → `알림 허용 창을 닫으셨어요. 다시 '알림 켜기'를 눌러 허용해 주세요` + 버튼 복구 · `pushManager.subscribe()` 실패 → `알림 등록 실패 (err.name: err.message): 브라우저 설정에서 알림 허용을 확인해 주세요` · Worker 저장 실패 → `서버 저장 실패: 인터넷 연결을 확인하고 다시 눌러 주세요` · 성공 → `켜짐` + toast `알림을 켰어요! 테스트 알림을 눌러 확인해 보세요`.
+- **권한 재확인**: 앱으로 돌아올 때(`visibilitychange`) `refreshPushPermission()`이 `Notification.permission` 변경을 반영해 배지·버튼을 갱신한다.
+- **확인**: `VAPID_PUBLIC_KEY` 유효(87자 base64url → 65바이트 uncompressed P-256, 선두 `0x04`). `GET /api/admin/subscriptions`(읽기 전용): `byStation = { dolgorae: 2, gonjiam: 0 }` — 곤지암 구독은 아직 없음(iPhone 구독 2건 모두 `web.push.apple.com`, `dolgorae`). QuickJS 격리 테스트 12/12 PASS.
+- **캐시**: `APP_VERSION = 'v0.1.54'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.54'`, `app.js?v=65` (`index.html`·`gonjiam.html`·`sw.js` APP_SHELL). `styles.css?v=52` 그대로.
+- **무변경**: `data/live.json` · `scheduled-actions` · manifest · Worker·KV(구독 저장 없음).
+
 ### v0.1.53 업데이트 (2026-12-26) — ✏️ 곤지암 운영(동생분) 발신자 이름 `주시현님(곤지암)`
 
 - **발신자 이름**: `chatSender()`의 곤지암 운영 모드(`gonjiam.html?mode=ops`, 아버님 아닌 경우) 반환값을 `동생분(곤지암)` → **`주시현님(곤지암)`**으로 바꿨다. 업무지시 탭 카드·채팅 창구 말풍선에 `주시현님(곤지암)`으로 표시된다. 아버님(`?mode=ops&u=dad`)은 `아버님(곤지암)` 그대로.
