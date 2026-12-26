@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "description": "김소장 PWA 실시간 동기화 데이터 — 하이레벨 재고·오피넷 유가·e-Biz 여신·주문·입고. 공개 저장소이므로 계좌번호·사업자번호·전화번호·비밀번호·실제 주문/배차번호는 포함하지 않는다.",
   "dolgorae": {
-    "updated": "12/26 07:14",
-    "syncedAt": "2026-12-26T09:17:00+09:00",
+    "updated": "12/26 11:20",
+    "syncedAt": "2026-12-26T11:20:00+09:00",
     "tanks": [
       {
         "id": "T1",
         "label": "경유주",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 31126,
+        "vol": 27270,
         "cap": 50000
       },
       {
@@ -18,7 +18,7 @@
         "label": "휘발주",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 32561,
+        "vol": 30564,
         "cap": 50000
       },
       {
@@ -26,7 +26,7 @@
         "label": "고급",
         "fuel": "premium",
         "role": "premium",
-        "vol": 8033,
+        "vol": 7805,
         "cap": 50000
       },
       {
@@ -34,7 +34,7 @@
         "label": "경유보",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 9448,
+        "vol": 9444,
         "cap": 50000
       },
       {
@@ -42,7 +42,7 @@
         "label": "휘발",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 41274,
+        "vol": 40746,
         "cap": 50000
       },
       {
@@ -50,7 +50,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 14037,
+        "vol": 13679,
         "cap": 50000
       },
       {
@@ -58,7 +58,7 @@
         "label": "등유",
         "fuel": "kerosene",
         "role": "kerosene",
-        "vol": 6375,
+        "vol": 6306,
         "cap": 50000
       }
     ],
@@ -162,14 +162,14 @@
     ],
     "intradaySales": {
       "baseAt": "12/25 14:13",
-      "asOf": "12/26 07:14",
-      "diesel": 9596,
-      "gasoline": 9426,
-      "premium": 1131,
-      "kerosene": 355,
-      "total": 20508,
+      "asOf": "12/26 11:20",
+      "diesel": 13814,
+      "gasoline": 11951,
+      "premium": 1359,
+      "kerosene": 424,
+      "total": 27548,
       "deliveryAdjusted": false,
-      "note": "입고 없음(12/26 06:00 예정분 미출하·12/27~28 연기) · 14:13 마감 이후 실측 차감"
+      "note": "입고 없음(12/26 06:00 예정분 미출하 · 12/27 경유·12/28 휘발유 연기) · 14:13 마감 이후 실측 차감 · T4 수분감지 상태이상 지속"
     },
     "monthlyPnL": [
       {
@@ -336,8 +336,8 @@
     "name": "곤지암 셀프 S-OIL",
     "region": "경기 광주 곤지암읍",
     "address": "경기 광주시 곤지암읍 광여로 100",
-    "updated": "12/26 07:14",
-    "syncedAt": "2026-12-26T07:14:00+09:00",
+    "updated": "12/26 11:20",
+    "syncedAt": "2026-12-26T11:20:00+09:00",
     "source": "hilevel(mon.hilevel.co.kr) 곤지암셀프 · opinet API",
     "tanks": [
       {
@@ -345,7 +345,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 15615,
+        "vol": 14562,
         "cap": 50000
       },
       {
@@ -353,7 +353,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 4073,
+        "vol": 11992,
         "cap": 50000
       },
       {
@@ -361,7 +361,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 7732,
+        "vol": 23484,
         "cap": 50000
       },
       {
@@ -369,7 +369,7 @@
         "label": "고급휘발유",
         "fuel": "premium",
         "role": "premium",
-        "vol": 10882,
+        "vol": 10772,
         "cap": 50000
       },
       {
@@ -377,7 +377,7 @@
         "label": "휘발유",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 19693,
+        "vol": 19037,
         "cap": 50000
       },
       {
@@ -385,7 +385,7 @@
         "label": "휘발유",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 8238,
+        "vol": 8210,
         "cap": 50000
       },
       {
@@ -393,25 +393,25 @@
         "label": "등유",
         "fuel": "kerosene",
         "role": "kerosene",
-        "vol": 1081,
+        "vol": 4840,
         "cap": 10000
       }
     ],
     "alerts": [
-      "T5 휘발유 통신 상태이상 간헐 발생 — 12-26 01:09·03:09 시간별 기록과 07:13 대시보드가 0 L로 표시돼요. 07:14 실측은 19,693 L(양호)예요.",
+      "T5 휘발유 통신 상태이상 간헐 발생 — 12-26 08:09·09:09·11:09 시간별 기록과 11:00~11:18 대시보드가 0 L로 표시돼요. 11:18~11:20 실측은 19,037 L(양호)예요.",
       "T2 경유 수분감지 상태이상 — 12-25 03:09부터 계속되고 있어요."
     ],
     "dailyAvg": null,
     "intradaySales": {
       "baseAt": "12/25 14:09",
-      "asOf": "12/26 07:14",
-      "diesel": 3343,
-      "gasoline": 1569,
-      "premium": 328,
-      "kerosene": 261,
-      "total": 5501,
-      "deliveryAdjusted": false,
-      "note": "입고 미반영(12/26 06:30:56 인천 적재 24,185+4,000 L 운송 중) · 14:09 시간별 표 실측 차감 · T2 수분감지 상태이상 지속 · T5 통신 간헐 상태이상(07:13 0 L 표시, 07:14 실측 19,693 L 정상)"
+      "asOf": "12/26 11:20",
+      "diesel": 4910,
+      "gasoline": 2253,
+      "premium": 438,
+      "kerosene": 502,
+      "total": 8103,
+      "deliveryAdjusted": true,
+      "note": "12/26 입고 반영 보정(경유 24,185 L · 등유 4,000 L) · 14:09 시간별 표 실측 차감 · T2 수분감지 상태이상 지속 · T5 통신 간헐 상태이상(11:09 0 L, 11:18~11:20 실측 19,037 L)"
     },
     "prices": {
       "updated": "12/25 09:31",
