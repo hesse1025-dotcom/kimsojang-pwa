@@ -1,8 +1,8 @@
 {
   "id": "./gonjiam.html",
-  "name": "김소장 곤지암 — 곤지암 셀프 S-OIL",
-  "short_name": "김소장 곤지암",
-  "description": "곤지암 셀프 S-OIL 전용 주유소 관리 앱 — 탱크 재고, 입금 계산, 월 지출·간이 손익",
+  "name": "김소장 AI 곤지암 — 곤지암 셀프 S-OIL",
+  "short_name": "김소장 AI 곤지암",
+  "description": "김소장 AI 곤지암 — 곤지암 셀프 S-OIL 전용 주유소 관리 앱 — 탱크 재고, 입금 계산, 월 지출·간이 손익",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./gonjiam.html",

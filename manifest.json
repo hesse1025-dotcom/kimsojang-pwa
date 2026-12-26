@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "김소장 — S-OIL 주유소 관리",
-  "short_name": "김소장",
-  "description": "S-OIL 주유소 범용 관리 PWA — 탱크 재고, e-Biz 주문·입금, 월별 손익, 자동화 스케줄",
+  "name": "김소장 AI — S-OIL 주유소 관리",
+  "short_name": "김소장 AI",
+  "description": "김소장 AI — S-OIL 주유소 범용 관리 PWA — 탱크 재고, e-Biz 주문·입금, 월별 손익, 자동화 스케줄",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
