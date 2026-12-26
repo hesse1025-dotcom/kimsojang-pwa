@@ -5216,6 +5216,16 @@
       throw new Error('bad_chat_response');
     });
   }
+  // Cloudflare KV는 결과 일관성이라 방금 보낸 메시지가 몇 초 뒤 조회에서 빠져 보일 수 있다.
+  // 이 기기에서 방금 보낸 사용자 메시지는 조회 목록에 나타날 때까지 화면에서 유지한다.
+  function chatMergeLocal(fetched) {
+    var list = Array.isArray(fetched) ? fetched : [];
+    var ids = {};
+    list.forEach(function (m) { if (m && m.id) ids[m.id] = true; });
+    var extra = (chatState.messages || []).filter(function (m) { return m && m.id && m.role === 'user' && !ids[m.id]; });
+    if (!extra.length) return list;
+    return list.concat(extra);
+  }
   // 우하단 버튼 배지 갱신 — 보고 있는 지점의 김소장 AI 답글 중 안 읽은 것
   function chatRefreshBadge() {
     if (chatState.open || !$('chatFab')) return;
@@ -5273,7 +5283,7 @@
     var station = chatState.station || chatStation();
     return chatFetch(station).then(function (messages) {
       if (!chatState.open) return;
-      chatState.messages = messages;
+      chatState.messages = chatMergeLocal(messages);
       chatState.loading = false;
       chatRender();
       chatMarkSeenFromMessages();
