@@ -251,7 +251,8 @@ h1, h2, h3, p { margin: 0; }
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 12px 14px calc(20px + env(safe-area-inset-bottom));
+  /* v0.1.48: 우하단 💬 김소장 AI 플로팅 버튼이 마지막 카드를 가리지 않도록 아래 여백 확보 */
+  padding: 12px 14px calc(84px + env(safe-area-inset-bottom));
   padding-left: calc(14px + env(safe-area-inset-left));
   padding-right: calc(14px + env(safe-area-inset-right));
   overflow-y: auto;
@@ -2594,3 +2595,175 @@ html.font-large .pnl-pad { max-width: 300px; gap: 11px; }
 html.font-large .pnl-key { width: 78px; height: 78px; font-size: 32px; }
 html.font-large .pnl-key-del { font-size: 26px; }
 html.font-large .pnl-key-gap { width: 78px; height: 78px; }
+
+/* ==========================================================================
+   v0.1.48: 💬 김소장 AI 채팅 창구 — 우하단 플로팅 버튼 + 단독 카톡형 채팅 모달
+   - 라이트 모드 고정 색(채팅방은 테마와 무관하게 밝은 배경 · 흰 말풍선)
+   - 오른쪽 초록 말풍선 = 내가 보낸 말(전달됨 / 확인됨) · 왼쪽 흰색 말풍선 = 김소장 AI 답글
+   ========================================================================== */
+.chat-fab {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 46;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #006B3F;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  padding: 13px 18px 13px 15px;
+  box-shadow: 0 8px 20px rgba(0, 60, 34, .34), 0 2px 6px rgba(0, 0, 0, .18);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease;
+}
+.chat-fab:active { transform: scale(.96); }
+.chat-fab:focus-visible { outline: 2px solid #004D2D; outline-offset: 2px; }
+.chat-fab-emoji { font-size: 18px; line-height: 1; }
+.chat-fab-label { white-space: nowrap; }
+.chat-fab-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #E53935;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 2px 4px rgba(0, 0, 0, .2);
+}
+.chat-fab-badge[hidden] { display: none; }
+
+/* 채팅 모달 — 화면 아래에서 올라오는 카톡형 창 (라이트 고정) */
+.chat-backdrop { z-index: 70; }
+.chat-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 86dvh;
+  max-height: 86dvh;
+  overflow: hidden;
+  padding: 8px 0 0;
+  background: #F3F6F4;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, .25);
+}
+.chat-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px 10px 16px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8E4;
+}
+.chat-head-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-head-ic { font-size: 20px; line-height: 1; }
+.chat-head h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: #0B2B1C; }
+.chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 14px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #F3F6F4;
+}
+.chat-empty { margin: auto 16px; text-align: center; color: #5F6F67; font-size: 14.5px; line-height: 1.6; word-break: keep-all; }
+.chat-row { display: flex; flex-direction: column; max-width: 82%; }
+.chat-row.user { align-self: flex-end; align-items: flex-end; }
+.chat-row.ai { align-self: flex-start; align-items: flex-start; }
+.chat-sender { font-size: 12px; font-weight: 800; color: #006B3F; margin: 0 4px 3px; letter-spacing: -0.01em; }
+.chat-bubble {
+  padding: 10px 14px;
+  border-radius: 17px;
+  font-size: 15.5px;
+  line-height: 1.48;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.chat-row.user .chat-bubble { background: #C7EED2; color: #0B2F1D; border-top-right-radius: 5px; }
+.chat-row.ai .chat-bubble { background: #FFFFFF; color: #16221C; border: 1px solid #E0E7E3; border-top-left-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+.chat-meta { display: flex; align-items: center; gap: 5px; margin: 4px 4px 0; font-size: 11.5px; color: #7A8880; line-height: 1.2; }
+.chat-state { color: #7A8880; }
+.chat-state.is-read { color: #006B3F; font-weight: 700; }
+.chat-compose {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  background: #FFFFFF;
+  border-top: 1px solid #E2E8E4;
+}
+.chat-input {
+  flex: 1 1 auto;
+  min-height: 48px;
+  max-height: 120px;
+  box-sizing: border-box;
+  resize: none;
+  border: 1.5px solid #C9D5CE;
+  border-radius: 24px;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #16221C;
+  background: #FFFFFF;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.chat-input::placeholder { color: #87958E; }
+.chat-input:focus { outline: none; border-color: #006B3F; box-shadow: 0 0 0 3px rgba(0, 107, 63, .14); }
+.chat-send {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 24px;
+  background: #006B3F;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  padding: 0 18px;
+  min-height: 48px;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease;
+}
+.chat-send:active { transform: scale(.97); }
+.chat-send:disabled { opacity: .55; cursor: default; }
+
+/* 어머님(큰 글씨) · 아버님(?mode=ops&u=dad 큰 글씨) — 채팅 버튼·말풍선·입력창 확대 */
+html.font-large .chat-fab { font-size: 19px; padding: 15px 22px 15px 18px; gap: 8px; }
+html.font-large .chat-fab-emoji { font-size: 22px; }
+html.font-large .chat-fab-badge { min-width: 26px; height: 26px; font-size: 15px; }
+html.font-large .chat-head h2 { font-size: 24px; }
+html.font-large .chat-head-ic { font-size: 25px; }
+html.font-large .chat-sender { font-size: 15px; }
+html.font-large .chat-bubble { font-size: 19.5px; line-height: 1.5; padding: 12px 16px; }
+html.font-large .chat-meta { font-size: 14px; }
+html.font-large .chat-empty { font-size: 18px; }
+html.font-large .chat-input { font-size: 20px; min-height: 56px; padding: 14px 18px; }
+html.font-large .chat-send { font-size: 20px; min-height: 56px; padding: 0 20px; }

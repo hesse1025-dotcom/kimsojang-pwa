@@ -1,6 +1,6 @@
-# 김소장 — S-OIL 주유소 범용 관리 PWA
+# 김소장 AI — S-OIL 주유소 범용 관리 PWA
 
-「김소장 — S-OIL 주유소 범용 관리 시스템」의 **1단계 독립 PWA 웹앱**입니다.
+「김소장 AI — S-OIL 주유소 범용 관리 시스템」의 **1단계 독립 PWA 웹앱**입니다.
 아이폰 사파리에서 열어 **공유 → 홈 화면에 추가**하면 독립 앱처럼 설치되어 테스트할 수 있습니다.
 향후 어머님(곤지암 셀프 S-OIL 주유소)과 다른 S-OIL 사장님들도 쓸 수 있도록 **멀티 업장 전환 구조**를 갖췄습니다.
 
@@ -13,11 +13,11 @@
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 캐시하지 않는 network-only 파일 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
-| `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
+| `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
 | `manual.html` | 곤지암셀프 사용 매뉴얼 (390px 모바일용 한 페이지) |
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). `data/live.json` 은 캐시하지 않고 네트워크에서만 가져옴. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
 | `staff.html` · `staff.css` · `staff.js` | **직원용 보관증 화면 (v0.1.21)** — 별도 링크 `staff.html`. 대표님 데이터는 전혀 없고, 직원 이름 + 개인 4자리 PIN으로 로그인해 **보관증 발급**·**사용완료 처리**·**취소 요청**을 제공. **주민호·안소현 관리자**에게만 **관리자 마감** 탭이 추가로 보인다 |
-| `staff-manifest.json` | 직원용 보관증 PWA 매니페스트 (`start_url: ./staff.html`, 이름 「김소장 보관증 — 직원용」) |
+| `staff-manifest.json` | 직원용 보관증 PWA 매니페스트 (`start_url: ./staff.html`, 이름 「김소장 AI 보관증 — 직원용」) |
 | `wallet.html` · `wallet.js` | **손님 묶음 지갑 (v0.1.28)** — `wallet.html?batch=BATCH_ID` (10장 이상 묶음 발급용). PIN 없이 요약(`보관증 N장 · 남음 N / 사용 N`)과 목록을 보고 1장씩 초록 쿠폰+QR을 연다 |
 | `qrcode.js` | 오프라인 QR 코드 생성기 (qrcode-generator v2.0.4, MIT, Kazuhiko Arase) — 외부 CDN 의존 없음 |
 | `icons/staff-*` | 직원용 보관증 아이콘 (192/512/apple-touch/32) — S-OIL 딥그린 + 노란「보관증」티켓 |
@@ -107,6 +107,22 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.48 업데이트 (2026-12-26) — 💬 김소장 AI 브랜드 통일 · 단독 카톡형 채팅 창구
+
+- **이름 통일 (`김소장 AI`)**: 앱 이름·헤더 전부를 `김소장 AI`로 바꿨다 — `index.html`·`manifest.json`(`<title>`, `apple-mobile-web-app-title`, `name`, `short_name`, 좌측 상단 헤더 `<h1>`), `gonjiam.html`·`gonjiam-manifest.json`은 **`김소장 AI 곤지암`**(헤더 `김소장 AI` + 둘째 줄 업장명), `manual.html` · `staff.html` · `staff-manifest.json` · `sw.js` 알림 기본 제목 · 푸시/생체인증 안내 문구 · 문서 제목(`document.title`)까지 `김소장 AI`. 기존 `localStorage` 키(`kimsojang.pwa.v1`·`kimsojang.gonjiam.v1`·`ksj_*`)·Worker URL·GitHub 저장소 이름은 그대로다.
+- **💬 김소장 AI 단독 채팅 창구 (A안 · 카테고리 없음)** — 어느 화면에서나(대표님 `index.html` · 안소현님 `?mode=s` · 어머님 `gonjiam.html` · 아버님 `gonjiam.html?mode=ops&u=dad` · 동생분 `gonjiam.html?mode=ops`) 우하단의 초록 **`💬 김소장 AI`** 플로팅 버튼으로 열린다.
+  - 카테고리 버튼(`자가사용 · 주문 지시 · 화면 수정` 등) 없이 **채팅창 하나** — 앱·주유소 업무 요청과 질문을 받고 처리 결과만 `김소장 AI` 이름으로 답한다. ("확인 중" 같은 문구 없음 · 정체성은 오직 `김소장 AI`)
+  - **오른쪽 초록 말풍선** = 사용자가 보낸 말 + 작은 회색 `전달됨` / `확인됨`(김소장 AI가 답하면 `확인됨`), **왼쪽 흰색 말풍선** = `김소장 AI` 답글(보낸 시각 포함)
+  - 하단: 둥근 입력창(플레이스홀더 `김소장 AI에게 지시·질문하기`) + 초록 **`보내기`** 버튼. 빈 화면 안내 "지시하실 내용이나 궁금한 점을 편하게 적어 주세요."
+  - **안 읽은 답글 배지**: 마지막으로 채팅방에서 본 김소장 AI 답글 이후 새 답글이 있으면 버튼 위에 빨간 숫자 배지(9+), 채팅방을 열면 사라진다.
+  - **발신자 자동 구분**: `index.html` → `대표님`, `index.html?mode=s` → `안소현님`, `gonjiam.html` → `어머님(곤지암)`, `gonjiam.html?mode=ops&u=dad` → `아버님(곤지암)`, `gonjiam.html?mode=ops` → `동생분(곤지암)`. 대표님·안소현님이 헤더 스위처로 곤지암을 보고 있을 때도 발신자 이름은 그대로(대화 지점만 `gonjiam`).
+  - **지점**: 보고 있는 지점의 대화를 보여 준다(`chat:dolgorae` / `chat:gonjiam`). 5초마다 새 메시지 확인, 앱을 다시 열면 30초마다 배지 갱신.
+  - **아버님용 링크**: `gonjiam.html?mode=ops&u=dad` — 동생분과 같은 3탭 운영 모드(손익·비밀번호·장려금 숨김)에 `localStorage ksj_gonjiam_ops_who_v1='dad'`만 구분 저장, **큰 글씨(large) 기본**(어머님과 동일 · 설정 탭에서 보통/큰 글씨 전환 가능). `gonjiam.html?mode=ops`(동생분)는 보통 글씨 기본.
+  - **푸시**: Worker가 답글을 저장할 때 기존 구독자에게 `💬 김소장 AI 답글 도착` Web Push 발송 → 누르면 `./?chat=1`(돌고래) · `./gonjiam.html?chat=1`(곤지암)로 열려 채팅방이 바로 뜬다.
+- **Worker (`work/kimsojang-api-worker`, v0.1.48)**: `GET/POST /api/chat`, `POST /api/admin/chat-reply`, `GET /api/admin/chat-unread`, `POST /api/admin/chat-mark-handled` 추가 — 자세한 스펙은 Worker README. 기존 `order:*`·`alert:unpaid`·`report:*`·`voucher:*`·`opinet:*` 라우트는 변경 없음. `/api/health` `v:6`.
+- **5분 자동 감지**: `scheduled-actions/🔔-김소장-앱-주문-응답-감지/check.sh`가 기존 주문 응답(`pending`)에 더해 두 지점의 미처리 `김소장 AI` 채팅(`pendingChat`)도 감지한다(공개 `GET /api/chat`의 `handled:false` 사용 — 비밀값 불필요). 처리 절차는 `action.md` 참고.
+- **캐시**: `APP_VERSION = 'v0.1.48'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.48'`, 쿼리 버전 `styles.css?v=48` · `app.js?v=57` · `manifest.json?v=4` · `gonjiam-manifest.json?v=3`. `data/live.json`(`dolgorae`·`gonjiam`·`marketSignal`) 무수정.
 
 ### v0.1.47 업데이트 (2026-12-26) — 💰 곤지암 11월 유류 손익 (유류 차익 − 카드수수료 = 지출 전 순이익 · 고정지출 미반영)
 

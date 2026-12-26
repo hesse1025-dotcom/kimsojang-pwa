@@ -1,5 +1,5 @@
 /* ==========================================================================
-   김소장 — S-OIL 주유소 범용 관리 PWA
+   김소장 AI — S-OIL 주유소 범용 관리 PWA
    - 멀티 업장(돌고래주유소 실측 스냅샷 + 곤지암 셀프 샘플 템플릿 + 새 업장 추가)
    - 돌고래주유소의 실시간 운영 데이터(하이레벨 재고·오피넷 유가·e-Biz 여신·주문)는
      data/live.json 에서 자동 동기화하고, 기기 설정(규칙·시간·지출·업장 추가)은
@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.47';
+  var APP_VERSION = 'v0.1.48';
+  /* v0.1.48: 💬 김소장 AI — 앱 이름·헤더를 전부 「김소장 AI」(곤지암은 「김소장 AI 곤지암」)로 통일하고,
+     어느 화면에서나 누르는 단독 카톡형 채팅 창구(💬 김소장 AI 버튼 → 오른쪽 초록 말풍선 / 왼쪽 흰색 김소장 AI 답글)를 붙였다.
+     카테고리 버튼 없음(앱·주유소 업무 요청·질문 한 창구). 발신자는 화면 모드로 자동 구분 —
+     대표님(index.html) · 안소현님(?mode=s) · 어머님(곤지암, gonjiam.html) · 아버님(곤지암, gonjiam.html?mode=ops&u=dad) · 동생분(곤지암, ?mode=ops).
+     지점 전환 스위처로 곤지암을 보고 있을 때도 대표님·안소현님 이름은 그대로다. Worker: GET/POST /api/chat · /api/admin/chat-*. */
   /* v0.1.47: 💰 곤지암 11월 손익 — 오피넷 일별가 기준 유류 차익(21,257,659원) − 카드수수료(7,542,160원)
      = 지출 전 순이익(공급가 기준 12,468,635원 · VAT 포함 13,715,499원)을 메인 숫자로 표시.
      고정지출(임대료·인건비)은 앱에 넣지 않고 안내 문구만, e-Biz 입금 장려금은 별도 참고로 유지한다.
@@ -1225,6 +1230,8 @@
     if (wasOpen && id === 'gonjiamTutorialModal') markGonjiamTutorialDone();
     // v0.1.39: 손익 비밀번호 변경 모달이 닫히면 입력 상태를 초기화
     if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
+    // v0.1.48: 💬 김소장 AI 채팅 모달이 닫히면 5초 폴링 중지
+    if (wasOpen && id === 'chatModal') chatOnClosed();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
   }
   document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -2306,6 +2313,7 @@
     syncReportNoticeModal();
     pnlRelock();
     toast(id === 'gonjiam' ? '곤지암셀프로 전환했어요' : '돌고래주유소로 전환했어요');
+    chatRefreshBadge();   // v0.1.48: 지점을 바꾸면 그 지점의 💬 김소장 AI 안 읽은 답글 배지로 갱신
   }
 
   function createTemplateStore(name, region, kind, template) {
@@ -2360,7 +2368,7 @@
     var store = activeStore();
     applyStationUi();
     renderStationSwitch();
-    document.title = (isGonjiamMode() ? '김소장 곤지암 · ' : '김소장 · ') + store.name;
+    document.title = (isGonjiamMode() ? '김소장 AI 곤지암 · ' : '김소장 AI · ') + store.name;
     renderStoreBanner(store);
     if (!isGonjiamMode()) {
       populateRules(store);
@@ -3455,7 +3463,7 @@
       status.textContent = '공유 → 홈 화면에 추가 후 열어 주세요';
       tag.textContent = '홈 화면 필요';
       tag.className = 'tag tag-warn';
-      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있어요. 사파리 공유 버튼 → 홈 화면에 추가 후 김소장 아이콘으로 열어 주세요.';
+      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있어요. 사파리 공유 버튼 → 홈 화면에 추가 후 김소장 AI 아이콘으로 열어 주세요.';
       return;
     }
     if (!pushState.reg) {
@@ -3472,7 +3480,7 @@
       btn.className = 'btn btn-secondary';
       btn.disabled = false;
     } else if (pushState.permission === 'denied') {
-      status.textContent = '알림 권한이 꺼져 있어요 · 아이폰 설정 → 김소장 → 알림에서 켜 주세요';
+      status.textContent = '알림 권한이 꺼져 있어요 · 아이폰 설정 → 김소장 AI → 알림에서 켜 주세요';
       tag.textContent = '권한 꺼짐';
       tag.className = 'tag tag-bad';
       btn.textContent = '알림 켜기';
@@ -3583,13 +3591,13 @@
       data: { url: './?action=order-confirm' }
     };
     if (pushState.reg && pushState.reg.showNotification) {
-      pushState.reg.showNotification('김소장 테스트 알림', opts).then(function () {
+      pushState.reg.showNotification('김소장 AI 테스트 알림', opts).then(function () {
         toast('테스트 알림을 보냈어요');
       }).catch(function () {
         toast('테스트 알림을 보내지 못했어요');
       });
     } else {
-      new Notification('김소장 테스트 알림', opts);
+      new Notification('김소장 AI 테스트 알림', opts);
       toast('테스트 알림을 보냈어요');
     }
   }
@@ -4699,7 +4707,7 @@
     var opts = {
       publicKey: {
         challenge: pnlBioRandom(32),
-        rp: { name: isGonjiamMode() ? '김소장 곤지암' : '김소장' },
+        rp: { name: isGonjiamMode() ? '김소장 AI 곤지암' : '김소장 AI' },
         user: { id: pnlBioRandom(16), name: 'pnl-unlock', displayName: '손익 잠금 해제' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
@@ -5150,6 +5158,217 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* v0.1.48: 💬 김소장 AI 채팅 창구 — 단독 카톡형 (카테고리 없음)            */
+  /*   - 버튼: 우하단 플로팅 `💬 김소장 AI` (모든 화면 모드 공통 · 큰 글씨 모드 확대) */
+  /*   - 채팅방: 오른쪽 초록 말풍선 = 보낸 말(전달됨 / 확인됨),                 */
+  /*            왼쪽 흰색 말풍선 = 김소장 AI 답글.                             */
+  /*   - station: 보고 있는 지점(돌고래 ↔ 곤지암 스위처 반영 · gonjiam.html 은 곤지암) */
+  /*   - sender: 화면 모드로 자동 — 대표님 / 안소현님 / 어머님(곤지암) /        */
+  /*             아버님(곤지암) / 동생분(곤지암)                                */
+  /*   - 안 읽은 답글: 마지막으로 채팅방에서 본 김소장 AI 답글 시각 이후의 답글이  */
+  /*     있으면 버튼에 빨간 배지(숫자). 채팅방을 열면 그때까지 답글은 모두 읽음.   */
+  /*   - 정체성은 오직 「김소장 AI」 — 다른 이름·확인 중 같은 문구는 쓰지 않는다.  */
+  /* ------------------------------------------------------------------ */
+  var CHAT_SEEN_KEY = 'ksj_chat_seen_v1';   // { dolgorae: '<마지막으로 본 김소장 AI 답글 timestamp>', gonjiam: '...' }
+  var chatState = { open: false, station: null, messages: [], loading: false, sending: false, pollTimer: null };
+
+  function chatStation() { return isGonjiamStation() ? 'gonjiam' : 'dolgorae'; }
+  function chatSender() {
+    if (isGonjiamMode()) {
+      if (gonjiamOps) return gonjiamOpsWho() === 'dad' ? '아버님(곤지암)' : '동생분(곤지암)';
+      return '어머님(곤지암)';
+    }
+    return viewMode === 's' ? '안소현님' : '대표님';
+  }
+  function chatSeenRead() {
+    try { var raw = localStorage.getItem(CHAT_SEEN_KEY); var o = raw ? JSON.parse(raw) : null; return (o && typeof o === 'object') ? o : {}; } catch (err) { return {}; }
+  }
+  function chatSeenWrite(station, ts) {
+    try { var o = chatSeenRead(); o[station] = ts; localStorage.setItem(CHAT_SEEN_KEY, JSON.stringify(o)); } catch (err) { /* ignore */ }
+  }
+  function chatLatestAssistantTs(messages) {
+    var ts = '';
+    (messages || []).forEach(function (m) { if (m && m.role === 'assistant' && typeof m.timestamp === 'string' && m.timestamp > ts) ts = m.timestamp; });
+    return ts;
+  }
+  function chatUnreadCount(messages, station) {
+    var seen = chatSeenRead()[station] || '';
+    var n = 0;
+    (messages || []).forEach(function (m) { if (m && m.role === 'assistant' && typeof m.timestamp === 'string' && m.timestamp > seen) n++; });
+    return n;
+  }
+  function chatRenderBadge(count) {
+    var b = $('chatFabBadge');
+    if (!b) return;
+    if (count > 0) {
+      b.textContent = count > 9 ? '9+' : String(count);
+      b.hidden = false;
+      b.setAttribute('aria-label', '안 읽은 답글 ' + count + '개');
+    } else {
+      b.hidden = true;
+      b.textContent = '';
+      b.removeAttribute('aria-label');
+    }
+  }
+  function chatFetch(station) {
+    return apiFetch('/api/chat?station=' + encodeURIComponent(station) + '&t=' + Date.now(), { cache: 'no-store' }).then(function (data) {
+      if (data && data.ok && Array.isArray(data.messages)) return data.messages;
+      throw new Error('bad_chat_response');
+    });
+  }
+  // 우하단 버튼 배지 갱신 — 보고 있는 지점의 김소장 AI 답글 중 안 읽은 것
+  function chatRefreshBadge() {
+    if (chatState.open || !$('chatFab')) return;
+    var station = chatStation();
+    chatFetch(station).then(function (messages) {
+      if (chatState.open) return;               // 그사이 채팅방을 열었으면 그쪽이 처리
+      if (chatStation() !== station) return;    // 그사이 지점을 바꿨으면 새 지점 기준으로 다시
+      chatRenderBadge(chatUnreadCount(messages, station));
+    }).catch(function () { /* 오프라인 등 — 배지는 마지막 상태 유지 */ });
+  }
+  function chatFormatTime(iso) {
+    var t = Date.parse(iso || '');
+    if (!isFinite(t)) return '';
+    var d = new Date(t + 9 * 3600 * 1000);   // KST
+    var h = d.getUTCHours();
+    var ap = h < 12 ? '오전' : '오후';
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return ap + ' ' + h12 + ':' + pad2(d.getUTCMinutes());
+  }
+  function chatScrollBottom() {
+    var body = $('chatBody');
+    if (body) body.scrollTop = body.scrollHeight;
+  }
+  function chatRender() {
+    var body = $('chatBody');
+    if (!body) return;
+    var msgs = chatState.messages || [];
+    if (!msgs.length) {
+      body.innerHTML = '<p class="chat-empty">' + (chatState.loading ? '불러오는 중…' : '지시하실 내용이나 궁금한 점을 편하게 적어 주세요.<br>김소장 AI가 확인하고 처리해 드려요.') + '</p>';
+      return;
+    }
+    var html = '';
+    msgs.forEach(function (m) {
+      var time = esc(chatFormatTime(m.timestamp));
+      var text = esc(m.text || '');
+      if (m.role === 'user') {
+        var read = m.handled === true || m.read === true;
+        html += '<div class="chat-row user"><div class="chat-bubble">' + text + '</div>' +
+          '<div class="chat-meta"><span>' + time + '</span><span class="chat-state' + (read ? ' is-read' : '') + '">' + (read ? '확인됨' : '전달됨') + '</span></div></div>';
+      } else {
+        html += '<div class="chat-row ai"><span class="chat-sender">김소장 AI</span><div class="chat-bubble">' + text + '</div>' +
+          '<div class="chat-meta"><span>' + time + '</span></div></div>';
+      }
+    });
+    body.innerHTML = html;
+    chatScrollBottom();
+  }
+  function chatMarkSeenFromMessages() {
+    var station = chatState.station || chatStation();
+    var latest = chatLatestAssistantTs(chatState.messages);
+    if (latest && latest > (chatSeenRead()[station] || '')) chatSeenWrite(station, latest);
+    if (station === chatStation()) chatRenderBadge(chatUnreadCount(chatState.messages, station)); // 채팅방을 열었으니 0
+  }
+  function chatLoadOpen() {
+    var station = chatState.station || chatStation();
+    return chatFetch(station).then(function (messages) {
+      if (!chatState.open) return;
+      chatState.messages = messages;
+      chatState.loading = false;
+      chatRender();
+      chatMarkSeenFromMessages();
+    }).catch(function () {
+      chatState.loading = false;
+      if (chatState.open && !chatState.messages.length) {
+        var body = $('chatBody');
+        if (body) body.innerHTML = '<p class="chat-empty">지금은 연결이 안 돼요. 잠시 후 다시 열어 주세요.</p>';
+      }
+    });
+  }
+  function chatOpen() {
+    if (chatState.open) return;
+    chatState.open = true;
+    chatState.station = chatStation();
+    chatState.loading = true;
+    chatState.messages = [];
+    openModal('chatModal');
+    chatRender();
+    chatLoadOpen().then(function () { setTimeout(chatScrollBottom, 80); });
+    if (chatState.pollTimer) clearInterval(chatState.pollTimer);
+    chatState.pollTimer = setInterval(function () {
+      if (!chatState.open || document.visibilityState !== 'visible') return;
+      chatLoadOpen();
+    }, 5000);
+  }
+  function chatOnClosed() {
+    if (!chatState.open) return;
+    chatState.open = false;
+    if (chatState.pollTimer) { clearInterval(chatState.pollTimer); chatState.pollTimer = null; }
+  }
+  function chatAutoGrow() {
+    var el = $('chatInput');
+    if (!el) return;
+    el.style.height = 'auto';
+    var h = Math.min(el.scrollHeight, 120);
+    el.style.height = (h > 0 ? h : 48) + 'px';
+  }
+  function chatSend() {
+    var input = $('chatInput');
+    if (!input) return;
+    var text = String(input.value || '').replace(/^\s+|\s+$/g, '');
+    if (!text) { input.focus(); return; }
+    if (chatState.sending) return;
+    var station = chatState.station || chatStation();
+    chatState.sending = true;
+    var btn = $('chatSendBtn');
+    if (btn) btn.disabled = true;
+    apiFetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ station: station, sender: chatSender(), text: text })
+    }).then(function (data) {
+      chatState.sending = false;
+      if (btn) btn.disabled = false;
+      if (!data || !data.ok || !data.message) { toast('보내지 못했어요. 잠시 후 다시 해 주세요'); return; }
+      if (!chatState.open) return;
+      input.value = '';
+      chatAutoGrow();
+      chatState.messages.push(data.message);
+      chatRender();
+    }).catch(function () {
+      chatState.sending = false;
+      if (btn) btn.disabled = false;
+      toast('보내지 못했어요. 인터넷 연결을 확인해 주세요');
+    });
+  }
+  function initChat() {
+    var fab = $('chatFab');
+    if (!fab) return;
+    fab.addEventListener('click', chatOpen);
+    var form = $('chatForm');
+    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); chatSend(); });
+    var input = $('chatInput');
+    if (input) {
+      input.addEventListener('input', chatAutoGrow);
+      input.addEventListener('focus', function () { setTimeout(chatScrollBottom, 260); });
+    }
+    chatRefreshBadge();
+    setInterval(function () {
+      if (document.visibilityState === 'visible' && !chatState.open) chatRefreshBadge();
+    }, 30000);
+    // 푸시 알림 「💬 김소장 AI 답글 도착」 링크(?chat=1)로 열리면 채팅방을 바로 연다
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('chat') === '1') {
+        chatOpen();
+        q.delete('chat');
+        var qs = q.toString();
+        history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + (location.hash || ''));
+      }
+    } catch (err) { /* ignore */ }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* v0.1.39: 곤지암 동생분 전용 보기 (?mode=ops) — 손익·지출 탭 차단      */
   /*   - ?mode=ops 로 한 번 열면 ksj_gonjiam_ops_mode='1' 저장, ?mode=owner 로 해제 */
   /*   - 하단 3탭(현황·주문·입장·설정), 손익·지출 탭·손익 비밀번호 카드 숨김   */
@@ -5166,6 +5385,22 @@
     } catch (err) { gonjiamOps = false; }
   }
   function isGonjiamOpsMode() { return isGonjiamMode() && gonjiamOps; }
+  /* v0.1.48: 아버님 · 동생분 구분 — 같은 3탭 운영 모드(?mode=ops) 안에서 발신자 이름만 나눈다.
+     gonjiam.html?mode=ops&u=dad → localStorage ksj_gonjiam_ops_who_v1 = 'dad' (아버님 · 큰 글씨 기본)
+     gonjiam.html?mode=ops (u 없음·u=bro) → 기본 '동생분(곤지암)' · 보통 글씨 기본 */
+  var GONJIAM_OPS_WHO_KEY = 'ksj_gonjiam_ops_who_v1';
+  function gonjiamOpsWho() {
+    try { return localStorage.getItem(GONJIAM_OPS_WHO_KEY) === 'dad' ? 'dad' : 'bro'; } catch (err) { return 'bro'; }
+  }
+  function initGonjiamOpsWho() {
+    if (!isGonjiamMode()) return;
+    try {
+      var qs = new URLSearchParams(location.search);
+      var u = qs.get('u');
+      if (u === 'dad') localStorage.setItem(GONJIAM_OPS_WHO_KEY, 'dad');
+      else if (u === 'bro' || u === 'dongsaeng' || u === 'ops') localStorage.removeItem(GONJIAM_OPS_WHO_KEY);
+    } catch (err) { /* ignore */ }
+  }
   function applyGonjiamOpsUi() {
     if (!isGonjiamOpsMode()) return;
     document.body.classList.add('gonjiam-ops');
@@ -5195,7 +5430,8 @@
       if (v === 'large' || v === 'normal') return v;
     } catch (err) { /* ignore */ }
     if (!isGonjiamMode()) return 'normal';
-    return isGonjiamOpsMode() ? 'normal' : 'large';
+    if (!isGonjiamOpsMode()) return 'large';          // 어머님(사장 마스터) — 큰 글씨 기본
+    return gonjiamOpsWho() === 'dad' ? 'large' : 'normal';   // 아버님(?mode=ops&u=dad) 큰 글씨 · 동생분(?mode=ops) 보통
   }
   function applyFontMode() {
     var mode = isGonjiamMode() ? fontModeRead() : 'normal';
@@ -5233,6 +5469,7 @@
   /* 시작                                                                */
   /* ------------------------------------------------------------------ */
   initGonjiamOpsMode();
+  initGonjiamOpsWho();   // v0.1.48: 아버님(?mode=ops&u=dad) · 동생분(?mode=ops) 발신자 구분
   initViewMode();
   applyVoucherUiFlag();
   applyGonjiamOpsUi();
@@ -5251,6 +5488,7 @@
     if (document.visibilityState === 'visible') {
       syncLive(false);
       fetchServerState();
+      chatRefreshBadge();   // v0.1.48: 💬 김소장 AI 안 읽은 답글 배지
       if (VOUCHER_TAB_ENABLED && voucherState.token && $('tab-voucher') && $('tab-voucher').classList.contains('active')) loadVoucherTab();
     }
   });
@@ -5293,6 +5531,8 @@
       if (savedTab && document.getElementById('tab-' + savedTab)) activateTab(savedTab);
     }
   } catch (err) { /* ignore */ }
+
+  initChat();   // v0.1.48: 💬 김소장 AI 채팅 창구 (버튼 배지 · 채팅 모달 · ?chat=1)
 
   // 서비스 워커 등록 (상대 경로 → GitHub Pages 서브패스에서도 동작)
   if ('serviceWorker' in navigator) {
