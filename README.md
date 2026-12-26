@@ -118,7 +118,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **주문·입금**: `필요 입금액 · 계산기`의 부제·수식 줄(`채권잔액 + max(0, …)`), 하단 각주 제거 → 큰 숫자·입력칸 3개만. `최근 주문 · 입고 대조`는 배차대기 항목 설명을 `성남 · S-OIL수송 · 주문번호`로 정리(`e-Biz 배차대기`, `당초 … 변경` 제거 — `cleanOrderDesc()`, `data/live.json` 무변경). 주문 확인 모달의 수식 줄(`ocDepositDetail`)·장황한 각주도 정리.
 - **손익·지출**: 곤지암 월 유류 손익의 `gmpGuide`·`gmpFootnote`·장려금 수식 줄·중복 괄호 문구 제거, 간이 손익의 부제·수식·각주 제거, 월별 손익 히어로 중복 부제(`profitSub`)·`profitFootnote`·`expenseFootnote`·`warNote` 축약, 빈 상태 문구 축약.
 - **설정**: 설명·각주 문구 정리(사용 설명서·글자 크기·손익 비밀번호·푸시 알림·자동 스케줄·화면 정보), `자동화 연동 안내` 4단계 목록 제거 후 `안전 규칙` 한 줄 유지. 삼성 인터넷 Chrome 안내는 유지.
-- **표기 통일**: 화면 라벨 `고급휘발유` → `고급` (`shortFuelLabel()` — 탱크 라벨·유종명·주문 표시, 데이터 키·enum·`data/live.json` 무변경).
+- **표기 통일 (4대 유종 두 글자)**: 화면 표시 이름을 `경유주`·`경유보` → `경유`, `휘발유`·`휘발주`·`휘발` → `무연`, `고급휘발유` → `고급`, `등유` 그대로 — 탱크 라벨·유종 칩·표·주문·수급보고·경고 문구 전체에 적용(`shortFuelLabel()`/`tankLabelShort()`, 데이터 키·enum·`data/live.json` 무변경).
 - **안전 처리**: 제거한 요소(`brandStoreName`·`storeMeta`·`openTankEditBtn`·`fuelSummary`·`salesLegendAvg`·`depFormula`·`ocDepositDetail`·`gmpGuide`·`gmpCombinedFormula`·`gmpFootnote`·`profitFootnote`·`expenseFootnote`·`pnlPinGateFoot`) 참조는 모두 null 가드.
 - **캐시**: `APP_VERSION = 'v0.1.57'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.57'`, `app.js?v=69`, `styles.css?v=55`.
 - **검증**: QuickJS 단위 테스트(`cleanOrderDesc` → `성남 · S-OIL수송 · 21434897`, `shortFuelLabel('고급휘발유')` → `고급`) + 실배포본 390×844 스크린샷 3장(`downloads/kimsojang_v0157_clean_dolgorae.png` · `clean_sales.png` · `clean_orders.png`), 콘솔 에러 0건.

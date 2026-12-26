@@ -93,7 +93,7 @@
 
   var FUELS = {
     diesel: { label: '경유', className: 'fuel-diesel' },
-    gasoline: { label: '휘발유', className: 'fuel-gasoline' },
+    gasoline: { label: '무연', className: 'fuel-gasoline' },
     premium: { label: '고급', className: 'fuel-premium' },
     kerosene: { label: '등유', className: 'fuel-kerosene' }
   };
@@ -1369,7 +1369,7 @@
       var fuel = FUELS[t.fuel] || FUELS.diesel;
       var height = vol > 0 ? Math.max(pct, 2.5) : 0;
       /* v0.1.36: 긴 라벨(예: 곤지암셀프 T4 '고급휘발유')은 7열 모바일에서 두 줄로 깔끔하게 자동 줄바꿈 */
-      var labelStr = shortFuelLabel(t.label);
+      var labelStr = tankLabelShort(t.label);
       var labelHtml = esc(labelStr);
       var brAt = labelStr.length >= 4 ? labelStr.indexOf('휘발유') : -1;
       if (brAt > 0) labelHtml = esc(labelStr.slice(0, brAt)) + '<span class="tank-label-break"></span>' + esc(labelStr.slice(brAt));
@@ -1390,7 +1390,7 @@
       var alerts = Array.isArray(store.alerts) ? store.alerts.filter(function (a) { return a != null && String(a).trim(); }) : [];
       if (alerts.length) {
         alertEl.innerHTML = alerts.map(function (a) {
-          return '<div class="tank-alert-row"><span aria-hidden="true">⚠️</span><span>' + esc(a) + '</span></div>';
+          return '<div class="tank-alert-row"><span aria-hidden="true">⚠️</span><span>' + esc(shortFuelLabel(a)) + '</span></div>';
         }).join('');
         alertEl.hidden = false;
       } else {
@@ -1429,7 +1429,7 @@
   var SALES_FILTERS = [
     { key: 'total', label: '전체', cls: 'c-total' },
     { key: 'diesel', label: '경유', cls: 'c-diesel' },
-    { key: 'gasoline', label: '휘발유', cls: 'c-gasoline' },
+    { key: 'gasoline', label: '무연', cls: 'c-gasoline' },
     { key: 'premium', label: '고급', cls: 'c-premium' },
     { key: 'kerosene', label: '등유', cls: 'c-kerosene' }
   ];
@@ -1595,7 +1595,7 @@
     }).join('');
 
     $('intradayNote').textContent = data.note
-      ? ('직전 ' + intradayCloseHour(store) + '시 마감 이후 · ' + data.note)
+      ? ('직전 ' + intradayCloseHour(store) + '시 마감 이후 · ' + shortFuelLabel(data.note))
       : intradayNoteFallback(store);
   }
 
@@ -1829,9 +1829,18 @@
 
   // v0.1.57: 최근 주문 설명 정리 — 배차대기 항목의 'e-Biz 배차대기'와 '당초 … 변경' 괄호를 지우고
   //          주문번호만 남긴다 (예: '성남 · S-OIL수송 · 21434897'). data/live.json 은 그대로 둔다.
-  // v0.1.57: 화면 표기 통일 — '고급휘발유' → '고급' (데이터 키·enum 은 건드리지 않고 출력 라벨만 치환)
+  // v0.1.57: 화면 표기 통일 — 4대 유종 이름은 두 글자로만 (경유 · 무연 · 고급 · 등유).
+  //          데이터 키·enum·data/live.json 은 건드리지 않고 출력 문자열만 치환한다.
   function shortFuelLabel(s) {
-    return String(s == null ? '' : s).replace(/고급휘발유/g, '고급');
+    return String(s == null ? '' : s)
+      .replace(/고급휘발유/g, '고급')
+      .replace(/휘발유/g, '무연')
+      .replace(/휘발주/g, '무연')
+      .replace(/휘발(?!유)/g, '무연')
+      .replace(/경유주|경유보/g, '경유');
+  }
+  function tankLabelShort(s) {
+    return shortFuelLabel(s).trim();
   }
 
   function cleanOrderDesc(desc, status) {
@@ -2615,9 +2624,9 @@
     $('tankModalDesc').textContent = '탱크별 현재고(L)를 입력하세요. 변경값은 이 기기에만 저장돼요.';
     $('tankEditList').innerHTML = store.tanks.map(function (t, i) {
       return '<div class="tank-edit-row" data-idx="' + i + '">' +
-        '<div class="tank-edit-info"><div class="tank-edit-name">' + esc(t.id) + ' · ' + esc(t.label) + '</div>' +
+        '<div class="tank-edit-info"><div class="tank-edit-name">' + esc(t.id) + ' · ' + esc(tankLabelShort(t.label)) + '</div>' +
         '<div class="tank-edit-sub">용량 ' + fmt(t.cap) + ' L</div></div>' +
-        '<input class="inp" type="number" inputmode="numeric" min="0" max="' + Number(t.cap) + '" step="10" value="' + (Number(t.vol) || 0) + '" aria-label="' + esc(t.id + ' ' + t.label + ' 재고') + '">' +
+        '<input class="inp" type="number" inputmode="numeric" min="0" max="' + Number(t.cap) + '" step="10" value="' + (Number(t.vol) || 0) + '" aria-label="' + esc(t.id + ' ' + tankLabelShort(t.label) + ' 재고') + '">' +
       '</div>';
     }).join('');
     openModal('tankModal');
@@ -3191,7 +3200,7 @@
 
     var summary = txt(n.summary);
     $('rnSummary').hidden = !summary;
-    $('rnSummary').textContent = summary;
+    $('rnSummary').textContent = shortFuelLabel(summary);
 
     // v0.1.35 히어로: 일평균 판매 XXX 드럼(가장 크게) + 41,717 L/일 · 주간 총 입하 10차 (257,012 L)
     var avgDrums = txt(n.avgDrums);
@@ -3224,7 +3233,7 @@
       $('rnRows').innerHTML = rows.map(function (r) {
         var fuel = txt(r.fuel), inbound = txt(r.inbound), avg = txt(r.avg), avgL = txt(r.avgL);
         return '<div class="rn-row">' +
-          '<span class="rn-fuel">' + esc(fuel) + '</span>' +
+          '<span class="rn-fuel">' + esc(shortFuelLabel(fuel)) + '</span>' +
           '<span class="rn-inbound">' + esc(inbound || '—') + '</span>' +
           '<span class="rn-avg-cell"><strong class="rn-avg">' + esc(avg || '—') + '</strong>' +
             ((avgL || r.sales) ? '<small class="rn-avg-l">' + esc([avgL, r.sales ? ('판매 ' + txt(r.sales)) : ''].filter(Boolean).join(' · ')) + '</small>' : '') +
@@ -3243,7 +3252,7 @@
 
     var note = txt(n.note);
     $('rnNote').hidden = !note;
-    $('rnNote').textContent = note;
+    $('rnNote').textContent = shortFuelLabel(note);
 
     var submitted = txt(n.submittedAt);
     $('rnSubmitted').hidden = !submitted;
@@ -3431,13 +3440,13 @@
     var sumEl = $('msSummary');
     if (sumEl) {
       var sum = msSafe(ms.summary);
-      sumEl.textContent = sum;
+      sumEl.textContent = shortFuelLabel(sum);
       sumEl.hidden = !sum;
     }
     var drvEl = $('msDrivers');
     if (drvEl) {
       var drivers = (ms.drivers || []).map(msSafe).filter(function (d) { return d && d.trim(); });
-      drvEl.innerHTML = drivers.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('');
+      drvEl.innerHTML = drivers.map(function (d) { return '<li>' + esc(shortFuelLabel(d)) + '</li>'; }).join('');
       drvEl.hidden = !drivers.length;
     }
     var foot = $('msFoot');

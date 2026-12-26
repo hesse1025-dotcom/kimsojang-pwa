@@ -179,7 +179,7 @@
             <div class="sales-filter" id="salesFilter" role="group" aria-label="유종 선택">
               <button type="button" class="active" data-fuel="total">전체</button>
               <button type="button" data-fuel="diesel"><span class="fuel-dot fuel-diesel" aria-hidden="true"></span>경유</button>
-              <button type="button" data-fuel="gasoline"><span class="fuel-dot fuel-gasoline" aria-hidden="true"></span>휘발유</button>
+              <button type="button" data-fuel="gasoline"><span class="fuel-dot fuel-gasoline" aria-hidden="true"></span>무연</button>
               <button type="button" data-fuel="premium"><span class="fuel-dot fuel-premium" aria-hidden="true"></span>고급</button>
               <button type="button" data-fuel="kerosene"><span class="fuel-dot fuel-kerosene" aria-hidden="true"></span>등유</button>
             </div>
@@ -215,7 +215,7 @@
           </div>
           <div class="price-table" id="priceTable">
             <div class="price-row price-head" aria-hidden="true">
-              <span>주유소</span><span>휘발유</span><span>경유</span><span>고급</span>
+              <span>주유소</span><span>무연</span><span>경유</span><span>고급</span>
             </div>
             <div id="priceRows"></div>
           </div>
@@ -598,7 +598,7 @@
             <h2 class="card-title">📋 김소장 AI에게 업무 지시</h2>
           </div>
           <form class="orders-form" id="ordersForm" autocomplete="off">
-            <textarea class="orders-input" id="ordersInput" rows="4" maxlength="1000" placeholder="예) 이번 주 휘발유 자가사용 50L / 경유 1차 주문해 줘 / 글자 조금 키워 줘" aria-label="김소장 AI에게 업무 지시"></textarea>
+            <textarea class="orders-input" id="ordersInput" rows="4" maxlength="1000" placeholder="예) 이번 주 무연 자가사용 50L / 경유 1차 주문해 줘 / 글자 조금 키워 줘" aria-label="김소장 AI에게 업무 지시"></textarea>
             <button class="btn btn-primary btn-block orders-send" id="ordersSendBtn" type="submit">지시 보내기</button>
           </form>
         </div>
@@ -759,7 +759,7 @@
               <input class="inp" type="number" inputmode="numeric" step="1000" id="ruleBaseDiesel" min="0">
             </div>
             <div class="field-row">
-              <label class="field-label" for="ruleBaseGasoline">기본 주문량 · 휘발유 (L)</label>
+              <label class="field-label" for="ruleBaseGasoline">기본 주문량 · 무연 (L)</label>
               <input class="inp" type="number" inputmode="numeric" step="1000" id="ruleBaseGasoline" min="0">
             </div>
             <div class="field-row">
@@ -910,7 +910,7 @@
           <span>탱크 템플릿</span>
           <select class="inp" id="addTemplate">
             <option value="7">7탱크 (경유주·휘발주·고급·경유보·휘발·경유·등유)</option>
-            <option value="4">4탱크 (경유·휘발유·고급·등유)</option>
+            <option value="4">4탱크 (경유·무연·고급·등유)</option>
           </select>
         </label>
         <div class="btn-row">
@@ -997,7 +997,7 @@
 
       <label class="form-field oc-note-field">
         <span>메모 (선택)</span>
-        <textarea class="inp oc-note" id="ocNote" rows="2" maxlength="300" placeholder="예: 휘발유 20,000L로 줄여서 주문"></textarea>
+        <textarea class="inp oc-note" id="ocNote" rows="2" maxlength="300" placeholder="예: 무연 20,000L로 줄여서 주문"></textarea>
       </label>
 
       <div class="oc-actions">
@@ -1127,7 +1127,7 @@
       <div class="sales-filter" id="salesAllFilter" role="group" aria-label="유종 선택">
         <button type="button" class="active" data-fuel="total">전체</button>
         <button type="button" data-fuel="diesel"><span class="fuel-dot fuel-diesel" aria-hidden="true"></span>경유</button>
-        <button type="button" data-fuel="gasoline"><span class="fuel-dot fuel-gasoline" aria-hidden="true"></span>휘발유</button>
+        <button type="button" data-fuel="gasoline"><span class="fuel-dot fuel-gasoline" aria-hidden="true"></span>무연</button>
         <button type="button" data-fuel="premium"><span class="fuel-dot fuel-premium" aria-hidden="true"></span>고급</button>
         <button type="button" data-fuel="kerosene"><span class="fuel-dot fuel-kerosene" aria-hidden="true"></span>등유</button>
       </div>
