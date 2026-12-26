@@ -283,15 +283,18 @@
       "date": "2026-12-26",
       "updatedAt": "2026-12-26 22:20",
       "headline": "현재가 유지 (1/1 +10원 검토)",
-      "summary": "12/31까지 전쟁지원금 막차 물량 확보 유리 · 지원금 종료 후 +10원 인상 추천",
-      "gasoline": { "action": "유지", "delta": 0, "current": 1765, "target": 1765, "marginAfterFee": 15.5 },
-      "diesel": { "action": "유지", "delta": 0, "current": 1755, "target": 1755, "marginAfterFee": 16.7 },
+      "facts": [
+        "주변 탄벌(1,773/1,763)·행정타운(1,755/1,745) 사이 중간가예요",
+        "가격을 내리면 마진 손실이 커서 12/31까지 유지가 유리해요",
+        "1월 1일부터는 +10원(1,775/1,765) 인상을 추천해요"
+      ],
+      "gasoline": { "action": "유지", "delta": 0, "current": 1765, "target": 1765 },
+      "diesel": { "action": "유지", "delta": 0, "current": 1755, "target": 1755 },
       "competitors": {
         "탄벌": { "gasoline": 1773, "diesel": 1763 },
         "행정타운": { "gasoline": 1755, "diesel": 1745 }
       },
-      "purchaseCost": { "gasoline": 1724, "diesel": 1713 },
-      "reason": "12/31까지 유지해 전쟁지원금 막차 물량 확보. 1/1부터 −10원(1,755/1,745) 시 마진 60% 증발(+145~174% 판매량 필요)이므로 +10원(1,775/1,765) 인상 추천 · 부담되면 +5원(1,770/1,760). 5원 단위 판단 · 카드수수료 1.4428% 차감 후 순마진."
+      "purchaseCost": { "gasoline": 1724, "diesel": 1713 }
     },
     "ebiz": {
       "updated": "12/24 15:35",
@@ -498,6 +501,23 @@
           "premium": null
         }
       ]
+    },
+    "priceAdvice": {
+      "date": "2026-12-26",
+      "updatedAt": "2026-12-26 22:20",
+      "headline": "무연 −5원 인하 · 경유 유지",
+      "facts": [
+        "주변 5곳 중 4곳이 1,766~1,772원으로 곤지암(1,774원)보다 싸요",
+        "무연을 5원 내려 1,769원으로 맞추면 주변 중간값이고 마진도 넉넉해요",
+        "경유 1,763원은 주변 5곳 중 2번째로 싸서 그대로 유지해요"
+      ],
+      "gasoline": { "action": "인하", "delta": -5, "current": 1774, "target": 1769 },
+      "diesel": { "action": "유지", "delta": 0, "current": 1763, "target": 1763 },
+      "competitors": {
+        "선경오일": { "gasoline": 1766, "diesel": 1765 },
+        "오일파워": { "gasoline": 1769, "diesel": 1759 }
+      },
+      "purchaseCost": { "gasoline": 1724, "diesel": 1713 }
     },
     "ebiz": {
       "updated": "12/25 11:06",
