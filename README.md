@@ -116,7 +116,8 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
   - 11월: 기존 정밀 자료 유지 — 돌고래 POS 실측 정밀(`−135,490원`, 고정지출 반영 최종 순이익) · 곤지암 수급보고 재고보정 정밀(`지출 전 순이익 12,468,635원`).
   - 카드수수료: 돌고래 `매출 × 96.18% × 1.5%`(실효 1.4428%) · 곤지암 `매출 × 98.5% × 1.5%`(실효 1.4775%) — 11월은 기존 방식 유지.
 - **손익·지출 탭 최상단 카드** `#pnlHistCard`: 2026년 1월~11월 월 선택(드롭다운 + ◀▶) · 월별 막대 추이(탭하면 그 달로 이동) · 그 달의 매출·e-Biz 매입·재고보정·유류 차익·카드수수료·지출 전 순이익(VAT 포함/공급가)·판매장려금(별도)·전쟁지원금(별도, 있는 달만)·산정 기준 배지(`POS 정밀` / `수급 정밀`). 11월 돌고래는 최종 순이익과 고정지출 차감을 함께 표시. `?mode=ops` 운영자 화면에서는 숨김. 기존 `data/live.json`·`monthlyPnL`·Worker·KV는 건드리지 않는다.
-- **캐시**: `APP_VERSION = 'v0.1.60'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.60'`, `app.js?v=72`, `styles.css?v=56` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `sw.js`는 `data/pnl_history_2026.json`도 network-only로 처리.
+- **캐시**: `APP_VERSION = 'v0.1.60'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.60'`, `app.js?v=73`, `styles.css?v=56` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).
+- **검증**: 실배포본(빌드 `built`)에서 돌고래 10월/11월 · 곤지암 10월/11월 화면 확인 — `downloads/kimsojang_v0160_dolgorae_10.png` · `dolgorae_11.png` · `gonjiam_10.png` · `gonjiam_11.png`. `sw.js`는 `data/pnl_history_2026.json`도 network-only로 처리.
 
 ### v0.1.59 업데이트 (2026-12-26) — ⚡ 하이레벨 재고·금일 판매량 10분 자동 조회 (Worker v9)
 
