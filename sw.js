@@ -4,7 +4,7 @@
    캐시 v0.1.56 (2026-12-26 곤지암 일일 판매량 추이 연결 — gonjiam.dailySalesHistory) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.56';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.57';
 var APP_SHELL = [
   './',
   './index.html',
@@ -17,8 +17,8 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=54',
-  './app.js?v=68',
+  './styles.css?v=55',
+  './app.js?v=69',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

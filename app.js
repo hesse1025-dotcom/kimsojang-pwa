@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.56';
+  var APP_VERSION = 'v0.1.57';
   /* v0.1.56: 📉 곤지암 일일 판매량 추이 연결 — applyLiveGonjiam() 이 data/live.json gonjiam.dailySalesHistory 를 읽어
      store.salesHistory(날짜 오름차순 · 경유·휘발유·고급·등유·total)에 반영하고, gonjiam.dailyAvg 가 있으면 돌고래와 같은 방식으로 반영한다.
      defaultGonjiam() 에 salesHistory: [] 기본값 추가. data/live.json·Worker·KV·scheduled-actions 는 건드리지 않는다. */
@@ -442,7 +442,7 @@
       recentOrders: [
         { title: '12/21(월) 06:00 예정 · 경유 20,000L + 등유 8,000L', desc: '등유 세트 주문 · 출하대기', status: '출하대기', cls: 'tag-warn' },
         { title: '12/19(토) 06:00 입고 · 경유 56,185L + 휘발유 28,196L', desc: '실출하량 · 탱크 실측 대조 완료', status: '입고완료', cls: 'tag-ok' },
-        { title: '12/18(금) 06:00 입고 · 고급휘발유 16,000L (80드럼)', desc: '온산 출하 · 실측 확인', status: '입고완료', cls: 'tag-ok' }
+        { title: '12/18(금) 06:00 입고 · 고급 16,000L (80드럼)', desc: '온산 출하 · 실측 확인', status: '입고완료', cls: 'tag-ok' }
       ]
     };
   }
@@ -462,7 +462,7 @@
         { id: 'T1', label: '경유', fuel: 'diesel', role: 'dieselMain', vol: 19374, cap: 50000 },
         { id: 'T2', label: '경유', fuel: 'diesel', role: 'aux', vol: 4458, cap: 50000 },
         { id: 'T3', label: '경유', fuel: 'diesel', role: 'aux', vol: 9296, cap: 50000 },
-        { id: 'T4', label: '고급휘발유', fuel: 'premium', role: 'premium', vol: 11312, cap: 50000 },
+        { id: 'T4', label: '고급', fuel: 'premium', role: 'premium', vol: 11312, cap: 50000 },
         { id: 'T5', label: '휘발유', fuel: 'gasoline', role: 'gasMain', vol: 0, cap: 50000 },
         { id: 'T6', label: '휘발유', fuel: 'gasoline', role: 'aux', vol: 9163, cap: 50000 },
         { id: 'T7', label: '등유', fuel: 'kerosene', role: 'kerosene', vol: 1477, cap: 10000 }
@@ -808,7 +808,7 @@
       store.recentOrders = live.orders.filter(function (o) { return o && o.title; }).map(function (o) {
         return {
           title: String(o.title),
-          desc: o.desc != null ? String(o.desc) : '',
+          desc: cleanOrderDesc(o.desc != null ? String(o.desc) : '', o.status != null ? String(o.status) : ''),
           status: o.status != null ? String(o.status) : '',
           cls: o.cls || 'tag-neutral'
         };
@@ -978,7 +978,7 @@
       store.recentOrders = live.orders.filter(function (o) { return o && o.title; }).map(function (o) {
         return {
           title: String(o.title),
-          desc: o.desc != null ? String(o.desc) : '',
+          desc: cleanOrderDesc(o.desc != null ? String(o.desc) : '', o.status != null ? String(o.status) : ''),
           status: o.status != null ? String(o.status) : '',
           cls: o.cls || 'tag-neutral'
         };
@@ -1348,7 +1348,9 @@
     var meta = '탱크 ' + store.tanks.length + '개';
     meta += store.mode === 'live' ? ' · ' + store.updated + ' 기준' : ' · 직접 입력 가능';
     if (store.region) meta = store.region + ' · ' + meta;
-    $('storeMeta').textContent = meta;
+    // v0.1.57: 배너 셋째 줄(지역·탱크 수·기준 시각) 제거 — 요소가 없어도 에러 없게
+    var metaEl = $('storeMeta');
+    if (metaEl) metaEl.textContent = meta;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1367,14 +1369,14 @@
       var fuel = FUELS[t.fuel] || FUELS.diesel;
       var height = vol > 0 ? Math.max(pct, 2.5) : 0;
       /* v0.1.36: 긴 라벨(예: 곤지암셀프 T4 '고급휘발유')은 7열 모바일에서 두 줄로 깔끔하게 자동 줄바꿈 */
-      var labelStr = String(t.label || '');
+      var labelStr = shortFuelLabel(t.label);
       var labelHtml = esc(labelStr);
       var brAt = labelStr.length >= 4 ? labelStr.indexOf('휘발유') : -1;
       if (brAt > 0) labelHtml = esc(labelStr.slice(0, brAt)) + '<span class="tank-label-break"></span>' + esc(labelStr.slice(brAt));
       return '<div class="tank' + (low ? ' is-low' : '') + '">' +
         '<div class="tank-id">' + esc(t.id) + '</div>' +
         '<div class="tank-label"' + (brAt > 0 ? ' data-wrap="2"' : '') + '>' + labelHtml + '</div>' +
-        '<div class="tank-bar" role="img" aria-label="' + esc(t.id + ' ' + t.label + ' ' + fmt(vol) + '리터, ' + Math.round(pct) + '퍼센트') + '">' +
+        '<div class="tank-bar" role="img" aria-label="' + esc(t.id + ' ' + labelStr + ' ' + fmt(vol) + '리터, ' + Math.round(pct) + '퍼센트') + '">' +
           '<span class="tank-fill ' + fuel.className + '" style="height:' + height.toFixed(1) + '%"></span>' +
         '</div>' +
         '<div class="tank-pct">' + Math.round(pct) + '%</div>' +
@@ -1399,6 +1401,9 @@
   }
 
   function renderFuelSummary(store) {
+    // v0.1.57: 탱크별 재고 아래 4칸 요약 그리드 제거 — 요소가 없으면 조용히 끝낸다
+    var summaryEl = $('fuelSummary');
+    if (!summaryEl) return;
     var totals = { diesel: 0, gasoline: 0, premium: 0, kerosene: 0 };
     var present = {};
     store.tanks.forEach(function (t) {
@@ -1406,7 +1411,7 @@
       totals[t.fuel] += Number(t.vol) || 0;
       present[t.fuel] = true;
     });
-    $('fuelSummary').innerHTML = FUEL_KEYS.filter(function (f) { return present[f]; }).map(function (f) {
+    summaryEl.innerHTML = FUEL_KEYS.filter(function (f) { return present[f]; }).map(function (f) {
       var avg = store.dailyAvg ? Number(store.dailyAvg[f]) : 0;
       var days = avg > 0 ? totals[f] / avg : null;
       return '<div class="fuel-chip">' +
@@ -1506,7 +1511,8 @@
   /* v0.1.51: 마감 기준 시각 — 곤지암(gonjiam)은 13시, 돌고래(dolgorae)는 14시 마감으로 안내한다. */
   function intradayCloseHour(store) { return (store && store.id === 'gonjiam') ? '13' : '14'; }
   function intradayNoteFallback(store) {
-    return '직전 ' + intradayCloseHour(store) + '시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)';
+    // v0.1.57: 긴 안내문 축약 — 기준 시각과 누적만
+    return '직전 ' + intradayCloseHour(store) + '시 마감 이후 누적';
   }
 
   /* v0.1.46: 카드에 쓸 일평균(리터) — store.dailyAvg 우선, 곤지암은 없으면 주간 수급보고 일평균을 참고, 없으면 생략 */
@@ -1589,7 +1595,7 @@
     }).join('');
 
     $('intradayNote').textContent = data.note
-      ? ('직전 ' + intradayCloseHour(store) + '시 마감 이후 누적 순출고 · ' + data.note + ' (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)')
+      ? ('직전 ' + intradayCloseHour(store) + '시 마감 이후 · ' + data.note)
       : intradayNoteFallback(store);
   }
 
@@ -1663,7 +1669,7 @@
 
     $('salesLegendBar').className = 'lg-bar ' + flt.cls;
     $('salesLegendBarTxt').textContent = flt.key === 'total' ? '전체 판매량' : flt.label + ' 판매량';
-    $('salesLegendAvg').textContent = avgVal > 0 ? fmtDrums(avgVal) + ' 드럼' : '—';
+    if ($('salesLegendAvg')) $('salesLegendAvg').textContent = avgVal > 0 ? fmtDrums(avgVal) + ' 드럼' : '—';
     $('salesHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (드럼)';
 
     $('salesChart').innerHTML = buildSalesChart(recent, flt, avgVal);
@@ -1750,7 +1756,7 @@
     }
     var rows = p.rows || [];
     if (!rows.length) {
-      $('priceRows').innerHTML = '<p class="footnote" style="margin:0;padding:10px 2px;">아직 불러온 주변 유가가 없어요. ↻ 버튼으로 다시 불러와 주세요.</p>';
+      $('priceRows').innerHTML = '<p class="footnote" style="margin:0;padding:10px 2px;">아직 불러온 주변 유가가 없어요.</p>';
       return;
     }
     var mins = {};
@@ -1813,7 +1819,7 @@
     var excess = Math.max(0, wait - lim);
     var dep = ar + excess;
     $('depOut').innerHTML = fmt(dep) + '<span class="unit">원</span>';
-    $('depFormula').textContent = '채권잔액 ' + fmt(ar) + '원 + 초과분 max(0, 출하대기 ' + fmt(wait) + ' − 여신한도 ' + fmt(lim) + ') = ' + fmt(excess) + '원';
+    if ($('depFormula')) $('depFormula').textContent = '채권잔액 ' + fmt(ar) + '원 + 초과분 max(0, 출하대기 ' + fmt(wait) + ' − 여신한도 ' + fmt(lim) + ') = ' + fmt(excess) + '원';
     store.deposit = { creditLimit: lim, arBalance: ar, waitAmount: wait };
     saveState();
     renderServerBanners();
@@ -1821,15 +1827,33 @@
     updateOcDeposit();
   }
 
+  // v0.1.57: 최근 주문 설명 정리 — 배차대기 항목의 'e-Biz 배차대기'와 '당초 … 변경' 괄호를 지우고
+  //          주문번호만 남긴다 (예: '성남 · S-OIL수송 · 21434897'). data/live.json 은 그대로 둔다.
+  // v0.1.57: 화면 표기 통일 — '고급휘발유' → '고급' (데이터 키·enum 은 건드리지 않고 출력 라벨만 치환)
+  function shortFuelLabel(s) {
+    return String(s == null ? '' : s).replace(/고급휘발유/g, '고급');
+  }
+
+  function cleanOrderDesc(desc, status) {
+    var s = desc == null ? '' : String(desc);
+    if (status !== '배차대기' && s.indexOf('배차대기') === -1) return s;
+    s = s.replace(/e-Biz\s*배차대기/g, '');
+    s = s.replace(/\(([^()]*)\)/g, function (_, inner) {
+      var m = inner.match(/\d{5,}/);
+      return m ? (' ' + m[0] + ' ') : ' ';
+    });
+    return s.split('·').map(function (p) { return p.trim(); }).filter(function (p) { return p; }).join(' · ');
+  }
+
   function renderRecentOrders(store) {
     var el = $('recentOrders');
     if (!store.recentOrders || !store.recentOrders.length) {
-      el.innerHTML = '<p class="footnote" style="margin-top:0;">아직 주문·입고 내역이 없어요. e-Biz를 연결하면 자동으로 대조해요.</p>';
+      el.innerHTML = '<p class="footnote" style="margin-top:0;">아직 주문·입고 내역이 없어요.</p>';
       return;
     }
     el.innerHTML = store.recentOrders.map(function (o) {
       return '<div class="row-item">' +
-        '<div><div class="row-title">' + esc(o.title) + '</div><div class="row-desc">' + esc(o.desc) + '</div></div>' +
+        '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(o.desc)) + '</div></div>' +
         '<span class="tag ' + esc(o.cls || 'tag-neutral') + '">' + esc(o.status) + '</span>' +
       '</div>';
     }).join('');
@@ -1944,7 +1968,7 @@
     var netEl = $('netProfitDisplay');
     netEl.innerHTML = '집계 중';
     netEl.classList.remove('is-negative', 'is-positive');
-    $('profitSub').textContent = (m.pos && m.pos.sub) ? m.pos.sub : '매출·매입 집계 중';
+    $('profitSub').textContent = '';   // v0.1.57: 히어로 아래 중복 설명 제거
 
     $('statVolume').textContent = '집계 중';
     $('statRevenue').textContent = '집계 중';
@@ -2088,7 +2112,7 @@
         var amt = Number(f.margin) || 0;
         return '<div class="gmp-fuel">' +
           '<div class="gmp-fuel-top">' +
-            '<span class="gmp-fuel-name"><span class="fuel-dot ' + fu.className + '"></span>' + esc(f.label) + '</span>' +
+            '<span class="gmp-fuel-name"><span class="fuel-dot ' + fu.className + '"></span>' + esc(shortFuelLabel(f.label)) + '</span>' +
             '<strong class="gmp-fuel-margin ' + (amt >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(amt) + '원</strong>' +
           '</div>' +
           '<div class="gmp-fuel-sub">' + (f.perLiter != null
@@ -2195,7 +2219,7 @@
     netEl.innerHTML = (net < 0 ? '−' : '+') + fmt(Math.abs(net)) + '<span class="unit">원</span>';
     netEl.classList.toggle('is-negative', net < 0);
     netEl.classList.toggle('is-positive', net >= 0);
-    $('profitSub').textContent = simple ? simpleViewText(base.sub || '') : (base.sub || '');
+    $('profitSub').textContent = '';   // v0.1.57: 히어로 아래 중복 설명 제거 (순매출·재고 보정은 아래 지표 카드에 표시)
 
     $('statVolume').textContent = m.volume != null ? fmt(m.volume) + ' L' : '—';
     $('statRevenue').textContent = m.revenue != null ? (m.revenue / 100000000).toFixed(2) + '억' : '—';
@@ -2242,9 +2266,8 @@
 
     var warNoteEl = $('warNote');
     if (warNoteEl) {
-      var wn = m.warSupport != null
-        ? ((m.warBasis || '') + ' · 캐시백/쿠폰 ' + fmt(m.cashback || 0) + '원 (공식 제외, 별도 참고)')
-        : ('이 달의 전쟁지원금은 정산 후 확정돼요 · 캐시백/쿠폰 ' + fmt(m.cashback || 0) + '원 (공식 제외, 별도 참고)');
+      var wn = (m.warSupport != null ? (m.warBasis || '') : '정산 후 확정') +
+        ' · 캐시백 ' + fmt(m.cashback || 0) + '원';
       warNoteEl.textContent = simple ? simpleViewText(wn) : wn;
     }
     var fnEl = $('profitFootnote');
@@ -2299,20 +2322,20 @@
     var daily = [];
     var checks = parseTimes(s.checks);
     var checkDesc = {
-      '05:00': { title: '하이레벨 야간 재고 확인', desc: '밤사이 재고와 야간 출고를 점검해요.' },
-      '07:00': { title: '입고 검증', desc: '실출하량과 탱크 실측 증가분을 대조해요.' },
-      '11:00': { title: '재고 확인 + e-Biz 일일 주문 판단', desc: '하한 미달 유종만 주문안을 만들어 사장님 승인을 받아요.' },
-      '14:00': { title: '재고 확인 + 일일 출고 계산·보고', desc: '24시간 순출고와 7일 일평균 잔여일수를 계산해요.' }
+      '05:00': { title: '하이레벨 야간 재고 확인', desc: '밤사이 재고 · 야간 출고 점검' },
+      '07:00': { title: '입고 검증', desc: '실출하량 · 탱크 실측 대조' },
+      '11:00': { title: '재고 확인 + e-Biz 일일 주문 판단', desc: '하한 미달 유종 주문안 · 승인 후 실행' },
+      '14:00': { title: '재고 확인 + 일일 출고 계산·보고', desc: '24시간 순출고 · 잔여일수 계산' }
     };
     checks.forEach(function (t) {
-      var info = checkDesc[t] || { title: '하이레벨 재고 확인', desc: '탱크별 재고를 확인해요.' };
+      var info = checkDesc[t] || { title: '하이레벨 재고 확인', desc: '탱크별 재고 확인' };
       daily.push({ time: t, title: info.title, desc: info.desc });
     });
-    daily.push({ time: s.arrival, title: '주문분 입고', desc: '전날 마감 전 승인된 주문이 도착해요. 온도출하는 실출하량 기준으로 대조해요.' });
-    daily.push({ time: s.priceAm, title: '오피넷 오전 유가 모니터링', desc: '우리 판매가와 인근 5곳 유가를 비교해요.' });
-    daily.push({ time: '10:42', title: '주유소 메일함 확인', desc: 'S-OIL 정산·공지·거래처 메일을 확인해요.' });
-    daily.push({ time: s.pricePm, title: '오피넷 오후 유가 모니터링', desc: '오후 유가 변동과 내일 인하·인상 예고를 점검해요.' });
-    daily.push({ time: s.cutoff, title: 'e-Biz 주문 마감', desc: '승인된 주문안이 있으면 이 시각 전에 제출해요. 승인이 없으면 주문하지 않아요.' });
+    daily.push({ time: s.arrival, title: '주문분 입고', desc: '승인 주문 도착 · 실출하량 대조' });
+    daily.push({ time: s.priceAm, title: '오피넷 오전 유가 모니터링', desc: '우리 가격 · 인근 5곳 비교' });
+    daily.push({ time: '10:42', title: '주유소 메일함 확인', desc: 'S-OIL · 거래처 메일 확인' });
+    daily.push({ time: s.pricePm, title: '오피넷 오후 유가 모니터링', desc: '오후 유가 변동 · 내일 예고' });
+    daily.push({ time: s.cutoff, title: 'e-Biz 주문 마감', desc: '승인된 주문안만 이 시각 전 제출' });
     daily.sort(function (a, b) { return toMinutes(a.time) - toMinutes(b.time); });
 
     function tl(items) {
@@ -2326,10 +2349,10 @@
 
     $('timelineDaily').innerHTML = tl(daily);
     $('timelinePeriodic').innerHTML = tl([
-      { time: '월 10:00', title: '주간 수급보고 (oilreport)', desc: '전주 월~일 실적 · 일요일 마감 실측 기준 · 제출 후 보고실적 재검토까지 확인해요.' },
-      { time: '매월 7일', title: '월별 손익 정산', desc: '전월 POS 실측 기준 · 고정지출을 반영해 순이익을 계산하고 보고해요.' },
-      { time: '14·25·29·30일', title: '급여일', desc: '직원 급여 지급일 · 주말이면 직전 평일에 지급해요.' },
-      { time: '25일 전후', title: '최고가격제 차수 전환 확인', desc: '13차(12/12~25) → 14차(12/25 전후) 전환 기준으로 주문 물량을 조절해요.' }
+      { time: '월 10:00', title: '주간 수급보고 (oilreport)', desc: '전주 실적 · 일요일 마감 기준' },
+      { time: '매월 7일', title: '월별 손익 정산', desc: '전월 POS 실측 · 고정지출 반영' },
+      { time: '14·25·29·30일', title: '급여일', desc: '직원 급여 · 주말이면 직전 평일' },
+      { time: '25일 전후', title: '최고가격제 차수 전환 확인', desc: '차수 전환 기준 주문 물량 조절' }
     ]);
   }
 
@@ -2585,8 +2608,8 @@
     toast('사전예약이 이 기기에 저장되었어요');
   });
 
-  // 탱크 재고 입력 모달
-  $('openTankEditBtn').addEventListener('click', function () {
+  // 탱크 재고 입력 모달 (v0.1.57: 화면의 '재고 입력' 버튼 제거 — 버튼이 있을 때만 바인딩)
+  if ($('openTankEditBtn')) $('openTankEditBtn').addEventListener('click', function () {
     var store = activeStore();
     $('tankModalTitle').textContent = store.name + ' · 탱크 재고 입력';
     $('tankModalDesc').textContent = '탱크별 현재고(L)를 입력하세요. 변경값은 이 기기에만 저장돼요.';
@@ -3555,7 +3578,7 @@
      index.html의 돌고래↔곤지암 스위처로 곤지암을 볼 때는 돌고래 구독('dolgorae') 유지. */
   function pushStation() { return isGonjiamMode() ? 'gonjiam' : 'dolgorae'; }
   function pushAppName() { return isGonjiamMode() ? '김소장 AI 곤지암' : '김소장 AI'; }
-  var PUSH_HINT_TEXT = '주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.';
+  var PUSH_HINT_TEXT = '알림을 받을 수 있어요.';
   function pushDefaultHintHtml() {
     var html = '홈 화면에 추가한 ' + pushAppName() + ' 앱에서 <strong>알림 켜기</strong>를 누르면 ' + PUSH_HINT_TEXT;
     /* v0.1.55: 삼성 인터넷에서는 알림 권한이 멈추는 사례 확인 — 강조 한 줄 추가(원터치 버튼은 카드의 #pushSamsungNote) */
@@ -3590,7 +3613,7 @@
       status.textContent = '공유 → 홈 화면에 추가 후 열어 주세요';
       tag.textContent = '홈 화면 필요';
       tag.className = 'tag tag-warn';
-      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있어요. 사파리 공유 버튼 → 홈 화면에 추가 후 ' + pushAppName() + ' 아이콘으로 열어 주세요.';
+      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요.';
       return;
     }
     if (!pushState.reg) {
@@ -4974,7 +4997,7 @@
       row.hidden = !(pinHas && supported);
       var tag = $('pnlBioTag'), sub = $('pnlBioSub'), btn = $('pnlBioActionBtn');
       if (tag) { tag.textContent = registered ? '등록됨' : '미등록'; tag.className = 'tag ' + (registered ? 'tag-ok' : 'tag-neutral'); }
-      if (sub) sub.textContent = registered ? '이 기기의 Face ID · 지문으로 손익 탭을 열 수 있어요.' : '이 기기의 Face ID · 지문으로 손익 탭을 열어요. 4자리 비밀번호는 그대로 둬요.';
+      if (sub) sub.textContent = registered ? '이 기기의 Face ID · 지문으로 열 수 있어요.' : '이 기기의 Face ID · 지문으로 열어요.';
       if (btn) { btn.textContent = pnlBio.busy ? '처리 중…' : (registered ? '해제' : '등록하기'); btn.disabled = pnlBio.busy; }
     }
     if (gateBtn) {
