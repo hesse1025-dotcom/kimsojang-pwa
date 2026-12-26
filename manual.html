@@ -208,6 +208,20 @@
       color: #6B4A00;
     }
     .kakao-note strong { font-weight: 800; color: #5A3E00; }
+    /* v0.1.55: 삼성 인터넷은 푸시 알림 미작동 주의 — Chrome 권장 */
+    .method-warn {
+      margin: 0 0 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--yellow);
+      background: #FFF7DF;
+      color: #5A3E00;
+      font-size: 15.5px;
+      font-weight: 700;
+      line-height: 1.5;
+      word-break: keep-all;
+    }
+    .method-warn strong { font-weight: 800; }
     .iphone-note {
       margin: 14px 0 0;
       padding-top: 11px;
@@ -302,19 +316,19 @@
     </nav>
 
     <main>
-      <!-- ① 처음 설치 (v0.1.41: 삼성 갤럭시 — 크롬 · 삼성 인터넷 우선) -->
+      <!-- ① 처음 설치 (v0.1.55: 삼성 갤럭시 — Chrome 필수 · 삼성 인터넷은 푸시 알림 미작동 주의) -->
       <section class="card" id="install">
         <h2><span class="sec-no">1</span>처음 설치 — 갤럭시 홈 화면에 추가</h2>
         <div class="kakao-note">
           <span class="kakao-head">💬 카카오톡에서 링크를 눌렀다면?</span>
-          <strong>⋮ → 「다른 브라우저로 열기」</strong>로 먼저 <strong>크롬 · 삼성 인터넷</strong>을 여신 뒤 아래 방법대로 홈 화면에 추가하세요!
+          <strong>Chrome</strong> 앱으로 열어야 푸시 알림과 홈 화면 앱이 정상 작동해요! <strong>⋮ → 「다른 브라우저로 열기」</strong>에서 <strong>Chrome</strong>을 골라 주세요. (삼성 인터넷은 푸시 알림이 안 될 수 있어요.)
         </div>
-        <p class="lead">삼성 갤럭시에서는 <b>크롬</b>이나 <b>삼성 인터넷</b>으로 한 번만 추가하면 다음부터 아이콘을 눌러 앱처럼 열려요.</p>
+        <p class="lead">삼성 갤럭시에서는 <b>Chrome</b>으로 한 번만 추가하면 다음부터 아이콘을 눌러 앱처럼 열려요. <b>삼성 인터넷은 푸시 알림이 안 될 수 있어</b> Chrome을 꼭 써 주세요.</p>
 
         <div class="install-method">
-          <h3 class="install-head"><span class="app-badge">방법 1</span>크롬 (Chrome)</h3>
+          <h3 class="install-head"><span class="app-badge">방법 1 · 권장</span>Chrome (크롬)</h3>
           <ol class="steps">
-            <li><span>크롬 앱에서 「김소장 AI 곤지암」 주소를 열어요. (어머니께 받으신 링크를 누르면 바로 열려요.)</span></li>
+            <li><span><b>Chrome</b> 앱에서 「김소장 AI 곤지암」 주소를 열어요. (어머니께 받으신 링크를 누르면 바로 열려요.)</span></li>
             <li><span>오른쪽 위 <strong>⋮ (점 3개)</strong> 메뉴를 눌러요.</span></li>
             <li><span><strong>「홈 화면에 추가」</strong>를 눌러요. (「앱 설치」가 보이면 그것을 눌러도 돼요.)</span></li>
             <li><span>이름이 <strong>「김소장 AI 곤지암」</strong>인지 확인하고 <strong>「추가」</strong>를 눌러요.</span></li>
@@ -323,7 +337,8 @@
         </div>
 
         <div class="install-method">
-          <h3 class="install-head"><span class="app-badge">방법 2</span>삼성 인터넷</h3>
+          <h3 class="install-head"><span class="app-badge">방법 2</span>삼성 인터넷 ⚠️</h3>
+          <p class="method-warn">⚠️ 삼성 인터넷에서는 <strong>알림 켜기</strong>가 멈출 수 있어 푸시 알림이 안 돼요. 푸시 알림까지 받으려면 <strong>Chrome</strong>에서 열어 추가해 주세요.</p>
           <ol class="steps">
             <li><span>삼성 인터넷 앱에서 「김소장 AI 곤지암」 주소를 열어요.</span></li>
             <li><span>오른쪽 아래 <strong>≡ (줄 3개)</strong> 메뉴를 눌러요.</span></li>
@@ -333,7 +348,7 @@
           </ol>
         </div>
 
-        <p class="install-tip">💡 크롬에서는 화면에 <strong>「📲 홈 화면에 바로 설치하기」</strong> 버튼이 뜨면 그 버튼을 눌러도 바로 설치돼요.</p>
+        <p class="install-tip">💡 Chrome에서는 화면에 <strong>「📲 홈 화면에 바로 설치하기」</strong> 버튼이 뜨면 그 버튼을 눌러도 바로 설치돼요.</p>
         <p class="iphone-note">아이폰(사파리)은 아래쪽 공유(□↑) → 「홈 화면에 추가」로 똑같이 추가해요.</p>
       </section>
 
@@ -405,7 +420,7 @@
         <div class="feature">
           <h3><span class="tag">설정</span>🔔 푸시 알림 켜기 — 주문·미입금·유가·수급보고·업무지시 답변</h3>
           <p><b>설정 → 🔔 푸시 알림</b>에서 <b>알림 켜기</b>를 누르고 <b>허용</b>을 고르면 주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요. 아래 <b>테스트 알림 보내기</b>를 누르면 이 휴대폰으로만 테스트 알림이 도착해요.</p>
-          <p class="hint">갤럭시는 홈 화면에 추가한 김소장 AI 곤지암 앱에서 열어 주세요. 알림이 안 오면 폰 설정 → 애플리케이션 → 크롬(또는 삼성 인터넷) → 알림이 켜져 있는지, 브라우저 주소창 자물쇠 → 사이트 설정 → 알림이 허용인지 확인해 주세요.</p>
+          <p class="hint">갤럭시는 홈 화면에 추가한 김소장 AI 곤지암 앱에서 열어 주세요. 알림이 안 오면 폰 설정 → 애플리케이션 → Chrome → 알림이 켜져 있는지, 브라우저 주소창 자물쇠 → 사이트 설정 → 알림이 허용인지 확인해 주세요. (삼성 인터넷에서는 알림이 안 될 수 있어요.)</p>
         </div>
 
         <div class="feature">
@@ -481,7 +496,7 @@
       <!-- ⑤ 바로 열기 -->
       <section class="card open-card" id="open">
         <h2>김소장 AI 곤지암 열기</h2>
-        <p>아래 버튼을 누르면 곤지암셀프 전용 앱이 열려요.<br>크롬이나 삼성 인터넷에서 열어 홈 화면에 추가해 주세요.</p>
+        <p>아래 버튼을 누르면 곤지암셀프 전용 앱이 열려요.<br><b>Chrome</b>에서 열어 홈 화면에 추가해 주세요. (삼성 인터넷은 푸시 알림이 안 될 수 있어요.)</p>
         <a class="open-btn" id="manualOpenLink" href="./gonjiam.html">⛽ 김소장 AI 곤지암 열기</a>
         <p class="open-url">주소: https://hesse1025-dotcom.github.io/kimsojang-pwa/gonjiam.html</p>
       </section>
