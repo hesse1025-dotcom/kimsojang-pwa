@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.52';
+  var APP_VERSION = 'v0.1.53';
   /* v0.1.51: 🔔 푸시 알림 개방 — 설정 탭 제목을 `푸시 알림`으로 통일하고, 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도
      알림 켜기·테스트 알림을 쓸 수 있게 열었다. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로
      지점 태그를 붙여 저장(돌고래 화면·index.html 지점 스위처는 'dolgorae' 유지). 테스트 알림은 `POST /api/push/test { endpoint }`로
@@ -27,7 +27,7 @@
   /* v0.1.48: 💬 김소장 AI — 앱 이름·헤더를 전부 「김소장 AI」(곤지암은 「김소장 AI 곤지암」)로 통일하고,
      어느 화면에서나 누르는 단독 카톡형 채팅 창구(💬 김소장 AI 버튼 → 오른쪽 초록 말풍선 / 왼쪽 흰색 김소장 AI 답글)를 붙였다.
      카테고리 버튼 없음(앱·주유소 업무 요청·질문 한 창구). 발신자는 화면 모드로 자동 구분 —
-     대표님(index.html) · 안소현님(?mode=s) · 어머님(곤지암, gonjiam.html) · 아버님(곤지암, gonjiam.html?mode=ops&u=dad) · 동생분(곤지암, ?mode=ops).
+     대표님(index.html) · 안소현님(?mode=s) · 어머님(곤지암, gonjiam.html) · 아버님(곤지암, gonjiam.html?mode=ops&u=dad) · 주시현님(곤지암, ?mode=ops).
      지점 전환 스위처로 곤지암을 보고 있을 때도 대표님·안소현님 이름은 그대로다. Worker: GET/POST /api/chat · /api/admin/chat-*. */
   /* v0.1.47: 💰 곤지암 11월 손익 — 오피넷 일별가 기준 유류 차익(21,257,659원) − 카드수수료(7,542,160원)
      = 지출 전 순이익(공급가 기준 12,468,635원 · VAT 포함 13,715,499원)을 메인 숫자로 표시.
@@ -5216,7 +5216,7 @@
   /*   - 카테고리 버튼 없음 — 지시 내용은 그대로 POST /api/chat 으로 보낸다.   */
   /*   - station: 보고 있는 지점(돌고래 ↔ 곤지암 스위처 반영 · gonjiam.html 은 곤지암) */
   /*   - sender: 화면 모드로 자동 — 대표님 / 안소현님 / 어머님(곤지암) /        */
-  /*             아버님(곤지암) / 동생분(곤지암)                                */
+  /*             아버님(곤지암) / 주시현님(곤지암)                              */
   /*   - 상태 배지: handled:false → `확인 중`(앰버) · handled:true → `처리 완료`(그린) */
   /*   - 각 지시(user) 카드에 매칭되는 김소장 AI 답글(replyToId 우선, 없으면   */
   /*     이후 시간순 assistant)을 아래 박스에 표시                              */
@@ -5230,7 +5230,7 @@
   function chatStation() { return isGonjiamStation() ? 'gonjiam' : 'dolgorae'; }
   function chatSender() {
     if (isGonjiamMode()) {
-      if (gonjiamOps) return gonjiamOpsWho() === 'dad' ? '아버님(곤지암)' : '동생분(곤지암)';
+      if (gonjiamOps) return gonjiamOpsWho() === 'dad' ? '아버님(곤지암)' : '주시현님(곤지암)'; // v0.1.53: 동생분 성함(주시현님) 반영
       return '어머님(곤지암)';
     }
     return viewMode === 's' ? '안소현님' : '대표님';
@@ -5539,7 +5539,7 @@
   function isGonjiamOpsMode() { return isGonjiamMode() && gonjiamOps; }
   /* v0.1.48: 아버님 · 동생분 구분 — 같은 운영 모드(?mode=ops · v0.1.49부터 4탭) 안에서 발신자 이름만 나눈다.
      gonjiam.html?mode=ops&u=dad → localStorage ksj_gonjiam_ops_who_v1 = 'dad' (아버님 · 큰 글씨 기본)
-     gonjiam.html?mode=ops (u 없음·u=bro) → 기본 '동생분(곤지암)' · 보통 글씨 기본 */
+     gonjiam.html?mode=ops (u 없음·u=bro) → 기본 '주시현님(곤지암)' · 보통 글씨 기본 */
   var GONJIAM_OPS_WHO_KEY = 'ksj_gonjiam_ops_who_v1';
   function gonjiamOpsWho() {
     try { return localStorage.getItem(GONJIAM_OPS_WHO_KEY) === 'dad' ? 'dad' : 'bro'; } catch (err) { return 'bro'; }
