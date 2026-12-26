@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.58';
+  var APP_VERSION = 'v0.1.59';
+  /* v0.1.59: ⚡ 하이레벨(탱크몬) 10분 자동 조회(Worker v9, 10분 간격 크론) 연동
+     - data/live.json 로드 후 GET /api/hilevel/latest 를 함께 호출해, 응답의 dolgorae/gonjiam.syncedAt 이
+       live.json 보다 더 최신일 때만 그 지점의 updated · tanks(vol만) · intradaySales · alerts 만 덮어쓴다.
+     - orders · dailySalesHistory · dailyAvg · prices · marketSignal · netProfit · reportHistory 등 다른 필드는 건드리지 않는다.
+     - 10분마다 화면이 보일 때 실시간 동기화를 한 번 더 돌려 서버(Worker)의 최신 조회값을 자동 반영한다. */
   /* v0.1.56: 📉 곤지암 일일 판매량 추이 연결 — applyLiveGonjiam() 이 data/live.json gonjiam.dailySalesHistory 를 읽어
      store.salesHistory(날짜 오름차순 · 경유·휘발유·고급·등유·total)에 반영하고, gonjiam.dailyAvg 가 있으면 돌고래와 같은 방식으로 반영한다.
      defaultGonjiam() 에 salesHistory: [] 기본값 추가. data/live.json·Worker·KV·scheduled-actions 는 건드리지 않는다. */
@@ -88,6 +93,7 @@
   /* 김소장 API Worker (Cloudflare Workers + KV) — 공개 주소와 VAPID 공개키만 넣는다. 비밀값은 Worker Secret에만 보관. */
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
   var OPINET_PRICES_URL = API_BASE + '/api/opinet/prices';
+  var HILEVEL_LATEST_URL = API_BASE + '/api/hilevel/latest';   // v0.1.59: 하이레벨 10분 자동 조회(Worker v9)
   var VAPID_PUBLIC_KEY = 'BF5zCHG_Qw463cW3hkJwEXqe_ORT6TE5Mxva7_BiRkul4qaDsrS6c6Vbu-dL34alOuJ2UfodAq0oaXbxH5bRug0';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
@@ -674,6 +680,105 @@
     return true;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.59: ⚡ 하이레벨(탱크몬) 10분 자동 조회 — GET /api/hilevel/latest   */
+  /*   Worker v9 가 10분마다 하이레벨에서 돌고래·곤지암 재고와 금일 판매량을 */
+  /*   조회해 KV hilevel:latest 에 쌓는다. 앱은 live.json 보다 더 최신인    */
+  /*   지점만 updated · tanks(vol만) · intradaySales · alerts 로 덮어쓴다.   */
+  /* ------------------------------------------------------------------ */
+  function fetchHilevelLatest() {
+    return fetch(HILEVEL_LATEST_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
+      return res.json();
+    }).then(function (data) {
+      if (!data || !data.ok) return null;
+      return data;
+    }).catch(function () { return null; });
+  }
+
+  function parseSyncedMs(s) {
+    if (s == null) return NaN;
+    var t = Date.parse(String(s));
+    return isFinite(t) ? t : NaN;
+  }
+
+  /* 한 지점만 안전하게 덮어쓴다: updated · tanks[].vol · intradaySales · alerts (그 외 필드는 그대로) */
+  function applyHilevelStation(store, src, liveSyncedAt) {
+    if (!store || !src || typeof src !== 'object') return false;
+    var srcMs = parseSyncedMs(src.syncedAt);
+    if (!isFinite(srcMs)) return false;
+    var liveMs = parseSyncedMs(liveSyncedAt != null ? liveSyncedAt : store.syncedAt);
+    /* live.json 보다 더 최신일 때만 (같거나 더 오래되면 live.json 우선) */
+    if (isFinite(liveMs) && srcMs <= liveMs) return false;
+    var applied = false;
+
+    if (typeof src.updated === 'string' && src.updated) {
+      store.updated = src.updated;
+      applied = true;
+    }
+
+    /* tanks: vol 만 안전 갱신 — 라벨·유종·역할·용량은 그대로 둔다.
+       곤지암은 「재고 입력」으로 직접 고친 적(store.manualAt)이 있으면 건드리지 않는다. */
+    if (Array.isArray(src.tanks) && src.tanks.length && !(store.id === 'gonjiam' && store.manualAt)) {
+      var volById = {};
+      src.tanks.forEach(function (t) {
+        if (t && t.id != null && t.vol != null && isFinite(Number(t.vol))) {
+          volById[String(t.id)] = Math.max(0, Math.round(Number(t.vol)));
+        }
+      });
+      var touched = false;
+      (store.tanks || []).forEach(function (t) {
+        if (t && volById[String(t.id)] != null) { t.vol = volById[String(t.id)]; touched = true; }
+      });
+      if (touched) applied = true;
+    }
+
+    /* intradaySales — applyLive* 와 같은 형식으로 정규화 */
+    if (src.intradaySales && typeof src.intradaySales === 'object') {
+      var ids = src.intradaySales;
+      var hnum = function (k) {
+        var n = Number(ids[k]);
+        return (isFinite(n) && n > 0) ? Math.round(n) : 0;
+      };
+      var hd = hnum('diesel'), hg = hnum('gasoline'), hp = hnum('premium'), hk = hnum('kerosene');
+      var htotal = hnum('total');
+      if (!htotal) htotal = hd + hg + hp + hk;
+      store.intradaySales = {
+        baseAt: ids.baseAt != null ? String(ids.baseAt) : '',
+        asOf: ids.asOf != null ? String(ids.asOf) : '',
+        diesel: hd,
+        gasoline: hg,
+        premium: hp,
+        kerosene: hk,
+        total: htotal,
+        deliveryAdjusted: !!ids.deliveryAdjusted,
+        note: ids.note != null ? String(ids.note) : ''
+      };
+      applied = true;
+    }
+
+    if (Array.isArray(src.alerts)) {
+      store.alerts = src.alerts.filter(function (a) { return a != null && String(a).trim(); }).map(String);
+      applied = true;
+    }
+
+    if (applied) store.syncedAt = String(src.syncedAt);
+    return applied;
+  }
+
+  /* 응답의 dolgorae / gonjiam 을 각각 자기 지점에만 반영한다 (반대 지점 값으로 대체 금지) */
+  function applyHilevelLatest(hl, liveData) {
+    if (!hl || typeof hl !== 'object') return false;
+    var out = false;
+    ['dolgorae', 'gonjiam'].forEach(function (id) {
+      var store = state.stores.filter(function (s) { return s.id === id; })[0];
+      if (!store || !hl[id]) return;
+      var liveAt = (liveData && liveData[id]) ? liveData[id].syncedAt : null;
+      if (applyHilevelStation(store, hl[id], liveAt)) out = true;
+    });
+    return out;
+  }
+
   function applyLiveDolgorae(live) {
     if (!live || typeof live !== 'object') return false;
     var store = state.stores.filter(function (s) { return s.id === 'dolgorae'; })[0];
@@ -1136,20 +1241,24 @@
       return res.json();
     });
     if (isGonjiamMode()) {
-      // v0.1.36: 곤지암 전용 — live.json 의 gonjiam 섹션만 읽는다 (돌고래 오피넷 API·Worker 데이터는 호출하지 않음)
+      // v0.1.36: 곤지암 전용 — live.json 의 gonjiam 섹션만 읽는다 (돌고래 오피넷 API 데이터는 호출하지 않음)
+      // v0.1.59: 하이레벨 10분 자동 조회(GET /api/hilevel/latest)도 이어서 호출해 gonjiam 이 더 최신일 때만 덮어쓴다.
       return liveReq.then(function (data) {
         var gok = applyLiveGonjiam(data && data.gonjiam);
         if (!gok) throw new Error('live.json gonjiam 형식 오류');
         // v0.1.37: 곤지암도 공통 marketSignal은 '참고 지표'로 표시한다 (돌고래 섹션은 읽지 않는다)
         syncMarketSignal(data ? data.marketSignal : null);
-        liveSync.loading = false;
-        liveSync.ok = true;
-        liveSync.error = null;
-        liveSync.at = new Date();
-        saveState();
-        renderStore();
-        if (manual) toast('곤지암셀프 데이터를 불러왔어요');
-        return true;
+        return fetchHilevelLatest().then(function (hl) {
+          if (hl) applyHilevelLatest(hl, data);
+          liveSync.loading = false;
+          liveSync.ok = true;
+          liveSync.error = null;
+          liveSync.at = new Date();
+          saveState();
+          renderStore();
+          if (manual) toast('곤지암셀프 데이터를 불러왔어요');
+          return true;
+        });
       }).catch(function (err) {
         liveSync.loading = false;
         liveSync.ok = false;
@@ -1163,11 +1272,15 @@
       });
     }
     var apiReq = fetchOpinetPrices();
-    return Promise.all([liveReq, apiReq]).then(function (both) {
-      var data = both[0], opinet = both[1];
+    // v0.1.59: live.json 과 병렬로 하이레벨 10분 자동 조회값도 가져온다 (실패하면 null → live.json 값 유지)
+    var hlReq = fetchHilevelLatest();
+    return Promise.all([liveReq, apiReq, hlReq]).then(function (all) {
+      var data = all[0], opinet = all[1], hl = all[2];
       var ok = applyLiveDolgorae(data && data.dolgorae);
       if (data && data.gonjiam) applyLiveGonjiam(data.gonjiam);
       if (!ok) throw new Error('live.json 형식 오류');
+      // v0.1.59: 응답의 dolgorae / gonjiam.syncedAt 이 live.json 보다 더 최신일 때만 updated·tanks(vol)·intradaySales·alerts 덮어쓴다
+      if (hl) applyHilevelLatest(hl, data);
       // v0.1.37: 최상위 marketSignal (돌고래·안소현 ?mode=s 공통)
       syncMarketSignal(data ? data.marketSignal : null);
       if (opinet) {
@@ -5947,6 +6060,10 @@
   setInterval(function () {
     if (document.visibilityState === 'visible') fetchServerState();
   }, 10000);
+  // v0.1.59: 하이레벨 10분 자동 조회(Worker v9 크론) 결과를 화면에 자동 반영 — 화면이 보일 때만 10분마다 실시간 동기화
+  setInterval(function () {
+    if (document.visibilityState === 'visible') syncLive(false);
+  }, 10 * 60 * 1000);
   if (isGonjiamMode()) {
     initGonjiamTutorial();
   }
