@@ -2706,7 +2706,7 @@ html.font-large .pnl-key-gap { width: 78px; height: 78px; }
 .chat-row.ai .chat-bubble { background: #FFFFFF; color: #16221C; border: 1px solid #E0E7E3; border-top-left-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
 .chat-meta { display: flex; align-items: center; gap: 5px; margin: 4px 4px 0; font-size: 11.5px; color: #7A8880; line-height: 1.2; }
 .chat-state { color: #7A8880; }
-.chat-state.is-read { color: #006B3F; font-weight: 700; }
+.chat-state.is-read { color: #58635D; font-weight: 700; }   /* 확인됨 — 작은 회색 표시(전달됨보다 진한 회색) */
 .chat-compose {
   flex: 0 0 auto;
   display: flex;
@@ -2765,5 +2765,5 @@ html.font-large .chat-sender { font-size: 15px; }
 html.font-large .chat-bubble { font-size: 19.5px; line-height: 1.5; padding: 12px 16px; }
 html.font-large .chat-meta { font-size: 14px; }
 html.font-large .chat-empty { font-size: 18px; }
-html.font-large .chat-input { font-size: 20px; min-height: 56px; padding: 14px 18px; }
+html.font-large .chat-input { font-size: 20px; min-height: 84px; padding: 14px 18px; }   /* 큰 글씨: 안내 문구가 두 줄로 꺾여도 다 보이게 */
 html.font-large .chat-send { font-size: 20px; min-height: 56px; padding: 0 20px; }

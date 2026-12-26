@@ -122,7 +122,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
   - **푸시**: Worker가 답글을 저장할 때 기존 구독자에게 `💬 김소장 AI 답글 도착` Web Push 발송 → 누르면 `./?chat=1`(돌고래) · `./gonjiam.html?chat=1`(곤지암)로 열려 채팅방이 바로 뜬다.
 - **Worker (`work/kimsojang-api-worker`, v0.1.48)**: `GET/POST /api/chat`, `POST /api/admin/chat-reply`, `GET /api/admin/chat-unread`, `POST /api/admin/chat-mark-handled` 추가 — 자세한 스펙은 Worker README. 기존 `order:*`·`alert:unpaid`·`report:*`·`voucher:*`·`opinet:*` 라우트는 변경 없음. `/api/health` `v:6`.
 - **5분 자동 감지**: `scheduled-actions/🔔-김소장-앱-주문-응답-감지/check.sh`가 기존 주문 응답(`pending`)에 더해 두 지점의 미처리 `김소장 AI` 채팅(`pendingChat`)도 감지한다(공개 `GET /api/chat`의 `handled:false` 사용 — 비밀값 불필요). 처리 절차는 `action.md` 참고.
-- **캐시**: `APP_VERSION = 'v0.1.48'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.48'`, 쿼리 버전 `styles.css?v=48` · `app.js?v=57` · `manifest.json?v=4` · `gonjiam-manifest.json?v=3`. `data/live.json`(`dolgorae`·`gonjiam`·`marketSignal`) 무수정.
+- **캐시**: `APP_VERSION = 'v0.1.48'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.48'`, 쿼리 버전 `styles.css?v=49` · `app.js?v=57` · `manifest.json?v=4` · `gonjiam-manifest.json?v=3`. `data/live.json`(`dolgorae`·`gonjiam`·`marketSignal`) 무수정.
 
 ### v0.1.47 업데이트 (2026-12-26) — 💰 곤지암 11월 유류 손익 (유류 차익 − 카드수수료 = 지출 전 순이익 · 고정지출 미반영)
 
