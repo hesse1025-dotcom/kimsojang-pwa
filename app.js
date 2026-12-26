@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.51';
+  var APP_VERSION = 'v0.1.52';
   /* v0.1.51: 🔔 푸시 알림 개방 — 설정 탭 제목을 `푸시 알림`으로 통일하고, 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도
      알림 켜기·테스트 알림을 쓸 수 있게 열었다. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로
      지점 태그를 붙여 저장(돌고래 화면·index.html 지점 스위처는 'dolgorae' 유지). 테스트 알림은 `POST /api/push/test { endpoint }`로
@@ -1520,6 +1520,10 @@
   function renderSales(store) {
     var card = $('salesCard');
     if (!card) return;
+    // v0.1.52: 일일 판매량 추이 카드의 마감 기준 문구 — 곤지암은 13시, 돌고래는 14시
+    var salesCloseH = intradayCloseHour(store);
+    if ($('salesBasisNote')) $('salesBasisNote').textContent = salesCloseH + '시 기준 · 드럼';
+    if ($('salesEmptyNote')) $('salesEmptyNote').textContent = salesCloseH + '시 재고 실측이 쌓이면 여기에 표시돼요.';
     var body = $('salesBody');
     var empty = $('salesEmpty');
     var note = $('salesFootnote');
@@ -4376,7 +4380,8 @@
     },
     {
       emoji: '🔒', title: '손익 비밀번호 설정',
-      desc: '<strong>손익·지출</strong> 탭은 본인만 아는 <strong>4자리 비밀번호</strong>로<br>잠겨 있어요. 처음 열 때 직접 정하고,<br><strong>설정</strong>에서 <strong>지문 · Face ID</strong>도 켤 수 있어요.'
+      desc: '<strong>손익·지출</strong> 탭은 본인만 아는 <strong>4자리 비밀번호</strong>로<br>잠겨 있어요. 처음 열 때 직접 정하고,<br><strong>설정</strong>에서 <strong>지문 · Face ID</strong>도 켤 수 있어요.',
+      note: '🔔 <strong>알림을 받으시려면 설정 → 푸시 알림 → 알림 켜기</strong>를 한 번 눌러 주세요.<br>(주문·입금·유가·수급보고·업무지시 답변)'
     }
   ];
   var GT_OPS_STEPS = [
@@ -4390,7 +4395,8 @@
     },
     {
       emoji: '🧮', title: '주문 · 입금 계산',
-      desc: '<strong>주문·입금</strong> 탭에 <strong>S-OIL e-Biz</strong>의 여신 한도 ·<br>채권잔액 · 출하대기가 자동으로 채워져 있어요.<br><strong>입금할 금액</strong>만 한눈에 확인하시면 돼요.'
+      desc: '<strong>주문·입금</strong> 탭에 <strong>S-OIL e-Biz</strong>의 여신 한도 ·<br>채권잔액 · 출하대기가 자동으로 채워져 있어요.<br><strong>입금할 금액</strong>만 한눈에 확인하시면 돼요.',
+      note: '🔔 <strong>알림을 받으시려면 설정 → 푸시 알림 → 알림 켜기</strong>를 한 번 눌러 주세요.<br>(주문·입금·유가·수급보고·업무지시 답변)'
     }
   ];
 
@@ -4507,12 +4513,14 @@
           ? '<p class="gt-kakao-hint">💬 카톡으로 받으셨다면 <strong>⋮ → 「다른 브라우저로 열기」</strong> 먼저</p>'
           : '';
         var desc = (s.install && isKakaoInApp) ? '' : '<p class="gt-desc">' + s.desc + '</p>';
+        var note = s.note ? '<p class="gt-desc gt-note">' + s.note + '</p>' : '';
         return '<section class="gt-step" data-step="' + i + '">' +
           kakaoBox +
           '<div class="gt-emoji" aria-hidden="true">' + s.emoji + '</div>' +
           '<h2 class="gt-title" id="gtTitle' + i + '">' + s.title + '</h2>' +
           install +
           desc +
+          note +
           kakaoHint +
           '</section>';
       }).join('');

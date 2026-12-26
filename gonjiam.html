@@ -114,7 +114,7 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">일일 판매량 추이</h2>
-              <p class="quiet">14시 기준 · 드럼</p>
+              <p class="quiet" id="salesBasisNote">13시 기준 · 드럼</p>
             </div>
             <div class="sales-head-actions">
               <span class="quiet sales-updated" id="salesUpdated">—</span>
@@ -178,7 +178,7 @@
           <div id="salesEmpty" class="empty-state" hidden>
             <div class="empty-icon" aria-hidden="true">📉</div>
             <strong>아직 일일 판매량 기록이 없어요</strong>
-            <p>14시 재고 실측이 쌓이면 여기에 표시돼요.</p>
+            <p id="salesEmptyNote">13시 재고 실측이 쌓이면 여기에 표시돼요.</p>
           </div>
         </div>
 
@@ -1180,6 +1180,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=62" defer></script>
+  <script src="app.js?v=63" defer></script>
 </body>
 </html>
