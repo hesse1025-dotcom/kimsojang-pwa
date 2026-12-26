@@ -120,7 +120,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **앱**: `data/live.json` 로드 후 `GET https://kimsojang-api.hesse1025.workers.dev/api/hilevel/latest` 를 병렬(돌고래)/이어서(곤지암) 호출 — 응답의 `dolgorae.syncedAt` / `gonjiam.syncedAt` 이 live.json 보다 **더 최신일 때만** `updated` · `tanks`(vol만) · `intradaySales` · `alerts` 만 덮어쓴다. `orders` · `dailySalesHistory` · `dailyAvg` · `prices` · `marketSignal` · `netProfit` · `reportHistory` 등 다른 필드는 건드리지 않는다(곤지암 `manualAt` 수동 입력 재고는 유지). 화면이 보일 때 10분마다 자동으로 한 번 더 동기화한다.
 - **문구 정리**: 구 주기 문구(`하루 9회`·`하루 5회`·`07·11·14·18·22시`) 잔존 0건 확인(v0.1.58 삭제 이후) — 새로 넣지 않았다. 2글자 유종(`경유·무연·고급·등유`) 유지.
 - **캐시**: `APP_VERSION = 'v0.1.59'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.59'`, `app.js?v=71` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `styles.css?v=55` 그대로.
-- **검증**: QuickJS 문법 검사 + `applyHilevelLatest` 단위 테스트(최신일 때만 덮어쓰기 · vol만 갱신 · 다른 필드 무변경 · 곤지암 manualAt 보존) + 실배포본 390×844 스크린샷(`downloads/kimsojang_v0159_*`).
+- **검증**: QuickJS 문법 검사 + `applyHilevelLatest` 단위 테스트(최신일 때만 덮어쓰기 · vol만 갱신 · 다른 필드 무변경 · 곤지암 manualAt 보존) + 실배포본 화면 스크린샷 `downloads/kimsojang_v0159_dolgorae_live.png` · `downloads/kimsojang_v0159_gonjiam_live.png`(실시간 연동됨 · `12/26 20:53 기준` · 금일 판매량 돌고래 `58.6 드럼 (11,717 L)` · 곤지암 `20.8 드럼 (4,155 L)`).
 - **무변경**: `data/live.json` · manifest · `scheduled-actions`.
 
 ### v0.1.58 업데이트 (2026-12-26) — 🧽 오피넷 주변 유가 주소 부제 삭제 + `무연` 표기 확인
