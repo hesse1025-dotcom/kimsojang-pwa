@@ -123,8 +123,9 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
   - 설정 탭 `#pushCard`의 `#pushHint`에 강조 한 줄 `⚠️ 삼성 인터넷에서는 알림이 안 될 수 있어요. Chrome 앱에서 이 주소를 열어 추가해 주세요!` + 그 아래 `#pushSamsungNote` 박스·원터치 **`🚀 Chrome으로 열기`** 버튼(`#pushChromeBtn` → `intent://…package=com.android.chrome`).
   - 튜토리얼 1단계에 `⚠️ 지금 삼성 인터넷으로 열렸어요` 박스 + `🚀 Chrome으로 바로 열기` 버튼, 삼성 인터넷에서는 `📲 홈 화면에 바로 설치하기` 버튼을 숨긴다.
 - **튜토리얼 1단계 · 매뉴얼 문구**: `GT_OWNER_STEPS`·`GT_OPS_STEPS` 1단계와 `manual.html`의 "크롬 또는 삼성 인터넷"을 **Chrome 권장(삼성 인터넷은 푸시 알림 미작동 주의)**으로 수정. 푸시 권한 안내(`갤럭시 설정 → 앱 → Chrome → 알림`)도 Chrome 기준으로 통일. `GT_OPS_STEPS` 금칙어(손익·비밀번호·장려금·잠금) 0건 유지.
-- **캐시**: `APP_VERSION = 'v0.1.55'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.55'`, `app.js?v=66`(`index.html`·`gonjiam.html`·`sw.js`), `styles.css?v=53`(새 버튼·경고 박스 CSS — `sw.js` APP_SHELL 포함).
-- **검증**: QuickJS 격리 테스트 57/57 PASS — head 스크립트 자동 전환(안드로이드 카톡 1회·세션 가드·`ext=1` 스킵·iOS/Chrome/삼성 인터넷 미동작·`?chat=1` 보존), UA 4종 튜토리얼 HTML, 삼성 인터넷 푸시 카드 노트·버튼 href, `GT_OPS_STEPS` 금칙어.
+- **금일 현재까지 판매량 카드 마감 직후 숨김 버그 수정 (같은 날 14:15 추가 반영)**: 돌고래 `14:05` 마감 직후 `intradaySales.total === 0`이 되자 `renderIntradaySales()`의 `if (!data || !(Number(data.total) > 0)) { card.hidden = true; return; }` 때문에 카드가 통째로 사라졌다. 조건을 `if (!data || !data.baseAt) { card.hidden = true; return; }`로 바꿔 **`total === 0`이어도 카드를 숨기지 않고 `0.0 드럼` `(0 L)` + 칩 `마감 직후 · 새 하루 집계 중`(`.intraday-chip.is-reset`)**으로 표시한다. 갱신 스케줄 안내는 대표님 최종 확정에 따라 기존 **`하루 5회 07·11·14·18·22시 갱신` 그대로 유지** `data/live.json`은 건드리지 않음.
+- **캐시**: `APP_VERSION = 'v0.1.55'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.55'`, `app.js?v=67`(`index.html`·`gonjiam.html`·`sw.js`), `styles.css?v=54`(새 버튼·경고 박스·마감 직후 칩 CSS — `sw.js` APP_SHELL 포함).
+- **검증**: QuickJS 격리 테스트 57/57 PASS — head 스크립트 자동 전환(안드로이드 카톡 1회·세션 가드·`ext=1` 스킵·iOS/Chrome/삼성 인터넷 미동작·`?chat=1` 보존), UA 4종 튜토리얼 HTML, 삼성 인터넷 푸시 카드 노트·버튼 href, `GT_OPS_STEPS` 금칙어. + 마감 직후 카드 테스트(`test_intraday_v0155.py`) — `total=0`·`baseAt` 있음 → 카드 표시·`0.0 드럼`·`(0 L)`·칩 `마감 직후 · 새 하루 집계 중`·안내문 `하루 5회 07·11·14·18·22시 갱신` 유지, `baseAt` 없음 → 숨김, `total=305` → 칩 `진행 중`.
 - **무변경**: `data/live.json` · `scheduled-actions` · Worker·KV(`chat:*`·`push:subs` 등 쓰기·삭제 없음) · manifest.
 
 ### v0.1.54 업데이트 (2026-12-26) — 🔔 갤럭시 푸시 알림 '알림 켜기' 무반응 수정 (권한 요청 호환 · 9초 타임아웃 · 상태 표시)
