@@ -417,6 +417,17 @@
       "T2 경유 수분감지 상태이상 — 12-25 03:09부터 계속되고 있어요."
     ],
     "dailyAvg": null,
+    "dailySalesHistory": [
+      {
+        "date": "2026-12-26",
+        "period": "12/25 13:09 → 12/26 13:09",
+        "diesel": 5688,
+        "gasoline": 2887,
+        "premium": 454,
+        "kerosene": 544,
+        "total": 9573
+      }
+    ],
     "intradaySales": {
       "baseAt": "12/26 13:09",
       "asOf": "12/26 14:04",
