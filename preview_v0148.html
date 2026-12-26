@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>v0.1.48 검수용 미리보기 (390×844) — 임시</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #cfd4d0; }
+  iframe { display: block; width: 390px; height: 844px; border: 0; margin: 0 auto; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+</style>
+</head>
+<body>
+<iframe id="pvFrame" title="김소장 AI 미리보기 (390×844)"></iframe>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('tut') === 'hide') { try { localStorage.setItem('ksj_gonjiam_tutorial_v1', '1'); } catch (e) {} }
+    var st = q.get('station');
+    if (st === 'gonjiam' || st === 'dolgorae') { try { localStorage.setItem('ksj_owner_active_station_v1', st); } catch (e) {} }
+    var fm = q.get('font');
+    if (fm === 'large' || fm === 'normal') { try { localStorage.setItem('ksj_gonjiam_font_mode_v1', fm); } catch (e) {} }
+    if (q.get('report') === 'hide') { try { localStorage.setItem('ksj_report_dismissed', 'oilreport-w51-v2-20261221'); } catch (e) {} }
+    var fr = document.getElementById('pvFrame');
+    fr.src = q.get('p') || './index.html?t=1148';
+  })();
+</script>
+</body>
+</html>
