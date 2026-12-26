@@ -1948,7 +1948,7 @@
         rows += '<div class="pnl-row"><span class="lbl">카드수수료 <em>(1.5% 추정)</em></span><span class="val neg">' + fmtSigned(-cardFee) + '원</span></div>';
         if (m.cardFeeNote) rows += '<div class="pnl-note gmp-fee-note">' + esc(m.cardFeeNote) + '</div>';
         rows += '<div class="pnl-row sub"><span class="lbl">카드수수료 차감 후 <em>(VAT 포함)</em></span><span class="val ' + (afterFeeVat >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(afterFeeVat) + '원</span></div>';
-        rows += '<div class="pnl-row sub total"><span class="lbl">부가세 환산 (÷ 1.1)</span><span class="val ' + (netBeforeFixed >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(netBeforeFixed) + '원</span></div>';
+        rows += '<div class="pnl-row sub total"><span class="lbl">부가세 환산 (÷1.1)</span><span class="val ' + (netBeforeFixed >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(netBeforeFixed) + '원</span></div>';
       }
       bdEl.innerHTML = rows;
     }

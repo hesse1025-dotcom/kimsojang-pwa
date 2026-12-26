@@ -119,7 +119,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
   - e-Biz 입금 장려금 `8,198,850원`(판매장려금 676,410 + 경쟁력강화 지원장려금 7,522,440)은 **별도 참고 · 위 손익에 미포함**으로 유지. 판매장려금까지 더하면 공급가 참고 `13,083,554원`(`netProfitWithSalesIncentive`), 전체 장려금 포함 공급가 참고 `19,922,135원`(`netProfitWithAllIncentives`).
 - **UI (`#gonjiamMonthlyPnlCard` · `renderGonjiamMonthlyPnl`)**: 히어로 `지출 전 순이익 (공급가 기준)` **`+12,468,635원`** (부제 `카드수수료 차감 후 · VAT 포함 +13,715,499원`), 아래 `.pnl-row` 내역 — `유류 차익 (VAT 포함) +21,257,659원` / `카드수수료 (1.5% 추정) −7,542,160원` + 추정 근거 소액줄 / `카드수수료 차감 후 (VAT 포함) +13,715,499원` / `부가세 환산 (÷ 1.1) +12,468,635원`. 고정지출 안내 박스(`#gmpGuide`) 추가. 통계 4번째 칸은 `공급가 기준 차익` → `평균 유류 차익 (VAT 포함) 77.63원/L`로 교체. 장려금 섹션 제목 `e‑Biz 입금 장려금 (별도 참고 · 위 손익에 미포함)`, 참고 박스 `판매장려금까지 더하면 (공급가 참고 · 위 순이익에 미포함)`.
 - **적용 확인 대상**: `gonjiam.html`(어머님 큰 글씨·보통) · `index.html` 지점 전환(대표님·안소현님 `?mode=s`) 모두 동일. `?mode=ops`는 손익 탭 미노출 유지, `전쟁지원금` 문구 0건.
-- **캐시**: `APP_VERSION = 'v0.1.47'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.47'`, 쿼리 버전 `styles.css?v=47` · `app.js?v=55`. `dolgorae`·`marketSignal` 무수정.
+- **캐시**: `APP_VERSION = 'v0.1.47'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.47'`, 쿼리 버전 `styles.css?v=47` · `app.js?v=56`. `dolgorae`·`marketSignal` 무수정.
 
 ### v0.1.46 업데이트 (2026-12-25) — ⛽ 금일 현재까지 판매량 카드 곤지암셀프 확대 (지점별 데이터 분리)
 
