@@ -17,13 +17,13 @@
        저장하므로, 기존에 설치한 아이콘은 삭제 후 다시 추가해야 반영된다.) -->
   <meta name="apple-mobile-web-app-title" content="김소장 AI">
   <meta name="format-detection" content="telephone=no">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=5">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=5">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=5">
-  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=5">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=6">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=6">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6">
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=6">
 
   <!-- PWA manifest & theme (모든 경로는 상대 경로: GitHub Pages 서브패스에서도 동작) -->
-  <link rel="manifest" href="manifest.json?v=4">
+  <link rel="manifest" href="manifest.json?v=5">
   <meta name="color-scheme" content="light only">
   <meta name="theme-color" content="#006B3F">
 
@@ -36,7 +36,7 @@
   <header class="app-header">
     <div class="app-header-inner has-station-switch">
       <div class="brand">
-        <img class="brand-icon" src="icons/header-avatar.png?v=1" alt="" width="42" height="42">
+        <img class="brand-icon" src="icons/header-avatar.png?v=2" alt="" width="42" height="42">
         <div class="brand-text">
           <h1>김소장 AI</h1>
           <p id="brandStoreName">돌고래주유소</p>
@@ -808,14 +808,14 @@
           </ol>
           <div class="notice notice-dark">
             <strong>안전 규칙</strong>
-            <p>주문은 피클이 만든 주문안을 사장님이 최종 승인한 뒤에만 실행돼요. 입금·가격 변경·계약은 승인 없이 진행되지 않아요. 데이터가 오래된 값으로 멈추면(동결) 주문 판단을 멈추고 알려요.</p>
+            <p>주문은 김소장 AI가 만든 주문안을 사장님이 최종 승인한 뒤에만 실행돼요. 입금·가격 변경·계약은 승인 없이 진행되지 않아요. 데이터가 오래된 값으로 멈추면(동결) 주문 판단을 멈추고 알려요.</p>
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.49</span>
+            <span class="quiet" id="appVersion">v0.1.50</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -1009,7 +1009,7 @@
         <button class="btn btn-secondary" type="button" id="ocHoldBtn">보류</button>
         <button class="btn btn-primary" type="button" id="ocApproveBtn">주문하기</button>
       </div>
-      <p class="footnote" id="ocHint">선택한 내용은 주문 결정으로 전달돼요. 실제 주문·입금은 피클이 확인한 뒤 사장님 승인으로 진행해요.</p>
+      <p class="footnote" id="ocHint">선택한 내용은 주문 결정으로 전달돼요. 실제 주문·입금은 김소장 AI가 확인한 뒤 사장님 승인으로 진행해요.</p>
     </div>
   </div>
 
@@ -1184,6 +1184,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=60" defer></script>
+  <script src="app.js?v=61" defer></script>
 </body>
 </html>

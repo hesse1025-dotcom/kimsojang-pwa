@@ -110,6 +110,17 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.50 업데이트 (2026-12-26) — 🎨 새 앱 아이콘 A안 (S-OIL 그린 작업복 + 크림 옐로우 배경) · 헤더 아바타 교체
+
+- **아이콘 교체**: A안 목업(`icon_mockup_a_green_cream.png`, 512×512)에서 `icons/`의 앱 아이콘·헤더 아바타를 모두 새 캐릭터로 바꿨다.
+  - `icon-512.png`(512) · `icon-192.png`(192) · `apple-touch-icon.png`(180) · `favicon-32.png`(32) — 원본 그대로 리사이즈(얼굴·모자 정중앙 유지).
+  - `icon-maskable-512.png`(512) · `icon-maskable-192.png`(192) — 안드로이드 원형 마스크 안전영역에 맞춰 캐릭터를 82%로 줄여 바닥 정렬하고, 위·좌우 여백은 원본 배경의 크림 옐로우 그라데이션을 다항식으로 이어 자연스럽게 채웠다. 원형(r=66%·80%) 마스크 미리보기에서 모자·얼굴·손가락이 잘리지 않음.
+  - `header-avatar.png`(192×192) — 얼굴·모자 중심 정사각 크롭(원 280×280 → 192). 헤더 원형 골드링(`.brand-icon`) 그대로.
+  - `staff-*.png`(숨김 상태 보관증 아이콘)는 그대로 둠.
+- **옛 `피클` 문구 정리**: `index.html`·`gonjiam.html`에 남아 있던 2곳 — 설정 탭 자동화 연동 안내 `피클이 만든 주문안을…` → `김소장 AI가 만든 주문안을…`, 주문 확인 모달 `#ocHint` `피클이 확인한 뒤…` → `김소장 AI가 확인한 뒤…`. (`app.js`·`manual.html`에는 사용자 노출 `피클`·`해피` 문구 없음)
+- **캐시**: `APP_VERSION = 'v0.1.50'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.50'`, 쿼리 버전 `app.js?v=61` · 아이콘 `?v=6` · `header-avatar.png?v=2` · `manifest.json?v=5` · `gonjiam-manifest.json?v=4` · `styles.css?v=50` 그대로.
+- **무변경**: `data/live.json` · Worker · `scheduled-actions` · `styles.css`.
+
 ### v0.1.49 업데이트 (2026-12-26) — 📋 업무지시 탭 (B안 카드형 · 플로팅 채팅 버튼/모달 제거)
 
 - **제거**: 우하단 플로팅 버튼 `💬 김소장 AI`(`.chat-fab`)와 `#chatModal` 카톡형 모달을 거두고, 페이지 맨 아래 `84px` 여백을 원래(`20px`)로 되돌렸다. `styles.css`의 v0.1.48 채팅 CSS 블록도 삭제.
