@@ -28,7 +28,7 @@
   <meta name="color-scheme" content="light only">
   <meta name="theme-color" content="#006B3F">
 
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -581,6 +581,25 @@
 
       </section>
 
+      <!-- ================= 업무지시 (v0.1.49 · B안 카드형) ================= -->
+      <section id="tab-orders" class="tab-panel" role="tabpanel" aria-label="업무지시">
+        <div class="card orders-compose-card">
+          <div class="card-head">
+            <h2 class="card-title">📋 김소장 AI에게 업무 지시</h2>
+          </div>
+          <form class="orders-form" id="ordersForm" autocomplete="off">
+            <textarea class="orders-input" id="ordersInput" rows="4" maxlength="1000" placeholder="예) 이번 주 휘발유 자가사용 50L / 경유 1차 주문해 줘 / 글자 조금 키워 줘" aria-label="김소장 AI에게 업무 지시"></textarea>
+            <button class="btn btn-primary btn-block orders-send" id="ordersSendBtn" type="submit">지시 보내기</button>
+          </form>
+        </div>
+        <div class="card orders-list-card">
+          <div class="card-head">
+            <h2 class="card-title">최근 업무 지시 · 처리 현황</h2>
+          </div>
+          <div class="orders-list" id="ordersList" aria-live="polite"></div>
+        </div>
+      </section>
+
       <!-- ================= TAB 5: 설정 ================= -->
       <section id="tab-settings" class="tab-panel" role="tabpanel" aria-label="설정">
         <!-- v0.1.36: 곤지암셀프 전용 — 사용 설명서 · 처음 설정 다시 보기 -->
@@ -791,7 +810,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.48</span>
+            <span class="quiet" id="appVersion">v0.1.49</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -829,6 +848,11 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.2a2.3 2.3 0 0 0 0 5.6V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.2a2.3 2.3 0 0 0 0-5.6V7Z"/><path d="M14 5v14"/></svg>
       <span>보관증</span>
       <span class="nav-dot" id="voucherNavDot" aria-hidden="true" hidden></span>
+    </button>
+    <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-orders" data-tab="orders">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/></svg>
+      <span>업무지시</span>
+      <span class="nav-badge" id="ordersNavBadge" aria-hidden="true" hidden></span>
     </button>
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-settings" data-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -1153,35 +1177,9 @@
     </div>
   </div>
 
-  <!-- v0.1.48: 💬 김소장 AI 채팅 창구 — 단독 카톡형 (카테고리 없음 · 앱·주유소 업무 요청/질문) -->
-  <button class="chat-fab" id="chatFab" type="button" aria-haspopup="dialog" aria-controls="chatModal" aria-label="김소장 AI에게 지시·질문하기">
-    <span class="chat-fab-emoji" aria-hidden="true">💬</span>
-    <span class="chat-fab-label">김소장 AI</span>
-    <span class="chat-fab-badge" id="chatFabBadge" aria-hidden="true" hidden></span>
-  </button>
-
-  <!-- ===== 모달: 💬 김소장 AI 채팅 (v0.1.48) — 오른쪽 초록 말풍선(보낸 말) · 왼쪽 흰색 말풍선(김소장 AI 답글) ===== -->
-  <div class="modal-backdrop chat-backdrop" id="chatModal" role="dialog" aria-modal="true" aria-labelledby="chatModalTitle" hidden>
-    <div class="sheet chat-sheet">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="chat-head">
-        <div class="chat-head-title">
-          <span class="chat-head-ic" aria-hidden="true">💬</span>
-          <h2 id="chatModalTitle">김소장 AI</h2>
-        </div>
-        <button class="icon-btn" type="button" data-close="chatModal" aria-label="닫기">✕</button>
-      </div>
-      <div class="chat-body" id="chatBody" aria-live="polite"></div>
-      <form class="chat-compose" id="chatForm" autocomplete="off">
-        <textarea class="chat-input" id="chatInput" rows="1" maxlength="500" placeholder="김소장 AI에게 지시·질문하기" aria-label="김소장 AI에게 지시·질문하기"></textarea>
-        <button class="chat-send" id="chatSendBtn" type="submit">보내기</button>
-      </form>
-    </div>
-  </div>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=58" defer></script>
+  <script src="app.js?v=59" defer></script>
 </body>
 </html>

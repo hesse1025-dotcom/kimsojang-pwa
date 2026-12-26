@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.48';
+  var APP_VERSION = 'v0.1.49';
+  /* v0.1.49: 📋 업무지시 탭 (B안 카드형) — 우하단 💬 김소장 AI 플로팅 버튼·카톡형 모달을 거두고,
+     하단 탭에 `업무지시`를 추가했다. 상단 카드 = 📋 김소장 AI에게 업무 지시(큼직한 멀티라인 입력창 + `지시 보내기`, 카테고리 버튼 없음),
+     하단 카드 = 최근 업무 지시 · 처리 현황(최신순 · `확인 중`/`처리 완료` 배지 · 김소장 AI 답글 박스).
+     탭 구성: 마스터(어머님·대표님·안소현님) 5탭 현황·주문·입금·손익·지출·업무지시·설정 / 운영(아버님·동생분) 4탭 현황·주문·입금·업무지시·설정.
+     안 읽은 답글 배지는 업무지시 탭 아이콘 위 빨간 숫자, 탭 진입 시 읽음 처리(ksj_chat_seen_v1). ?chat=1 딥링크는 업무지시 탭으로 전환.
+     Worker API · 5분 감지 · data/live.json 은 v0.1.48 그대로. */
   /* v0.1.48: 💬 김소장 AI — 앱 이름·헤더를 전부 「김소장 AI」(곤지암은 「김소장 AI 곤지암」)로 통일하고,
      어느 화면에서나 누르는 단독 카톡형 채팅 창구(💬 김소장 AI 버튼 → 오른쪽 초록 말풍선 / 왼쪽 흰색 김소장 AI 답글)를 붙였다.
      카테고리 버튼 없음(앱·주유소 업무 요청·질문 한 창구). 발신자는 화면 모드로 자동 구분 —
@@ -1153,7 +1159,8 @@
   /* 탭 네비게이션                                                        */
   /* ------------------------------------------------------------------ */
   /* v0.1.23: 예전 ?tab=rules 링크는 설정 탭으로 보낸다 */
-  var TAB_ALIASES = { rules: 'settings' };
+  /* v0.1.49: ?tab=chat 링크는 업무지시 탭으로 보낸다 */
+  var TAB_ALIASES = { rules: 'settings', chat: 'orders' };
   function normalizeTab(name) {
     name = TAB_ALIASES[name] || name || '';
     // v0.1.34: 보관증 탭이 숨겨진 동안 ?tab=voucher 는 현황 탭으로 안전하게 폴백
@@ -1163,17 +1170,25 @@
     return name;
   }
 
-  // v0.1.34: 보관증 UI 숨김 적용 — 하단 탭 4열(현황 · 주문·입금 · 손익·지출 · 설정)
+  // v0.1.49: 남은 하단 탭 버튼 수에 맞춰 열 수를 맞춘다 (마스터 5탭 · 운영 ?mode=ops 4탭)
+  function applyNavCols() {
+    var nav = document.querySelector('.bottom-nav');
+    if (!nav) return;
+    var n = nav.querySelectorAll('.nav-btn').length;
+    nav.classList.remove('nav-3', 'nav-4', 'nav-5', 'nav-6');
+    if (n >= 1 && n <= 6) nav.classList.add('nav-' + n);
+  }
+
+  // v0.1.34: 보관증 UI 숨김 적용 — 보관증을 빼면 마스터 하단 탭 5열(현황 · 주문·입금 · 손익·지출 · 업무지시 · 설정)
   function applyVoucherUiFlag() {
     if (VOUCHER_TAB_ENABLED) return;
-    var nav = document.querySelector('.bottom-nav');
-    if (nav) nav.classList.add('nav-4');
     var vBtn = document.querySelector('.nav-btn[data-tab="voucher"]');
     if (vBtn && vBtn.parentNode) vBtn.parentNode.removeChild(vBtn);
     var vPanel = $('tab-voucher');
     if (vPanel) { vPanel.classList.remove('active'); vPanel.hidden = true; }
     var staffCard = $('voucherStaffCard');
     if (staffCard) staffCard.hidden = true;
+    applyNavCols();
   }
 
   function activateTab(name) {
@@ -1196,6 +1211,8 @@
     if (name === 'settings' && VOUCHER_TAB_ENABLED) { if (voucherState.token) loadVoucherTab(); else renderVoucherTab(); }
     // v0.1.39: 손익·지출 탭 4자리 PIN 잠금 — 다른 탭으로 나가면 즉시 다시 잠그고, 들어오면 잠금/설정 패드를 띄운다
     pnlOnTabActivated(name);
+    // v0.1.49: 업무지시 탭 — 들어가면 최신 목록을 불러오고 읽음 처리(+5초 폴링), 나가면 폴링 중지
+    if (name === 'orders') ordersOnTabActivated(); else ordersOnTabDeactivated();
     // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
     var scroller = document.querySelector('.wrap');
     if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
@@ -1230,8 +1247,6 @@
     if (wasOpen && id === 'gonjiamTutorialModal') markGonjiamTutorialDone();
     // v0.1.39: 손익 비밀번호 변경 모달이 닫히면 입력 상태를 초기화
     if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
-    // v0.1.48: 💬 김소장 AI 채팅 모달이 닫히면 5초 폴링 중지
-    if (wasOpen && id === 'chatModal') chatOnClosed();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
   }
   document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -2264,6 +2279,7 @@
     pnlRelock();
     closeModal('storeSheet');
     toast(target.name + ' 업장으로 전환했어요');
+    chatOnStationChanged();   // v0.1.49: 업장을 바꾸면 그 지점의 업무지시 목록·안 읽은 답글 배지로 갱신
   }
 
   /* ------------------------------------------------------------------ */
@@ -2313,7 +2329,7 @@
     syncReportNoticeModal();
     pnlRelock();
     toast(id === 'gonjiam' ? '곤지암셀프로 전환했어요' : '돌고래주유소로 전환했어요');
-    chatRefreshBadge();   // v0.1.48: 지점을 바꾸면 그 지점의 💬 김소장 AI 안 읽은 답글 배지로 갱신
+    chatOnStationChanged();   // v0.1.49: 지점을 바꾸면 그 지점의 업무지시 목록·안 읽은 답글 배지로 갱신
   }
 
   function createTemplateStore(name, region, kind, template) {
@@ -5158,19 +5174,22 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.48: 💬 김소장 AI 채팅 창구 — 단독 카톡형 (카테고리 없음)            */
-  /*   - 버튼: 우하단 플로팅 `💬 김소장 AI` (모든 화면 모드 공통 · 큰 글씨 모드 확대) */
-  /*   - 채팅방: 오른쪽 초록 말풍선 = 보낸 말(전달됨 / 확인됨),                 */
-  /*            왼쪽 흰색 말풍선 = 김소장 AI 답글.                             */
+  /* v0.1.49: 업무지시 탭 (B안 카드형) — 김소장 AI에게 업무 지시               */
+  /*   - 하단 탭 `업무지시`: 상단 카드 = 입력창 + `지시 보내기` /            */
+  /*     하단 카드 = `최근 업무 지시 · 처리 현황` (최신순 카드 목록)            */
+  /*   - 카테고리 버튼 없음 — 지시 내용은 그대로 POST /api/chat 으로 보낸다.   */
   /*   - station: 보고 있는 지점(돌고래 ↔ 곤지암 스위처 반영 · gonjiam.html 은 곤지암) */
   /*   - sender: 화면 모드로 자동 — 대표님 / 안소현님 / 어머님(곤지암) /        */
   /*             아버님(곤지암) / 동생분(곤지암)                                */
-  /*   - 안 읽은 답글: 마지막으로 채팅방에서 본 김소장 AI 답글 시각 이후의 답글이  */
-  /*     있으면 버튼에 빨간 배지(숫자). 채팅방을 열면 그때까지 답글은 모두 읽음.   */
-  /*   - 정체성은 오직 「김소장 AI」 — 다른 이름·확인 중 같은 문구는 쓰지 않는다.  */
+  /*   - 상태 배지: handled:false → `확인 중`(앰버) · handled:true → `처리 완료`(그린) */
+  /*   - 각 지시(user) 카드에 매칭되는 김소장 AI 답글(replyToId 우선, 없으면   */
+  /*     이후 시간순 assistant)을 아래 박스에 표시                              */
+  /*   - 안 읽은 답글: 업무지시 탭에서 마지막으로 본 김소장 AI 답글 시각 이후의   */
+  /*     답글이 있으면 탭 아이콘 위에 빨간 숫자 배지. 탭에 들어가면 읽음 처리.   */
+  /*   - 정체성은 오직 「김소장 AI」 — 다른 이름 문구는 쓰지 않는다.            */
   /* ------------------------------------------------------------------ */
   var CHAT_SEEN_KEY = 'ksj_chat_seen_v1';   // { dolgorae: '<마지막으로 본 김소장 AI 답글 timestamp>', gonjiam: '...' }
-  var chatState = { open: false, station: null, messages: [], loading: false, sending: false, pollTimer: null };
+  var chatState = { station: null, messages: [], loading: false, loaded: false, sending: false, pollTimer: null, lastHtml: null };
 
   function chatStation() { return isGonjiamStation() ? 'gonjiam' : 'dolgorae'; }
   function chatSender() {
@@ -5198,7 +5217,7 @@
     return n;
   }
   function chatRenderBadge(count) {
-    var b = $('chatFabBadge');
+    var b = $('ordersNavBadge');
     if (!b) return;
     if (count > 0) {
       b.textContent = count > 9 ? '9+' : String(count);
@@ -5226,13 +5245,17 @@
     if (!extra.length) return list;
     return list.concat(extra);
   }
-  // 우하단 버튼 배지 갱신 — 보고 있는 지점의 김소장 AI 답글 중 안 읽은 것
+  function ordersTabActive() {
+    var panel = $('tab-orders');
+    return !!(panel && panel.classList.contains('active'));
+  }
+  // 업무지시 탭 아이콘 배지 갱신 — 보고 있는 지점의 김소장 AI 답글 중 안 읽은 것
   function chatRefreshBadge() {
-    if (chatState.open || !$('chatFab')) return;
+    if (ordersTabActive() || !$('ordersNavBadge')) return;
     var station = chatStation();
     chatFetch(station).then(function (messages) {
-      if (chatState.open) return;               // 그사이 채팅방을 열었으면 그쪽이 처리
-      if (chatStation() !== station) return;    // 그사이 지점을 바꿨으면 새 지점 기준으로 다시
+      if (ordersTabActive()) return;               // 그사이 업무지시 탭에 들어갔으면 그쪽이 처리
+      if (chatStation() !== station) return;       // 그사이 지점을 바꿨으면 새 지점 기준으로 다시
       chatRenderBadge(chatUnreadCount(messages, station));
     }).catch(function () { /* 오프라인 등 — 배지는 마지막 상태 유지 */ });
   }
@@ -5245,132 +5268,204 @@
     var h12 = h % 12 === 0 ? 12 : h % 12;
     return ap + ' ' + h12 + ':' + pad2(d.getUTCMinutes());
   }
-  function chatScrollBottom() {
-    var body = $('chatBody');
-    if (body) body.scrollTop = body.scrollHeight;
-  }
-  function chatRender() {
-    var body = $('chatBody');
-    if (!body) return;
-    var msgs = chatState.messages || [];
-    if (!msgs.length) {
-      body.innerHTML = '<p class="chat-empty">' + (chatState.loading ? '불러오는 중…' : '지시하실 내용이나 궁금한 점을 편하게 적어 주세요.<br>김소장 AI가 확인하고 처리해 드려요.') + '</p>';
-      return;
-    }
-    var html = '';
-    msgs.forEach(function (m) {
-      var time = esc(chatFormatTime(m.timestamp));
-      var text = esc(m.text || '');
-      if (m.role === 'user') {
-        var read = m.handled === true || m.read === true;
-        html += '<div class="chat-row user"><div class="chat-bubble">' + text + '</div>' +
-          '<div class="chat-meta"><span>' + time + '</span><span class="chat-state' + (read ? ' is-read' : '') + '">' + (read ? '확인됨' : '전달됨') + '</span></div></div>';
-      } else {
-        html += '<div class="chat-row ai"><span class="chat-sender">김소장 AI</span><div class="chat-bubble">' + text + '</div>' +
-          '<div class="chat-meta"><span>' + time + '</span></div></div>';
-      }
+  // 사용자 지시 1건 + 매칭되는 김소장 AI 답글을 묶어 최신순 카드 목록으로 만든다.
+  //   - 답글 매칭: replyToId === 지시 id 우선, 없으면 그 지시 이후 시간순 assistant
+  function ordersBuildItems(messages) {
+    var list = Array.isArray(messages) ? messages : [];
+    var users = [];
+    var replies = [];
+    list.forEach(function (m, idx) {
+      if (!m || typeof m !== 'object') return;
+      if (m.role === 'user') users.push({ m: m, idx: idx });
+      else if (m.role === 'assistant') replies.push({ m: m, idx: idx });
     });
-    body.innerHTML = html;
-    chatScrollBottom();
+    function byTime(a, b) {
+      var ta = String(a.m.timestamp || ''), tb = String(b.m.timestamp || '');
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      return a.idx - b.idx;
+    }
+    users.sort(byTime);
+    replies.sort(byTime);
+    var byId = {};
+    var ordered = [];
+    users.forEach(function (u) {
+      var item = { m: u.m, replies: [] };
+      byId[u.m.id] = item;
+      ordered.push(item);
+    });
+    replies.forEach(function (r) {
+      var rid = r.m.replyToId;
+      if (rid && byId[rid]) { byId[rid].replies.push(r.m); return; }
+      // replyToId 가 없으면: 그 답글 시각까지의 사용자 지시 중 가장 최근 지시에 붙인다
+      var target = null;
+      var rts = String(r.m.timestamp || '');
+      for (var i = 0; i < ordered.length; i++) {
+        var uts = String(ordered[i].m.timestamp || '');
+        if (!rts || !uts || uts <= rts) target = ordered[i];
+      }
+      if (target) target.replies.push(r.m);
+    });
+    ordered.reverse();   // 최신순
+    return ordered;
   }
-  function chatMarkSeenFromMessages() {
+  function ordersRender() {
+    var box = $('ordersList');
+    if (!box) return;
+    var msgs = chatState.messages || [];
+    var html;
+    if (chatState.loading && !msgs.length) {
+      html = '<p class="orders-empty">불러오는 중…</p>';
+    } else {
+      var items = ordersBuildItems(msgs);
+      if (!items.length) {
+        html = '<p class="orders-empty">아직 보낸 업무 지시가 없어요. 위 칸에 편하게 적어 보내 주세요.</p>';
+      } else {
+        html = items.map(function (it) {
+          var m = it.m;
+          var done = m.handled === true;
+          var sender = esc(m.sender || '');
+          var time = esc(chatFormatTime(m.timestamp));
+          var text = esc(m.text || '');
+          var replyHtml = '';
+          if (it.replies.length) {
+            replyHtml = '<div class="order-reply">' +
+              it.replies.map(function (r) {
+                return '<span class="order-reply-name">김소장 AI</span>' +
+                  '<p class="order-reply-text">' + esc(r.text || '') + '</p>';
+              }).join('') +
+            '</div>';
+          }
+          return '<article class="order-card' + (done ? ' is-done' : ' is-pending') + '">' +
+            '<div class="order-card-top">' +
+              (sender ? '<span class="order-sender">' + sender + '</span>' : '') +
+              (time ? '<span class="order-time">' + time + '</span>' : '') +
+              '<span class="order-badge ' + (done ? 'is-done' : 'is-pending') + '">' + (done ? '처리 완료' : '확인 중') + '</span>' +
+            '</div>' +
+            '<p class="order-text">' + text + '</p>' +
+            replyHtml +
+          '</article>';
+        }).join('');
+      }
+    }
+    // 5초 폴링에서 내용이 그대로면 다시 그리지 않는다 (스크롤·선택 유지)
+    if (chatState.lastHtml === html) return;
+    chatState.lastHtml = html;
+    box.innerHTML = html;
+  }
+  function ordersMarkSeen() {
     var station = chatState.station || chatStation();
     var latest = chatLatestAssistantTs(chatState.messages);
     if (latest && latest > (chatSeenRead()[station] || '')) chatSeenWrite(station, latest);
-    if (station === chatStation()) chatRenderBadge(chatUnreadCount(chatState.messages, station)); // 채팅방을 열었으니 0
+    if (station === chatStation()) chatRenderBadge(chatUnreadCount(chatState.messages, station));
   }
-  function chatLoadOpen() {
-    var station = chatState.station || chatStation();
-    return chatFetch(station).then(function (messages) {
-      if (!chatState.open) return;
+  function ordersLoad() {
+    var station = chatStation();
+    if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; }
+    var reqStation = station;
+    return chatFetch(reqStation).then(function (messages) {
+      if (chatStation() !== reqStation) return;   // 그사이 지점을 바꿨으면 새 지점 기준으로 다시 불러온다
       chatState.messages = chatMergeLocal(messages);
       chatState.loading = false;
-      chatRender();
-      chatMarkSeenFromMessages();
+      chatState.loaded = true;
+      if (ordersTabActive()) {
+        ordersRender();
+        ordersMarkSeen();
+      } else if (reqStation === chatStation()) {
+        chatRenderBadge(chatUnreadCount(chatState.messages, reqStation));
+      }
     }).catch(function () {
       chatState.loading = false;
-      if (chatState.open && !chatState.messages.length) {
-        var body = $('chatBody');
-        if (body) body.innerHTML = '<p class="chat-empty">지금은 연결이 안 돼요. 잠시 후 다시 열어 주세요.</p>';
+      if (ordersTabActive() && !chatState.loaded) {
+        var box = $('ordersList');
+        if (box) { chatState.lastHtml = ''; box.innerHTML = '<p class="orders-empty">지금은 연결이 안 돼요. 잠시 후 다시 들어와 주세요.</p>'; }
       }
     });
   }
-  function chatOpen() {
-    if (chatState.open) return;
-    chatState.open = true;
-    chatState.station = chatStation();
-    chatState.loading = true;
-    chatState.messages = [];
-    openModal('chatModal');
-    chatRender();
-    chatLoadOpen().then(function () { setTimeout(chatScrollBottom, 80); });
-    if (chatState.pollTimer) clearInterval(chatState.pollTimer);
-    chatState.pollTimer = setInterval(function () {
-      if (!chatState.open || document.visibilityState !== 'visible') return;
-      chatLoadOpen();
-    }, 5000);
-  }
-  function chatOnClosed() {
-    if (!chatState.open) return;
-    chatState.open = false;
+  function ordersStopPoll() {
     if (chatState.pollTimer) { clearInterval(chatState.pollTimer); chatState.pollTimer = null; }
   }
-  function chatAutoGrow() {
-    var el = $('chatInput');
+  function ordersStartPoll() {
+    ordersStopPoll();
+    chatState.pollTimer = setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      if (!ordersTabActive()) { ordersStopPoll(); return; }
+      ordersLoad();
+    }, 5000);
+  }
+  function ordersOnTabActivated() {
+    var station = chatStation();
+    if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; }
+    chatState.loading = !chatState.loaded;
+    ordersRender();
+    ordersLoad();
+    ordersStartPoll();
+  }
+  function ordersOnTabDeactivated() {
+    ordersStopPoll();
+    // 이전에 업무지시 탭을 본 적이 있으면(앱 시작 때 불필요한 조회를 막는다) 그새 도착한 답글이 있는지 배지로 갱신
+    if (chatState.station) chatRefreshBadge();
+  }
+  function chatOnResume() {
+    if (ordersTabActive()) ordersLoad();
+    else chatRefreshBadge();
+  }
+  function chatOnStationChanged() {
+    if (ordersTabActive()) ordersOnTabActivated();
+    else chatRefreshBadge();
+  }
+  function ordersAutoGrow() {
+    var el = $('ordersInput');
     if (!el) return;
     el.style.height = 'auto';
-    var h = Math.min(el.scrollHeight, 120);
-    el.style.height = (h > 0 ? h : 48) + 'px';
+    var h = Math.min(el.scrollHeight, 300);
+    if (h > 0) el.style.height = h + 'px';
   }
-  function chatSend() {
-    var input = $('chatInput');
+  function ordersSend() {
+    var input = $('ordersInput');
     if (!input) return;
     var text = String(input.value || '').replace(/^\s+|\s+$/g, '');
     if (!text) { input.focus(); return; }
     if (chatState.sending) return;
-    var station = chatState.station || chatStation();
+    var station = chatStation();
     chatState.sending = true;
-    var btn = $('chatSendBtn');
-    if (btn) btn.disabled = true;
+    var btn = $('ordersSendBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
     apiFetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ station: station, sender: chatSender(), text: text })
     }).then(function (data) {
       chatState.sending = false;
-      if (btn) btn.disabled = false;
+      if (btn) { btn.disabled = false; btn.textContent = '지시 보내기'; }
       if (!data || !data.ok || !data.message) { toast('보내지 못했어요. 잠시 후 다시 해 주세요'); return; }
-      if (!chatState.open) return;
+      if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; }
       input.value = '';
-      chatAutoGrow();
+      ordersAutoGrow();
       chatState.messages.push(data.message);
-      chatRender();
+      chatState.loaded = true;
+      chatState.loading = false;
+      ordersRender();
     }).catch(function () {
       chatState.sending = false;
-      if (btn) btn.disabled = false;
+      if (btn) { btn.disabled = false; btn.textContent = '지시 보내기'; }
       toast('보내지 못했어요. 인터넷 연결을 확인해 주세요');
     });
   }
   function initChat() {
-    var fab = $('chatFab');
-    if (!fab) return;
-    fab.addEventListener('click', chatOpen);
-    var form = $('chatForm');
-    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); chatSend(); });
-    var input = $('chatInput');
-    if (input) {
-      input.addEventListener('input', chatAutoGrow);
-      input.addEventListener('focus', function () { setTimeout(chatScrollBottom, 260); });
-    }
+    var form = $('ordersForm');
+    if (!form) return;
+    form.addEventListener('submit', function (e) { e.preventDefault(); ordersSend(); });
+    var input = $('ordersInput');
+    if (input) input.addEventListener('input', ordersAutoGrow);
     chatRefreshBadge();
     setInterval(function () {
-      if (document.visibilityState === 'visible' && !chatState.open) chatRefreshBadge();
+      if (document.visibilityState === 'visible' && !ordersTabActive()) chatRefreshBadge();
     }, 30000);
-    // 푸시 알림 「💬 김소장 AI 답글 도착」 링크(?chat=1)로 열리면 채팅방을 바로 연다
+    // 푸시 알림 「💬 김소장 AI 답글 도착」 링크(?chat=1)로 열리면 업무지시 탭으로 바로 전환한다
     try {
       var q = new URLSearchParams(location.search);
       if (q.get('chat') === '1') {
-        chatOpen();
+        activateTab('orders');
         q.delete('chat');
         var qs = q.toString();
         history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + (location.hash || ''));
@@ -5381,7 +5476,7 @@
   /* ------------------------------------------------------------------ */
   /* v0.1.39: 곤지암 동생분 전용 보기 (?mode=ops) — 손익·지출 탭 차단      */
   /*   - ?mode=ops 로 한 번 열면 ksj_gonjiam_ops_mode='1' 저장, ?mode=owner 로 해제 */
-  /*   - 하단 3탭(현황·주문·입장·설정), 손익·지출 탭·손익 비밀번호 카드 숨김   */
+  /*   - 하단 4탭(v0.1.49: 현황·주문·입금·업무지시·설정), 손익·지출 탭·손익 비밀번호 카드 숨김 */
   /* ------------------------------------------------------------------ */
   var GONJIAM_OPS_KEY = 'ksj_gonjiam_ops_mode';
   var gonjiamOps = false;
@@ -5395,7 +5490,7 @@
     } catch (err) { gonjiamOps = false; }
   }
   function isGonjiamOpsMode() { return isGonjiamMode() && gonjiamOps; }
-  /* v0.1.48: 아버님 · 동생분 구분 — 같은 3탭 운영 모드(?mode=ops) 안에서 발신자 이름만 나눈다.
+  /* v0.1.48: 아버님 · 동생분 구분 — 같은 운영 모드(?mode=ops · v0.1.49부터 4탭) 안에서 발신자 이름만 나눈다.
      gonjiam.html?mode=ops&u=dad → localStorage ksj_gonjiam_ops_who_v1 = 'dad' (아버님 · 큰 글씨 기본)
      gonjiam.html?mode=ops (u 없음·u=bro) → 기본 '동생분(곤지암)' · 보통 글씨 기본 */
   var GONJIAM_OPS_WHO_KEY = 'ksj_gonjiam_ops_who_v1';
@@ -5414,11 +5509,10 @@
   function applyGonjiamOpsUi() {
     if (!isGonjiamOpsMode()) return;
     document.body.classList.add('gonjiam-ops');
-    // 하단 탭: 손익·지출 제거 → 3탭 균등
+    // 하단 탭: 손익·지출 제거 → 4탭 균등 (현황 · 주문·입금 · 업무지시 · 설정)
     var pBtn = document.querySelector('.nav-btn[data-tab="profit"]');
     if (pBtn && pBtn.parentNode) pBtn.parentNode.removeChild(pBtn);
-    var nav = document.querySelector('.bottom-nav');
-    if (nav) { nav.classList.remove('nav-4'); nav.classList.add('nav-3'); }
+    applyNavCols();
     // 손익·지출 탭 숨김
     var panel = $('tab-profit');
     if (panel) { panel.classList.remove('active'); panel.hidden = true; }
@@ -5498,7 +5592,7 @@
     if (document.visibilityState === 'visible') {
       syncLive(false);
       fetchServerState();
-      chatRefreshBadge();   // v0.1.48: 💬 김소장 AI 안 읽은 답글 배지
+      chatOnResume();   // v0.1.49: 업무지시 탭이면 목록 새로고침 / 다른 탭이면 안 읽은 답글 배지 갱신
       if (VOUCHER_TAB_ENABLED && voucherState.token && $('tab-voucher') && $('tab-voucher').classList.contains('active')) loadVoucherTab();
     }
   });
@@ -5542,7 +5636,7 @@
     }
   } catch (err) { /* ignore */ }
 
-  initChat();   // v0.1.48: 💬 김소장 AI 채팅 창구 (버튼 배지 · 채팅 모달 · ?chat=1)
+  initChat();   // v0.1.49: 업무지시 탭 (지시 보내기 · 목록 · 탭 배지 · ?chat=1 → 업무지시 탭)
 
   // 서비스 워커 등록 (상대 경로 → GitHub Pages 서브패스에서도 동작)
   if ('serviceWorker' in navigator) {
