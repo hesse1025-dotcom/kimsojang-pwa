@@ -530,7 +530,7 @@
     "monthlyPnL": [
       {
         "key": "2026-11",
-        "monthLabel": "2026년 11월 유류 차익",
+        "monthLabel": "2026년 11월 유류 손익",
         "shortLabel": "2026년 11월",
         "basis": "오피넷 일별가 · 수급보고 재고보정 정밀",
         "tag": "수급보고 정밀",
@@ -547,6 +547,16 @@
         "marginTotal": 21257659,
         "marginPerLiter": 77.63,
         "marginSupply": 19325144,
+        "cardFee": 7542160,
+        "cardFeeNote": "매출 510,467,714원 기준 · 현금 1.5% · 카드 98.5% × 수수료 1.5% 추정",
+        "rent": null,
+        "labor": null,
+        "salesIncentive": 676410,
+        "netProfit": 12468635,
+        "netProfitVatIncluded": 13715499,
+        "netProfitWithSalesIncentive": 13083554,
+        "netProfitWithAllIncentives": 19922135,
+        "fixedCostNote": "임대료 · 인건비 등 고정지출은 빼지 않은 숫자예요. 고정지출을 빼면 최종 순이익이에요.",
         "fuels": [
           {
             "fuel": "diesel",
@@ -599,7 +609,7 @@
             }
           ]
         },
-        "footnote": "수급보고 44~49주(경계일 일할) × 오피넷 일별가 · 입하 288,180L(e-Biz 일치) · 재고보정 완료 · 고정지출 미반영 · 자가사용 748L 원가 포함 · 장려금 VAT 별도 확인 필요"
+        "footnote": "수급보고 44~49주(경계일 일할) × 오피넷 일별가 · 입하 288,180L(e-Biz 일치) · 재고보정 완료 · 카드수수료 1.5% 추정 반영 · 고정지출 미반영 · 자가사용 748L 원가 포함 · 장려금 VAT 별도 확인 필요"
       }
     ],
     "reportHistory": [

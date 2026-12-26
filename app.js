@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.46';
+  var APP_VERSION = 'v0.1.47';
+  /* v0.1.47: 💰 곤지암 11월 손익 — 오피넷 일별가 기준 유류 차익(21,257,659원) − 카드수수료(7,542,160원)
+     = 지출 전 순이익(공급가 기준 12,468,635원 · VAT 포함 13,715,499원)을 메인 숫자로 표시.
+     고정지출(임대료·인건비)은 앱에 넣지 않고 안내 문구만, e-Biz 입금 장려금은 별도 참고로 유지한다.
+     data/live.json gonjiam.monthlyPnL[0] 에 cardFee·cardFeeNote·rent(null)·labor(null)·salesIncentive·
+     netProfit·netProfitVatIncluded·netProfitWithSalesIncentive·netProfitWithAllIncentives·fixedCostNote 반영. */
   /* v0.1.46: ⛽ 금일 현재까지 판매량 카드를 곤지암셀프에도 지원 — data/live.json gonjiam.intradaySales
      (직전 14시 마감 baseAt 이후 현재 asOf 까지 누적 순출고 · 경유 T1+T2+T3 · 휘발유 T5+T6 · 고급 T4 · 등유 T7)를
      돌고래(dolgorae.intradaySales)와 완전히 분리해 각 지점 카드에 자기 지점 숫자만 그린다.
@@ -946,6 +951,16 @@
           marginTotal: m.marginTotal != null ? Number(m.marginTotal) : null,
           marginPerLiter: m.marginPerLiter != null ? Number(m.marginPerLiter) : null,
           marginSupply: m.marginSupply != null ? Number(m.marginSupply) : null,
+          cardFee: m.cardFee != null ? Number(m.cardFee) : null,
+          cardFeeNote: m.cardFeeNote != null ? String(m.cardFeeNote) : '',
+          rent: m.rent != null ? Number(m.rent) : null,
+          labor: m.labor != null ? Number(m.labor) : null,
+          salesIncentive: m.salesIncentive != null ? Number(m.salesIncentive) : null,
+          netProfit: m.netProfit != null ? Number(m.netProfit) : null,
+          netProfitVatIncluded: m.netProfitVatIncluded != null ? Number(m.netProfitVatIncluded) : null,
+          netProfitWithSalesIncentive: m.netProfitWithSalesIncentive != null ? Number(m.netProfitWithSalesIncentive) : null,
+          netProfitWithAllIncentives: m.netProfitWithAllIncentives != null ? Number(m.netProfitWithAllIncentives) : null,
+          fixedCostNote: m.fixedCostNote != null ? String(m.fixedCostNote) : '',
           fuels: fuels,
           incentives: inc ? {
             note: inc.note != null ? String(inc.note) : '',
@@ -1884,7 +1899,8 @@
 
   /* v0.1.39: 곤지암 월별 유류 차익 카드 — data/live.json gonjiam.monthlyPnL 의 최신 월.
      v0.1.40: 수급보고 재고보정 정밀 수치(매출 오피넷 일별가 · 재고보정 원가 · 판매량 · 원/L) 표시.
-     순수 유류 차익 아래에 e-Biz 입금 장려금(판매장려금·경쟁력강화 지원장려금)을 별도 항목으로 더한다. */
+     v0.1.47: 오피넷 일별가 기준 유류 차익 − 카드수수료 = 지출 전 순이익(카드수수료 차감 후 · 공급가 ÷1.1)을 메인 숫자로.
+     고정지출(임대료·인건비)은 앱에 넣지 않고 안내 문구만, e-Biz 입금 장려금은 별도 참고로 유지한다. */
   function renderGonjiamMonthlyPnl(store) {
     var card = $('gonjiamMonthlyPnlCard');
     if (!card) return;
@@ -1903,22 +1919,40 @@
     var inc = m.incentives && typeof m.incentives === 'object' ? m.incentives : null;
     var incItems = inc && Array.isArray(inc.items) ? inc.items : [];
     var incTotal = inc ? (Number(inc.total) || 0) : 0;
-    var combined = supply + incTotal;
+    var cardFee = (m.cardFee != null && isFinite(Number(m.cardFee))) ? Number(m.cardFee) : null;
+    var afterFeeVat = cardFee != null ? (marginTotal - cardFee) : supply;
+    var netBeforeFixed = cardFee != null
+      ? (m.netProfit != null && isFinite(Number(m.netProfit)) ? Number(m.netProfit) : Math.round(afterFeeVat / 1.1))
+      : supply;
 
-    $('gmpTitle').textContent = '📊 ' + (m.monthLabel || (m.key + ' 유류 차익'));
+    $('gmpTitle').textContent = '📊 ' + (m.monthLabel || (m.key + ' 유류 손익'));
     var subParts = [];
     if (m.basis) subParts.push(m.basis);
     if (m.volume != null) subParts.push((m.volumeLabel || 'e\u2011Biz 출하') + ' ' + fmt(m.volume) + ' L');
     $('gmpSub').textContent = subParts.join(' · ');
-    if ($('gmpTag')) $('gmpTag').textContent = m.tag || '오피넷 약식';
+    if ($('gmpTag')) $('gmpTag').textContent = m.tag || '수급보고 정밀';
 
+    if ($('gmpHeroLabel')) $('gmpHeroLabel').innerHTML = '지출 전 순이익 <em>(공급가 기준)</em>';
     var hero = $('gmpMargin');
-    hero.innerHTML = (marginTotal < 0 ? '−' : '') + fmt(Math.abs(marginTotal)) + '<span class="unit">원</span>';
-    hero.classList.toggle('is-negative', marginTotal < 0);
-    var sub = [];
-    if (m.marginPerLiter != null) sub.push('평균 ' + Number(m.marginPerLiter).toFixed(2) + '원/L');
-    sub.push('공급가 기준 ' + fmtSigned(supply) + '원');
-    $('gmpMarginSub').textContent = sub.join(' · ');
+    hero.innerHTML = (netBeforeFixed < 0 ? '−' : '+') + fmt(Math.abs(netBeforeFixed)) + '<span class="unit">원</span>';
+    hero.classList.toggle('is-negative', netBeforeFixed < 0);
+    $('gmpMarginSub').textContent = cardFee != null
+      ? ('카드수수료 차감 후 · VAT 포함 ' + fmtSigned(afterFeeVat) + '원')
+      : ('공급가 기준 ' + fmtSigned(supply) + '원');
+
+    var bdEl = $('gmpBreakdown');
+    if (bdEl) {
+      var rows = '';
+      rows += '<div class="pnl-row"><span class="lbl">유류 차익 <em>(VAT 포함)</em></span><span class="val ' + (marginTotal >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(marginTotal) + '원</span></div>';
+      if (cardFee != null) {
+        rows += '<div class="pnl-row"><span class="lbl">카드수수료 <em>(1.5% 추정)</em></span><span class="val neg">' + fmtSigned(-cardFee) + '원</span></div>';
+        if (m.cardFeeNote) rows += '<div class="pnl-note gmp-fee-note">' + esc(m.cardFeeNote) + '</div>';
+        rows += '<div class="pnl-row sub"><span class="lbl">카드수수료 차감 후 <em>(VAT 포함)</em></span><span class="val ' + (afterFeeVat >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(afterFeeVat) + '원</span></div>';
+        rows += '<div class="pnl-row sub total"><span class="lbl">부가세 환산 (÷ 1.1)</span><span class="val ' + (netBeforeFixed >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(netBeforeFixed) + '원</span></div>';
+      }
+      bdEl.innerHTML = rows;
+    }
+    if ($('gmpGuide')) $('gmpGuide').textContent = m.fixedCostNote || '임대료 · 인건비 등 고정지출은 빼지 않은 숫자예요. 고정지출을 빼면 최종 순이익이에요.';
 
     $('gmpRevenue').textContent = m.estRevenue != null ? fmt(m.estRevenue) + '원' : '—';
     var costVal = m.costAdjusted != null ? m.costAdjusted : m.purchaseTotal;
@@ -1932,7 +1966,7 @@
     if ($('gmpVolumeSub')) {
       $('gmpVolumeSub').textContent = m.inboundVolume != null ? ('입하 ' + fmt(m.inboundVolume) + ' L · e\u2011Biz 일치') : '';
     }
-    $('gmpSupplyMargin').textContent = m.marginSupply != null ? fmt(m.marginSupply) + '원' : '—';
+    if ($('gmpPerLiter')) $('gmpPerLiter').textContent = m.marginPerLiter != null ? Number(m.marginPerLiter).toFixed(2) + '원/L' : '—';
 
     var fuelsEl = $('gmpFuels');
     if (fuelsEl) {
@@ -1961,11 +1995,23 @@
       }).join('');
     }
     if ($('gmpIncTotal')) $('gmpIncTotal').textContent = '+' + fmt(incTotal) + '원';
+    /* v0.1.47: 장려금은 위 지출 전 순이익에 넣지 않은 별도 참고 — 판매장려금까지 더했을 때 참고값만 작게 보여 준다 */
+    var salesInc = (m.salesIncentive != null && isFinite(Number(m.salesIncentive))) ? Number(m.salesIncentive) : 0;
     var combinedBox = document.querySelector('#gonjiamMonthlyPnlCard .gmp-combined');
-    if (combinedBox) combinedBox.hidden = !showInc;
-    if ($('gmpCombined')) $('gmpCombined').textContent = fmt(combined) + '원';
-    if ($('gmpCombinedFormula')) {
-      $('gmpCombinedFormula').textContent = '유류 차익(공급가) ' + fmt(supply) + '원 + 장려금 ' + fmt(incTotal) + '원';
+    var showCombined = !!(showInc && cardFee != null && salesInc > 0);
+    if (combinedBox) combinedBox.hidden = !showCombined;
+    if (showCombined) {
+      var withSales = (m.netProfitWithSalesIncentive != null && isFinite(Number(m.netProfitWithSalesIncentive)))
+        ? Number(m.netProfitWithSalesIncentive)
+        : Math.round((marginTotal + salesInc - cardFee) / 1.1);
+      var withAll = (m.netProfitWithAllIncentives != null && isFinite(Number(m.netProfitWithAllIncentives)))
+        ? Number(m.netProfitWithAllIncentives)
+        : Math.round((marginTotal + incTotal - cardFee) / 1.1);
+      if ($('gmpCombined')) $('gmpCombined').textContent = fmtSigned(withSales) + '원';
+      if ($('gmpCombinedFormula')) {
+        $('gmpCombinedFormula').textContent = '지출 전 순이익 ' + fmt(netBeforeFixed) + '원 + 판매장려금 ' + fmt(salesInc) + '원 ÷ 1.1' +
+          (incTotal > salesInc ? ' · 전체 장려금 포함하면 ' + fmtSigned(withAll) + '원' : '');
+      }
     }
     var fnEl = $('gmpFootnote');
     if (fnEl) {

@@ -2424,6 +2424,24 @@ body.gonjiam-mode .ms-target { display: none; }
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
+.gmp-combined-label em { font-style: normal; font-weight: 600; }
+
+/* v0.1.47: 곤지암 월별 유류 손익 — 유류 차익 − 카드수수료 = 지출 전 순이익 */
+.gmp-breakdown { margin-top: 12px; }
+.gmp-breakdown .pnl-row .lbl em { font-style: normal; font-weight: 600; opacity: 0.85; }
+.gmp-breakdown .pnl-note { margin: -4px 0 6px 2px; }
+.gmp-guide {
+  margin: 10px 2px 0;
+  padding: 9px 11px;
+  background: var(--surface-2);
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.gmp-guide::before { content: "ℹ️ "; }
 
 /* ==========================================================================
    큰 글씨 모드 (html.font-large · body.font-large) — 어르신용 곤지암 기본값
@@ -2533,6 +2551,10 @@ html.font-large .gmp-inc-total strong { font-size: 19px; }
 html.font-large .gmp-combined-label { font-size: 14.5px; }
 html.font-large .gmp-combined-num { font-size: 27px; }
 html.font-large .gmp-combined-formula { font-size: 13.5px; }
+html.font-large .gmp-guide { font-size: 15px; }
+html.font-large .gmp-breakdown .pnl-row { font-size: 17px; }
+html.font-large .gmp-breakdown .pnl-row.total { font-size: 18.5px; }
+html.font-large .gmp-breakdown .pnl-note { font-size: 13px; }
 
 /* 설정 · 시트/모달 · 튜토리얼 · 하단 탭 · PIN 패드 */
 html.font-large .conn-icon { width: 40px; height: 40px; font-size: 20px; }
