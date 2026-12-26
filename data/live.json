@@ -279,6 +279,20 @@
         }
       ]
     },
+    "priceAdvice": {
+      "date": "2026-12-26",
+      "updatedAt": "2026-12-26 22:20",
+      "headline": "현재가 유지 (1/1 +10원 검토)",
+      "summary": "12/31까지 전쟁지원금 막차 물량 확보 유리 · 지원금 종료 후 +10원 인상 추천",
+      "gasoline": { "action": "유지", "delta": 0, "current": 1765, "target": 1765, "marginAfterFee": 15.5 },
+      "diesel": { "action": "유지", "delta": 0, "current": 1755, "target": 1755, "marginAfterFee": 16.7 },
+      "competitors": {
+        "탄벌": { "gasoline": 1773, "diesel": 1763 },
+        "행정타운": { "gasoline": 1755, "diesel": 1745 }
+      },
+      "purchaseCost": { "gasoline": 1724, "diesel": 1713 },
+      "reason": "12/31까지 유지해 전쟁지원금 막차 물량 확보. 1/1부터 −10원(1,755/1,745) 시 마진 60% 증발(+145~174% 판매량 필요)이므로 +10원(1,775/1,765) 인상 추천 · 부담되면 +5원(1,770/1,760). 5원 단위 판단 · 카드수수료 1.4428% 차감 후 순마진."
+    },
     "ebiz": {
       "updated": "12/24 15:35",
       "creditLimit": 150000000,
