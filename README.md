@@ -118,6 +118,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **테스트 알림**: `POST /api/push/test { endpoint }` — 이 기기의 구독 endpoint 한 대에만 서버 푸시(다른 가족 폰이 울리지 않음). 구독 전에는 버튼 비활성, 미등록 endpoint는 404.
 - **Worker (v: 7)**: `push:subs` 레코드에 `station` 태그 저장(구버전 레코드는 `dolgorae`로 취급) · `POST /api/admin/push` `station` 지정 시 그 지점만, 생략/`all`이면 전체 구독자 · `POST /api/admin/chat-reply`는 해당 대화 지점 구독자에게만 · `GET /api/admin/subscriptions`에 `byStation`·`station` 추가.
 - **manual.html**: `설정 → 🔔 푸시 알림 켜기` 안내 블록과 `푸시 알림이 안 와요` FAQ 추가.
+- **곤지암 마감 기준 `13시` 안내 (v0.1.51 추가 지시)**: 금일 현재까지 판매량 카드의 안내 문구를 지점별로 분기했다 — 곤지암(`gonjiam.html` · 대표님/안소현님 스위처로 곤지암 선택 시) `직전 13시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)`, 돌고래 `직전 14시 마감 이후 누적 순출고 (…)`. (`app.js` `intradayCloseHour`·`intradayNoteFallback`, `gonjiam.html` `#intradayNote` 기본값)
 - **캐시**: `APP_VERSION = 'v0.1.51'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.51'`, `styles.css?v=51` · `app.js?v=62`.
 - **무변경**: `data/live.json` · `scheduled-actions` · manifest.
 

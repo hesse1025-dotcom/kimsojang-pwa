@@ -1436,7 +1436,11 @@
   /*     가 없으면 곤지암 화면에서는 카드를 숨긴다(돌고래 숫자 대체 금지).*/
   /*   - 화면은 드럼 우선·리터 병기, 7일 일평균 대비 %·진행 바          */
   /* ------------------------------------------------------------------ */
-  var INTRADAY_NOTE_FALLBACK = '직전 14시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)';
+  /* v0.1.51: 마감 기준 시각 — 곤지암(gonjiam)은 13시, 돌고래(dolgorae)는 14시 마감으로 안내한다. */
+  function intradayCloseHour(store) { return (store && store.id === 'gonjiam') ? '13' : '14'; }
+  function intradayNoteFallback(store) {
+    return '직전 ' + intradayCloseHour(store) + '시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)';
+  }
 
   /* v0.1.46: 카드에 쓸 일평균(리터) — store.dailyAvg 우선, 곤지암은 없으면 주간 수급보고 일평균을 참고, 없으면 생략 */
   function intradayAvgInfo(store) {
@@ -1509,8 +1513,8 @@
     }).join('');
 
     $('intradayNote').textContent = data.note
-      ? ('직전 14시 마감 이후 누적 순출고 · ' + data.note + ' (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)')
-      : INTRADAY_NOTE_FALLBACK;
+      ? ('직전 ' + intradayCloseHour(store) + '시 마감 이후 누적 순출고 · ' + data.note + ' (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)')
+      : intradayNoteFallback(store);
   }
 
   function renderSales(store) {
