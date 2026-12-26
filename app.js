@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.63';
+  var APP_VERSION = 'v0.1.64';
+  /* v0.1.64: 🧹 설정 탭 내부 항목 제거 — 사용자에게 필요 없는 백엔드/운영 카드를 index.html·gonjiam.html 양쪽에서 삭제
+     - 제거: 계정 연결 상태(#connList·#syncTime) · 주문 규칙·시간 그룹 헤더 · 매일 자동 스케줄(#timelineDaily·#timelinePeriodic)
+       · 업장 시간 설정(setCutoff·setArrival·setChecks·setPriceAm·setPricePm) · 자동주문 규칙(rule*) · 자동화 연동 안내
+     - 남김: 푸시 알림 · 손익 비밀번호(PIN/생체인증) · 직원·PIN 관리 · 사용 설명서/글자 크기(곤지암) · 화면 테마·앱 정보·데이터 초기화
+     - store.rules · store.settings 기본값과 계산 로직(localStorage 저장값)은 그대로 두고, 제거한 DOM을 참조하는 함수·바인딩은 null-safe 가드로 건너뛴다.
+     - data/live.json · Worker · KV · scheduled-actions 무수정. */
   /* v0.1.63: 💡 오늘의 가격 제안 팝업 — 한 줄 가격 + 2~3줄 핵심 팩트 · 돌고래/곤지암 분리 · 전체 공개
      - data/live.json dolgorae.priceAdvice / gonjiam.priceAdvice (매일 09:12 유가 모니터링이 갱신)를 읽어
        지금 보고 있는 지점의 제안을 날짜(priceAdvice.date)가 바뀌면 앱 진입 시 모달 팝업(#priceAdviceModal)으로 한 번 띄운다.
@@ -1952,6 +1958,9 @@
   }
 
   function renderConnections(store) {
+    // v0.1.64: 설정 탭에서 '계정 연결 상태' 카드를 제거 — 카드가 없으면 조용히 넘어간다
+    var connListEl = $('connList');
+    if (!connListEl) return;
     var items = (store.connections || []).slice();
     // v0.1.23: 오피넷 유가 API(매시간 자동 갱신)도 연결 상태에 함께 표시
     if (store.id === 'dolgorae') {
@@ -1964,14 +1973,15 @@
         ok: apiOk
       });
     }
-    $('connList').innerHTML = items.map(function (c) {
+    connListEl.innerHTML = items.map(function (c) {
       return '<div class="conn-item">' +
         '<span class="conn-icon" aria-hidden="true">' + esc(c.icon) + '</span>' +
         '<div class="conn-info"><div class="conn-name">' + esc(c.name) + '</div><div class="conn-desc">' + esc(c.desc) + '</div></div>' +
         '<span class="tag ' + (c.ok ? 'tag-ok' : 'tag-neutral') + '">' + esc(c.status) + '</span>' +
       '</div>';
     }).join('');
-    $('syncTime').textContent = syncTimeLabel(store);
+    var syncTimeEl = $('syncTime');
+    if (syncTimeEl) syncTimeEl.textContent = syncTimeLabel(store);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2476,9 +2486,11 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 설정 탭: 주문 규칙 · 시간 (v0.1.23 규칙·시간 탭을 설정 탭 안으로 이동)       */
+  /* 설정 탭: 주문 규칙 · 시간 (v0.1.23 규칙·시간 탭을 설정 탭 안으로 이동 · v0.1.64 설정 화면에서는 카드 제거, 계산용 값만 유지)       */
   /* ------------------------------------------------------------------ */
   function populateRules(store) {
+    // v0.1.64: 설정 탭의 '자동주문 규칙' 카드 제거 — 입력칸이 없으면 건너뛴다 (store.rules 계산값은 그대로)
+    if (!$('ruleMainMin')) return;
     var r = store.rules;
     $('ruleMainMin').value = r.mainMin;
     $('ruleBaseDiesel').value = r.baseDiesel;
@@ -2492,6 +2504,8 @@
   }
 
   function populateSettings(store) {
+    // v0.1.64: 설정 탭의 '업장 시간 설정' 카드 제거 — 입력칸이 없으면 건너뛴다 (store.settings 값은 그대로)
+    if (!$('setCutoff')) return;
     var s = store.settings;
     $('setCutoff').value = s.cutoff;
     $('setArrival').value = s.arrival;
@@ -2501,6 +2515,8 @@
   }
 
   function renderTimeline(store) {
+    // v0.1.64: 설정 탭의 '매일 자동 스케줄' 카드 제거 — 타임라인 컨테이너가 없으면 건너뛴다
+    if (!$('timelineDaily')) return;
     store = store || activeStore();
     var s = store.settings;
     var daily = [];
@@ -2850,6 +2866,7 @@
   // 자동주문 규칙
   function bindRule(id, key, isNumber, isSelect) {
     var el = $(id);
+    if (!el) return;   // v0.1.64: 자동주문 규칙 카드 제거로 입력칸이 없음 → 바인딩 생략
     var evt = isSelect ? 'change' : 'input';
     el.addEventListener(evt, function () {
       var store = activeStore();
@@ -2866,7 +2883,7 @@
   bindRule('ruleKeroseneMin', 'keroseneMin', true, false);
   bindRule('ruleKeroseneSet', 'keroseneSet', false, true);
   bindRule('ruleDropMode', 'dropMode', false, true);
-  $('ruleWeekendPre').addEventListener('change', function () {
+  if ($('ruleWeekendPre')) $('ruleWeekendPre').addEventListener('change', function () {
     var store = activeStore();
     store.rules.weekendPre = $('ruleWeekendPre').checked;
     saveState();
@@ -3191,17 +3208,19 @@
     toast('기본 지출로 복원했어요');
   });
 
-  // 업장 시간 설정
+  // 업장 시간 설정 (v0.1.64: 카드 제거 — 입력칸이 없으면 바인딩 생략)
   function bindSetting(id, key) {
-    $(id).addEventListener('change', function () {
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener('change', function () {
       var store = activeStore();
-      var value = $(id).value;
+      var value = el.value;
       if (key === 'checks') {
         value = parseTimes(value).join(', ');
-        $(id).value = value;
+        el.value = value;
       } else {
         var n = normTime(value);
-        if (!n) { $(id).value = store.settings[key]; toast('시간 형식을 확인해 주세요'); return; }
+        if (!n) { el.value = store.settings[key]; toast('시간 형식을 확인해 주세요'); return; }
         value = n;
       }
       store.settings[key] = value;
