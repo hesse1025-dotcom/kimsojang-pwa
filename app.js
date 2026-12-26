@@ -2941,7 +2941,7 @@
     if ($('pnlHistPrevBtn')) $('pnlHistPrevBtn').disabled = idx <= 0;
     if ($('pnlHistNextBtn')) $('pnlHistNextBtn').disabled = idx >= list.length - 1;
     if ($('pnlHistBasis')) $('pnlHistBasis').textContent = m.basisTag || m.basis || '';
-    if ($('pnlHistSub')) $('pnlHistSub').textContent = (m.key === '2026-11' && m.basisTag === 'POS 정밀') ? 'POS 실측 정밀 · 부가세 반영 공식' : (m.basisNote || m.basis || '');
+    if ($('pnlHistSub')) $('pnlHistSub').textContent = (m.key === '2026-11' && m.basisTag === 'POS 정밀') ? 'POS 실측 정밀 · 부가세 반영 공식' : '수급보고 출하 · 오피넷 판매가 · 재고보정';
 
     var heroLabel = $('pnlHistHeroLabel'), heroEl = $('pnlHistHero'), heroSub = $('pnlHistHeroSub');
     var heroVal;
