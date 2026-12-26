@@ -11,7 +11,7 @@
 | `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·보관증·설정), 업장 선택/추가/사전예약/재고 입력 모달 |
 | `styles.css` | 세이프 에어리어 대응, 상단 업장 선택 배너, 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
-| `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 캐시하지 않는 network-only 파일 |
+| `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 캐시하지 않는 network-only 파일 |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
 | `manual.html` | 곤지암셀프 사용 매뉴얼 (390px 모바일용 한 페이지) |
@@ -28,7 +28,7 @@
 
 > **v0.1.49부터**: 하단 탭은 마스터(어머님 곤지암 · 대표님 · 안소현님) **현황 · 주문·입금 · 손익·지출 · 업무지시 · 설정**(5탭, 보관증은 숨김), 운영(`?mode=ops` — 아버님·동생분) **현황 · 주문·입금 · 업무지시 · 설정**(4탭)이다. 아래 4번 보관증은 `VOUCHER_TAB_ENABLED=false`로 UI에서 숨긴 상태이며, 4번 자리에 **업무지시** 탭이 들어갔다.
 
-1. **현황** — T1~T7 탱크별 재고 한 줄 7열 2D 세로 게이지, 유종별 합계와 잔여일수, ↻ 실시간 동기화 버튼과 상태 배지, **금일 현재까지 판매량**(v0.1.45~46 — 돌고래주유소·곤지암셀프 공통 · 직전 14시 마감 이후 누적 순출고를 드럼·리터·일평균 대비 %로 표시, 지점별 `dolgorae.intradaySales`·`gonjiam.intradaySales` 분리), **일일 판매량 추이**(v0.1.17~18 — 14:00→14:00 24시간 순출고 막대 차트 + 7일 일평균 점선, 유종 필터 전체/경유/휘발유/고급/등유, 최근 일일 판매량·7일 누적·일평균·최고 판매일 요약, 최신순 일자별 목록 — **v0.1.18부터 드럼(1드럼=200L) 우선·리터 보조 표시**), 오피넷 주변 유가 비교(최저가 표시·`실시간 API` 배지). 계정 연결 상태와 아이폰 푸시 알림 카드는 v0.1.23부터 설정 탭으로 이동.
+1. **현황** — T1~T7 탱크별 재고 한 줄 7열 2D 세로 게이지, 유종별 합계와 잔여일수, ↻ 실시간 동기화 버튼과 상태 배지, **금일 현재까지 판매량**(v0.1.45~46 — 돌고래주유소·곤지암셀프 공통 · 직전 14시 마감 이후 누적 순출고를 드럼·리터·일평균 대비 %로 표시, 지점별 `dolgorae.intradaySales`·`gonjiam.intradaySales` 분리), **일일 판매량 추이**(v0.1.17~18 — 14:00→14:00 24시간 순출고 막대 차트 + 7일 일평균 점선, 유종 필터 전체/경유/휘발유/고급/등유, 최근 일일 판매량·7일 누적·일평균·최고 판매일 요약, 최신순 일자별 목록 — **v0.1.18부터 드럼(1드럼=200L) 우선·리터 보조 표시** — **v0.1.56부터 곤지암셀프도 `gonjiam.dailySalesHistory` 연결 · 13시 기준**), 오피넷 주변 유가 비교(최저가 표시·`실시간 API` 배지). 계정 연결 상태와 아이폰 푸시 알림 카드는 v0.1.23부터 설정 탭으로 이동.
 2. **주문·입금** — 매일 확인·입력하는 입금액 계산기(`채권잔액 + max(0, 출하대기 − 여신한도)`), 최근 주문·입고 대조.
 3. **손익·지출** — 2026년 11월 POS 정밀 손익(순판매 935,070L / 17.09억, 재고보정 정밀 순이익 −135,490원, 전쟁지원금 26,064,840원 별도 참고), POS 정밀 ↔ 오피넷 공식 전환, 월 고정지출 편집·`localStorage` 저장. **곤지암**(v0.1.47) — 2026년 11월 유류 손익: 오피넷 일별가 기준 유류 차익 21,257,659원 − 카드수수료 7,542,160원 = **지출 전 순이익 12,468,635원**(VAT 포함 13,715,499원) · 고정지출 미반영 안내 · e-Biz 입금 장려금 8,198,850원 별도 참고.
 4. **보관증 (v0.1.19)** — 발급·조회·마감에 집중. 대표님 PIN 잠금을 열면 **보관증 현황**(미사용 총잔액·오늘 발행액·오늘 사용액), **마감 정산**(새로 발행·주유 사용·아직 안 쓴 총 잔액·집계 구간·`마감하기`), **최근 마감 이력**, **보관증 발급 내역**(발급자 6명·상태 필터, `⚠ 취소 요청` 필터·배너, 6자리 코드·금액·발행/사용/취소 시각·직원·메모, **영수증 사진 보기(모달)**, 취소/복구). 유종 표시는 v0.1.27부터 목록·마감 모달에서 제거. 발급자 PIN 관리는 v0.1.23부터 설정 탭으로 이동.
@@ -109,6 +109,17 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.56 업데이트 (2026-12-26) — 📉 곤지암 일일 판매량 추이 연결 (`gonjiam.dailySalesHistory`)
+
+- **원인**: `applyLiveGonjiam()`이 `data/live.json` 의 `gonjiam.dailySalesHistory` 를 읽지 않아, 곤지암 업장의 `store.salesHistory` 가 늘 비어 있어 `gonjiam.html` 현황 탭 `일일 판매량 추이` 카드가 빈 상태(기록 없음)로만 보였다. (돌고래는 v0.1.17부터 `applyLiveDolgorae()`에서 연결돼 있었고, 12/26 13:00 첫 항목이 `8d81d7c` 으로 `live.json` 에 추가됨)
+- **수정 (`app.js`)**
+  - `defaultGonjiam()` 에 `salesHistory: []` 기본값 추가. 기존 기기 저장본에도 `loadState()` 가 `salesHistory` 배열이 없으면 `[]` 로 채운다(곤지암 단독 진입 `gonjiam.html` 경로 포함).
+  - `applyLiveGonjiam()` 에서 `Array.isArray(live.dailySalesHistory)` 이면 `applyLiveDolgorae()` 와 같은 규칙으로 파싱해 `store.salesHistory` 에 반영 — `date`(YYYY-MM-DD)만 통과, 경유·휘발유·고급·등유 0 이상 반올림, `total` 은 값이 있으면 사용(없으면 합계), 날짜 오름차순 정렬, `period` 문자열 유지. 필드가 없으면 기존 `salesHistory` 유지(돌고래 데이터와 완전 분리).
+  - `gonjiam.dailyAvg` 는 기존 그대로 객체일 때만 반영 — 현재 `null` 이면 기존 fallback(주간 수급보고 일평균, `intradayAvgInfo`) 유지.
+- **캐시**: `APP_VERSION = 'v0.1.56'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.56'`, `app.js?v=68`(`index.html`·`gonjiam.html`·`sw.js` APP_SHELL). `styles.css?v=54` 그대로.
+- **검증**: QuickJS 격리 테스트 — `applyLiveGonjiam()` 이 실 `live.json` `gonjiam.dailySalesHistory` 1건(2026-12-26 · 9,573 L)을 `salesHistory` 로 반영하고, `renderSales()` 가 `47.9 드럼 (9,573 L)` · `12/26` 막대·목록을 그림. + 실브라우저 `gonjiam.html` 현황 탭 확인 스크린샷 `downloads/kimsojang_v0156_gonjiam_daily_sales.png`.
+- **무변경**: `data/live.json` · Worker · KV · `scheduled-actions` · manifest.
 
 ### v0.1.55 업데이트 (2026-12-26) — 🚀 카톡 인앱(안드로이드) → Chrome 자동 전환 · 튜토리얼/푸시/매뉴얼 Chrome 필수 안내
 

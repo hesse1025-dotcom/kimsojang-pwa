@@ -10,7 +10,10 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.55';
+  var APP_VERSION = 'v0.1.56';
+  /* v0.1.56: 📉 곤지암 일일 판매량 추이 연결 — applyLiveGonjiam() 이 data/live.json gonjiam.dailySalesHistory 를 읽어
+     store.salesHistory(날짜 오름차순 · 경유·휘발유·고급·등유·total)에 반영하고, gonjiam.dailyAvg 가 있으면 돌고래와 같은 방식으로 반영한다.
+     defaultGonjiam() 에 salesHistory: [] 기본값 추가. data/live.json·Worker·KV·scheduled-actions 는 건드리지 않는다. */
   /* v0.1.55: 🚀 카톡 인앱(안드로이드) → Chrome 자동 전환 · 삼성 인터넷 접속 안내
      - 2026-12-26 확인: 삼성 갤럭시에서 삼성 인터넷으로 열면 Web Push 알림 권한이 멈추고, Chrome 으로 열면 즉시 정상 등록됨
      - 카톡 인앱(안드로이드)은 index.html·gonjiam.html <head> 스크립트가 Chrome intent:// 로 1회 자동 전환(ext=1 · sessionStorage 가드),
@@ -466,6 +469,7 @@
       ],
       alerts: [],
       dailyAvg: null,
+      salesHistory: [],
       intradaySales: null,
       prices: {
         updated: '불러오는 중',
@@ -532,6 +536,7 @@
         var g = parsed.stores[0];
         if (!Array.isArray(g.alerts)) g.alerts = [];
         if (!Array.isArray(g.reportHistory)) g.reportHistory = [];
+        if (!Array.isArray(g.salesHistory)) g.salesHistory = [];
         if (!g.simplePnl || typeof g.simplePnl !== 'object') g.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         if (!Array.isArray(g.expenses) || !g.expenses.length) g.expenses = defaultExpensesFor(g);
         return parsed;
@@ -551,6 +556,7 @@
         if (s && s.id === 'gonjiam') {
           if (!Array.isArray(s.alerts)) s.alerts = [];
           if (!Array.isArray(s.reportHistory)) s.reportHistory = [];
+          if (!Array.isArray(s.salesHistory)) s.salesHistory = [];
           if (!s.simplePnl || typeof s.simplePnl !== 'object') s.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         }
       });
@@ -875,6 +881,31 @@
         premium: Number(live.dailyAvg.premium) || 0,
         kerosene: Number(live.dailyAvg.kerosene) || 0
       };
+      applied = true;
+    }
+
+    // v0.1.56: 곤지암 일일 판매량 추이 (24시간 순출고 기록, 날짜 오름차순) — live.json gonjiam.dailySalesHistory
+    // 돌고래 dolgorae.dailySalesHistory 와 같은 형식 · 완전히 분리 — 필드가 없으면 기존 salesHistory 를 유지한다.
+    if (Array.isArray(live.dailySalesHistory)) {
+      store.salesHistory = live.dailySalesHistory.filter(function (e) {
+        return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+      }).map(function (e) {
+        var d = Math.max(0, Number(e.diesel) || 0);
+        var g = Math.max(0, Number(e.gasoline) || 0);
+        var p = Math.max(0, Number(e.premium) || 0);
+        var k = Math.max(0, Number(e.kerosene) || 0);
+        var sum = d + g + p + k;
+        var total = (e.total != null && isFinite(Number(e.total)) && Number(e.total) > 0) ? Math.round(Number(e.total)) : sum;
+        return {
+          date: String(e.date),
+          period: e.period != null ? String(e.period) : '',
+          diesel: Math.round(d),
+          gasoline: Math.round(g),
+          premium: Math.round(p),
+          kerosene: Math.round(k),
+          total: total
+        };
+      }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
       applied = true;
     }
 
