@@ -113,13 +113,13 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 ### v0.1.51 업데이트 (2026-12-26) — 🔔 푸시 알림 개방 (제목 통일 · 곤지암 지점 구독/발송 · 안드로이드 안내)
 
 - **제목·문구 통일**: 설정 탭 카드 제목 `아이폰 푸시 알림` → **`푸시 알림`**. `#pushHint`는 지점별로 — 곤지암 `홈 화면에 추가한 김소장 AI 곤지암 앱에서 알림 켜기를 누르면 주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.`, 돌고래 `홈 화면에 추가한 김소장 AI 앱에서 알림 켜기를 누르면 주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.`
-- **곤지암 푸시 알림 개방**: `applyGonjiamUi()`의 `곤지암 전용 푸시 알림은 준비 중이에요` 비활성화 제거 — `gonjiam.html` · `?mode=ops` · `?mode=ops&u=dad` 에서도 `initPush()` 실행. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로 저장(`isGonjiamMode()` 기준 — index.html의 돌고래↔곤지암 스위처는 `dolgorae` 유지). 알림 끄기는 `POST /api/push/unsubscribe`.
+- **곤지암 푸시 알림 개방**: `applyGonjiamUi()`의 `곤지암 전용 푸시 알림은 준비 중이에요` 비활성화 제거 + `styles.css`의 `body.gonjiam-mode .push-actions { display: none; }`(버튼 숨김) 규칙 삭제 — `gonjiam.html` · `?mode=ops` · `?mode=ops&u=dad` 에서도 `initPush()` 실행. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로 저장(`isGonjiamMode()` 기준 — index.html의 돌고래↔곤지암 스위처는 `dolgorae` 유지). 알림 끄기는 `POST /api/push/unsubscribe`.
 - **권한 안내 문구 분기**: iOS(`아이폰 설정 → 김소장 AI(곤지암) → 알림에서 켜 주세요`) / 안드로이드·기타(`브라우저 설정 → 사이트 알림에서 켜 주세요`). 상태 문구는 `알림이 켜져 있어요 · 주문·입금·유가·수급보고·답변 알림을 받아요` 등 5종 알림 기준으로 통일.
 - **테스트 알림**: `POST /api/push/test { endpoint }` — 이 기기의 구독 endpoint 한 대에만 서버 푸시(다른 가족 폰이 울리지 않음). 구독 전에는 버튼 비활성, 미등록 endpoint는 404.
 - **Worker (v: 7)**: `push:subs` 레코드에 `station` 태그 저장(구버전 레코드는 `dolgorae`로 취급) · `POST /api/admin/push` `station` 지정 시 그 지점만, 생략/`all`이면 전체 구독자 · `POST /api/admin/chat-reply`는 해당 대화 지점 구독자에게만 · `GET /api/admin/subscriptions`에 `byStation`·`station` 추가.
 - **manual.html**: `설정 → 🔔 푸시 알림 켜기` 안내 블록과 `푸시 알림이 안 와요` FAQ 추가.
 - **곤지암 마감 기준 `13시` 안내 (v0.1.51 추가 지시)**: 금일 현재까지 판매량 카드의 안내 문구를 지점별로 분기했다 — 곤지암(`gonjiam.html` · 대표님/안소현님 스위처로 곤지암 선택 시) `직전 13시 마감 이후 누적 순출고 (입고 보정 기준 · 하루 5회 07·11·14·18·22시 갱신)`, 돌고래 `직전 14시 마감 이후 누적 순출고 (…)`. (`app.js` `intradayCloseHour`·`intradayNoteFallback`, `gonjiam.html` `#intradayNote` 기본값)
-- **캐시**: `APP_VERSION = 'v0.1.51'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.51'`, `styles.css?v=51` · `app.js?v=62`.
+- **캐시**: `APP_VERSION = 'v0.1.51'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.51'`, `styles.css?v=52` · `app.js?v=62`.
 - **무변경**: `data/live.json` · `scheduled-actions` · manifest.
 
 ### v0.1.50 업데이트 (2026-12-26) — 🎨 새 앱 아이콘 A안 (S-OIL 그린 작업복 + 크림 옐로우 배경) · 헤더 아바타 교체
