@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.53';
+  var APP_VERSION = 'v0.1.54';
   /* v0.1.51: 🔔 푸시 알림 개방 — 설정 탭 제목을 `푸시 알림`으로 통일하고, 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도
      알림 켜기·테스트 알림을 쓸 수 있게 열었다. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로
      지점 태그를 붙여 저장(돌고래 화면·index.html 지점 스위처는 'dolgorae' 유지). 테스트 알림은 `POST /api/push/test { endpoint }`로
@@ -3455,7 +3455,7 @@
   /* ------------------------------------------------------------------ */
   /* Web Push 알림 UI (v0.1.51: 아이폰·안드로이드 공통 · 지점별 구독)       */
   /* ------------------------------------------------------------------ */
-  var pushState = { supported: false, standalone: false, ios: false, subscribed: false, reg: null, permission: 'default', endpoint: '' };
+  var pushState = { supported: false, standalone: false, ios: false, subscribed: false, reg: null, permission: 'default', endpoint: '', requesting: false };
 
   function isIOSDevice() {
     var ua = navigator.userAgent || '';
@@ -3523,11 +3523,12 @@
     } else if (pushState.permission === 'denied') {
       status.textContent = pushState.ios
         ? '알림 권한이 꺼져 있어요 · 아이폰 설정 → ' + pushAppName() + ' → 알림에서 켜 주세요'
-        : '알림 권한이 꺼져 있어요 · 브라우저 설정 → 사이트 알림에서 켜 주세요';
+        : '알림 권한이 꺼져 있어요 · 갤럭시 설정 → 앱 → (크롬 또는 삼성 인터넷) → 알림을 허용해 주세요';
       tag.textContent = '권한 꺼짐';
       tag.className = 'tag tag-bad';
       btn.textContent = '알림 켜기';
       btn.className = 'btn btn-primary';
+      btn.disabled = false;   // v0.1.54: 꺼짐 상태에서도 다시 눌러 안내를 볼 수 있게
     } else {
       status.textContent = '알림을 켜면 주문·입금·유가·수급보고·답변 알림을 받아요';
       tag.textContent = '꺼짐';
@@ -3576,11 +3577,63 @@
     });
   }
 
+  /* v0.1.54: 갤럭시(삼성 인터넷·안드로이드 WebView) 호환 + 가시적 피드백
+     - 어머님 폰에서 '알림 켜기'를 눌러도 버튼만 흐릿하게(disabled) 멈추는 문제 대응
+     - 권한 요청을 callback·promise 양방향으로 받고, 9초 안에 응답이 없으면 버튼을 자동 복구한다. */
+  var PUSH_TIMEOUT_MS = 9000;
+  function requestNotificationPermissionCompat() {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function done(perm) {
+        if (settled) return;
+        settled = true;
+        resolve(perm || 'default');
+      }
+      function fail(err) {
+        if (settled) return;
+        settled = true;
+        reject(err || new Error('requestPermission rejected'));
+      }
+      try {
+        var p = Notification.requestPermission(done);
+        if (p && typeof p.then === 'function') p.then(done, fail);
+      } catch (err) {
+        fail(err);
+      }
+    });
+  }
+
+  function setPushStatus(text) {
+    var el = $('pushStatus');
+    if (el) el.textContent = text;
+  }
+
+  function pushErrText(err) {
+    var name = (err && err.name) ? String(err.name) : 'Error';
+    var msg = (err && err.message) ? String(err.message) : '';
+    return msg ? (name + ': ' + msg) : name;
+  }
+
+  function showPushSubscribeError(err) {
+    updatePushUI();
+    setPushStatus('알림 등록 실패 (' + pushErrText(err) + '): 브라우저 설정에서 알림 허용을 확인해 주세요');
+    toast('알림 등록 실패 (' + ((err && err.name) || 'Error') + ')');
+  }
+
+  /* v0.1.54: 갤럭시 설정에서 알림 권한을 바꾸고 앱으로 돌아왔을 때 배지·버튼 상태를 맞춘다 */
+  function refreshPushPermission() {
+    if (!pushState.supported || pushState.requesting) return;
+    var p = window.Notification ? Notification.permission : pushState.permission;
+    if (p !== pushState.permission) {
+      pushState.permission = p;
+      updatePushUI();
+    }
+  }
+
   function onPushEnableClick() {
-    if (!pushState.reg) return;
     var btn = $('pushEnableBtn');
-    btn.disabled = true;
     if (pushState.subscribed) {
+      if (btn) { btn.disabled = true; btn.textContent = '알림 끄는 중…'; }
       pushState.reg.pushManager.getSubscription().then(function (sub) {
         if (!sub) return null;
         var endpoint = sub.endpoint;
@@ -3602,26 +3655,108 @@
       });
       return;
     }
-    Notification.requestPermission().then(function (perm) {
-      pushState.permission = perm;
-      if (perm !== 'granted') {
+    if (pushState.requesting) return;
+    if (!pushState.reg) {
+      setPushStatus('알림 준비 중이에요 · 잠시 후 다시 눌러 주세요');
+      toast('알림 준비 중이에요 · 잠시 후 다시 눌러 주세요');
+      initPush();
+      return;
+    }
+
+    // 클릭 즉시 눌린 것을 보여 준다
+    pushState.requesting = true;
+    if (btn) { btn.textContent = '알림 요청 중…'; btn.disabled = true; }
+    setPushStatus('권한 확인 중…');
+
+    var phase = 'permission';
+    var finished = false;
+    var watchdog = null;
+    function armWatchdog() {
+      if (watchdog) clearTimeout(watchdog);
+      watchdog = setTimeout(function () {
+        watchdog = null;
+        if (finished) return;
+        // 응답이 없으면 버튼을 먼저 복구하고, 무슨 단계에서 멈췄는지 화면에 알린다
+        pushState.requesting = false;
         updatePushUI();
-        toast('알림 권한이 허용되지 않았어요');
+        if (phase === 'permission') {
+          setPushStatus('브라우저 알림 창이 뜨지 않아요. 갤럭시 설정 → 앱 → (크롬 또는 삼성 인터넷) → 알림을 허용해 주세요');
+          toast('알림 창이 뜨지 않아요 · 갤럭시 알림 설정을 확인해 주세요');
+        } else if (phase === 'subscribe') {
+          setPushStatus('알림 등록 실패 (TimeoutError: ' + (PUSH_TIMEOUT_MS / 1000) + '초 응답 없음 · 권한 ' + pushState.permission + '): 다시 눌러 주세요');
+          toast('알림 등록이 응답하지 않아요 · 다시 눌러 주세요');
+        } else {
+          setPushStatus('서버 저장 실패 (TimeoutError: ' + (PUSH_TIMEOUT_MS / 1000) + '초 응답 없음): 인터넷 연결을 확인하고 다시 눌러 주세요');
+          toast('서버 저장이 응답하지 않아요 · 다시 눌러 주세요');
+        }
+      }, PUSH_TIMEOUT_MS);
+    }
+    function finish() {
+      finished = true;
+      pushState.requesting = false;
+      if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+    }
+
+    armWatchdog();
+
+    requestNotificationPermissionCompat().then(function (perm) {
+      pushState.permission = perm;
+      if (perm === 'denied') {
+        finish();
+        updatePushUI();   // '권한 꺼짐' 배지 + 안내
+        toast('알림 권한이 꺼져 있어요 · 설정에서 알림을 허용해 주세요');
         return null;
       }
-      return pushState.reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-      }).then(function (sub) {
+      if (perm !== 'granted') {
+        finish();
+        updatePushUI();
+        setPushStatus("알림 허용 창을 닫으셨어요. 다시 '알림 켜기'를 눌러 허용해 주세요");
+        toast("알림 허용 창을 닫으셨어요 · 다시 눌러 주세요");
+        return null;
+      }
+      phase = 'subscribe';
+      armWatchdog();
+      setPushStatus('알림 등록 중…');
+      var subPromise;
+      try {
+        subPromise = pushState.reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      } catch (err) {
+        finish();
+        showPushSubscribeError(err);
+        return null;
+      }
+      if (!subPromise || typeof subPromise.then !== 'function') {
+        finish();
+        showPushSubscribeError({ name: 'TypeError', message: 'pushManager.subscribe가 Promise를 반환하지 않음' });
+        return null;
+      }
+      return subPromise.then(function (sub) {
+        phase = 'server';
+        armWatchdog();
+        setPushStatus('서버에 저장하는 중…');
         return registerSubscription(sub).then(function () {
+          finish();
           pushState.subscribed = true;
           updatePushUI();
-          toast('알림을 켰어요');
+          toast('알림을 켰어요! 테스트 알림을 눌러 확인해 보세요');
+        }, function () {
+          finish();
+          updatePushUI();
+          setPushStatus('서버 저장 실패: 인터넷 연결을 확인하고 다시 눌러 주세요');
+          toast('서버 저장에 실패했어요 · 인터넷 연결을 확인해 주세요');
         });
+      }, function (err) {
+        finish();
+        showPushSubscribeError(err);
       });
-    }).catch(function () {
+    }).catch(function (err) {
+      finish();
       updatePushUI();
-      toast('알림 등록에 실패했어요');
+      setPushStatus('알림 권한을 확인하지 못했어요 (' + pushErrText(err) + ') · 다시 눌러 주세요');
+      toast('알림 권한을 확인하지 못했어요');
     });
   }
 
@@ -5640,6 +5775,7 @@
       syncLive(false);
       fetchServerState();
       chatOnResume();   // v0.1.49: 업무지시 탭이면 목록 새로고침 / 다른 탭이면 안 읽은 답글 배지 갱신
+      refreshPushPermission();   // v0.1.54: 갤럭시 설정에서 알림 권한을 바꾸고 돌아오면 배지·버튼 상태 반영
       if (VOUCHER_TAB_ENABLED && voucherState.token && $('tab-voucher') && $('tab-voucher').classList.contains('active')) loadVoucherTab();
     }
   });
