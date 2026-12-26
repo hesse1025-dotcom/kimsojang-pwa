@@ -51,7 +51,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=55">
+  <link rel="stylesheet" href="styles.css?v=56">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -295,6 +295,30 @@
           </div>
           <p class="pnl-msg" id="pnlPinGateMsg" role="alert" hidden></p>
           <div class="pnl-pad" id="pnlPinGatePad" role="group" aria-label="숫자 키패드"></div>
+        </div>
+
+        <!-- v0.1.60: 2026년 1~11월 월별 손익 추이 (돌고래·곤지암) — data/pnl_history_2026.json -->
+        <div class="card pnl-hist-card" id="pnlHistCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">📊 2026년 월별 손익</h2>
+              <p class="quiet" id="pnlHistSub">1~11월 추이</p>
+            </div>
+            <span class="tag tag-neutral" id="pnlHistBasis">수급 정밀</span>
+          </div>
+          <div class="pnl-hist-nav">
+            <button class="month-nav-btn" type="button" id="pnlHistPrevBtn" aria-label="이전 달">◀</button>
+            <select class="pnl-hist-select" id="pnlHistSelect" aria-label="손익 월 선택"></select>
+            <button class="month-nav-btn" type="button" id="pnlHistNextBtn" aria-label="다음 달">▶</button>
+          </div>
+          <div class="pnl-hist-hero">
+            <span class="pnl-hist-hero-label" id="pnlHistHeroLabel">지출 전 순이익 <em>(공급가 기준)</em></span>
+            <strong class="pnl-hist-hero-num" id="pnlHistHero">—</strong>
+            <p class="pnl-hist-hero-sub" id="pnlHistHeroSub"></p>
+          </div>
+          <div class="pnl-hist-bars" id="pnlHistBars" role="group" aria-label="월별 손익 추이"></div>
+          <div class="pnl-list" id="pnlHistRows"></div>
+          <p class="pnl-hist-note" id="pnlHistNote"></p>
         </div>
 
         <!-- v0.1.47: 곤지암 2026년 11월 유류 손익 — 오피넷 일별가 기준 유류 차익 − 카드수수료 = 지출 전 순이익 (data/live.json gonjiam.monthlyPnL) -->
@@ -1170,6 +1194,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=71" defer></script>
+  <script src="app.js?v=72" defer></script>
 </body>
 </html>
