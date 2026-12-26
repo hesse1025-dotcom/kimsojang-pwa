@@ -21,6 +21,17 @@
     var fm = q.get('font');
     if (fm === 'large' || fm === 'normal') { try { localStorage.setItem('ksj_gonjiam_font_mode_v1', fm); } catch (e) {} }
     if (q.get('report') === 'hide') { try { localStorage.setItem('ksj_report_dismissed', 'oilreport-w51-v2-20261221'); } catch (e) {} }
+    if (q.get('clear') === '1') { try { localStorage.removeItem('ksj_view_mode'); localStorage.removeItem('ksj_gonjiam_ops_mode'); localStorage.removeItem('ksj_gonjiam_ops_who_v1'); localStorage.removeItem('ksj_chat_seen_v1'); } catch (e) {} }
+    var vm = q.get('vmode');
+    if (vm === 's') { try { localStorage.setItem('ksj_view_mode', 's'); } catch (e) {} }
+    if (vm === 'full') { try { localStorage.removeItem('ksj_view_mode'); } catch (e) {} }
+    var ops = q.get('ops');
+    if (ops === '1') { try { localStorage.setItem('ksj_gonjiam_ops_mode', '1'); } catch (e) {} }
+    if (ops === '0') { try { localStorage.removeItem('ksj_gonjiam_ops_mode'); } catch (e) {} }
+    var who = q.get('who');
+    if (who === 'dad') { try { localStorage.setItem('ksj_gonjiam_ops_who_v1', 'dad'); } catch (e) {} }
+    if (who === 'bro') { try { localStorage.removeItem('ksj_gonjiam_ops_who_v1'); } catch (e) {} }
+    if (q.get('seen') === 'clear') { try { localStorage.removeItem('ksj_chat_seen_v1'); } catch (e) {} }
     var fr = document.getElementById('pvFrame');
     fr.src = q.get('p') || './index.html?t=1148';
   })();
