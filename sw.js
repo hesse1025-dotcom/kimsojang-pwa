@@ -1,10 +1,10 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.63 (2026-12-26 💡 오늘의 가격 제안 팝업 — 한 줄 가격·2~3줄 팩트·돌고래/곤지암 분리·전체 공개) */
+   캐시 v0.1.64 (2026-12-26 🧹 설정 탭 내부 항목 제거 — 계정 연결 상태·주문 규칙·시간·자동주문 규칙 카드 삭제) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.63';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.64';
 var APP_SHELL = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ var APP_SHELL = [
   './wallet.js?v=1',
   './qrcode.js?v=1',
   './styles.css?v=59',
-  './app.js?v=76',
+  './app.js?v=77',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
