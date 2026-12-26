@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.57';
+  var APP_VERSION = 'v0.1.58';
   /* v0.1.56: 📉 곤지암 일일 판매량 추이 연결 — applyLiveGonjiam() 이 data/live.json gonjiam.dailySalesHistory 를 읽어
      store.salesHistory(날짜 오름차순 · 경유·휘발유·고급·등유·total)에 반영하고, gonjiam.dailyAvg 가 있으면 돌고래와 같은 방식으로 반영한다.
      defaultGonjiam() 에 salesHistory: [] 기본값 추가. data/live.json·Worker·KV·scheduled-actions 는 건드리지 않는다. */
@@ -1510,10 +1510,6 @@
   /* ------------------------------------------------------------------ */
   /* v0.1.51: 마감 기준 시각 — 곤지암(gonjiam)은 13시, 돌고래(dolgorae)는 14시 마감으로 안내한다. */
   function intradayCloseHour(store) { return (store && store.id === 'gonjiam') ? '13' : '14'; }
-  function intradayNoteFallback(store) {
-    // v0.1.57: 긴 안내문 축약 — 기준 시각과 누적만
-    return '직전 ' + intradayCloseHour(store) + '시 마감 이후 누적';
-  }
 
   /* v0.1.46: 카드에 쓸 일평균(리터) — store.dailyAvg 우선, 곤지암은 없으면 주간 수급보고 일평균을 참고, 없으면 생략 */
   function intradayAvgInfo(store) {
@@ -1594,9 +1590,14 @@
       '</div>';
     }).join('');
 
-    $('intradayNote').textContent = data.note
-      ? ('직전 ' + intradayCloseHour(store) + '시 마감 이후 · ' + shortFuelLabel(data.note))
-      : intradayNoteFallback(store);
+    /* v0.1.58: 금일 현재까지 판매량 카드 맨 아래 각주 줄 제거 (돌고래 · 곤지암 공통).
+       과거 캐시 HTML 에 남아 있는 intradayNote 요소가 있어도 보이지 않게 정리한다. */
+    var inNote = $('intradayNote');
+    if (inNote) {
+      inNote.textContent = '';
+      inNote.hidden = true;
+      if (inNote.parentNode) inNote.parentNode.removeChild(inNote);
+    }
   }
 
   function renderSales(store) {
@@ -1604,7 +1605,16 @@
     if (!card) return;
     // v0.1.52: 일일 판매량 추이 카드의 마감 기준 문구 — 곤지암은 13시, 돌고래는 14시
     var salesCloseH = intradayCloseHour(store);
-    if ($('salesBasisNote')) $('salesBasisNote').textContent = salesCloseH + '시 기준 · 드럼';
+    /* v0.1.58: 제목 밑 `13시/14시 기준 · 드럼`(salesBasisNote) · 오른쪽 위 `12/26 13:09 기준`(salesUpdated) 삭제
+       — 바로 아래 히어로 박스에 이미 구간 시각이 있다. 과거 캐시 HTML 에 남아 있으면 제거한다. */
+    ['salesBasisNote', 'salesUpdated'].forEach(function (id) {
+      var el = $(id);
+      if (el) {
+        el.textContent = '';
+        el.hidden = true;
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }
+    });
     if ($('salesEmptyNote')) $('salesEmptyNote').textContent = salesCloseH + '시 재고 실측이 쌓이면 여기에 표시돼요.';
     var body = $('salesBody');
     var empty = $('salesEmpty');
@@ -1617,7 +1627,6 @@
       body.hidden = true;
       empty.hidden = false;
       if (note) note.hidden = true;
-      $('salesUpdated').textContent = '기록 없음';
       return;
     }
     body.hidden = false;
@@ -1636,8 +1645,6 @@
 
     var latestVal = salesEntryVal(latest, flt.key);
     var latestDate = salesDateParts(latest.date);
-    var latestEnd = salesPeriodEnd(latest.period);
-    $('salesUpdated').textContent = latestDate.md + (latestEnd ? ' ' + latestEnd : '') + ' 기준';
     $('salesHeroLabel').textContent = '최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : '');
     $('salesHeroNum').innerHTML = fmtDrums(latestVal) + '<span class="unit"> 드럼</span>';
     $('salesHeroSub').innerHTML = esc(fmt(latestVal) + ' L') + (latest.period ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
@@ -1748,11 +1755,13 @@
     } else {
       upd.textContent = label;
     }
+    /* v0.1.58: 오피넷 주변 유가 카드의 주유소·주소 부제 제거 (돌고래 · 곤지암 공통).
+       과거 캐시 HTML 에 남아 있는 priceStation 요소가 있어도 보이지 않게 정리한다. */
     var stEl = $('priceStation');
     if (stEl) {
-      var stText = [p.stationName, p.address].filter(Boolean).join(' · ');
-      stEl.textContent = stText;
-      stEl.hidden = !stText;
+      stEl.textContent = '';
+      stEl.hidden = true;
+      if (stEl.parentNode) stEl.parentNode.removeChild(stEl);
     }
     var rows = p.rows || [];
     if (!rows.length) {

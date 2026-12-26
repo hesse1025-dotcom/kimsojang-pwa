@@ -131,17 +131,14 @@
           </div>
           <div class="intraday-bar" id="intradayBar" role="img" aria-label="7일 일평균 대비 진행률"><span id="intradayBarFill"></span></div>
           <div class="intraday-grid" id="intradayGrid"></div>
-          <p class="intraday-note" id="intradayNote">직전 14시 마감 이후 누적</p>
         </div>
 
         <div class="card sales-card" id="salesCard">
           <div class="card-head">
             <div>
               <h2 class="card-title">일일 판매량 추이</h2>
-              <p class="quiet" id="salesBasisNote">14시 기준 · 드럼</p>
             </div>
             <div class="sales-head-actions">
-              <span class="quiet sales-updated" id="salesUpdated">—</span>
               <button class="chip-btn sales-all-btn" id="salesAllBtn" type="button">전체 보기 ›</button>
             </div>
           </div>
@@ -209,7 +206,6 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">오피넷 주변 유가</h2>
-              <p class="quiet price-station" id="priceStation" hidden></p>
             </div>
             <span class="quiet" id="priceUpdated">12/20 09:24 · 원/L</span>
           </div>
@@ -909,7 +905,7 @@
         <label class="form-field">
           <span>탱크 템플릿</span>
           <select class="inp" id="addTemplate">
-            <option value="7">7탱크 (경유주·휘발주·고급·경유보·휘발·경유·등유)</option>
+            <option value="7">7탱크 (경유 3 · 무연 2 · 고급 · 등유)</option>
             <option value="4">4탱크 (경유·무연·고급·등유)</option>
           </select>
         </label>
@@ -1178,6 +1174,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=69" defer></script>
+  <script src="app.js?v=70" defer></script>
 </body>
 </html>
