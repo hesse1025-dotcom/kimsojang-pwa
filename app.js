@@ -5189,7 +5189,7 @@
   /*   - 정체성은 오직 「김소장 AI」 — 다른 이름 문구는 쓰지 않는다.            */
   /* ------------------------------------------------------------------ */
   var CHAT_SEEN_KEY = 'ksj_chat_seen_v1';   // { dolgorae: '<마지막으로 본 김소장 AI 답글 timestamp>', gonjiam: '...' }
-  var chatState = { station: null, messages: [], loading: false, loaded: false, sending: false, pollTimer: null, lastHtml: null };
+  var chatState = { station: null, messages: [], loading: false, loaded: false, sending: false, pollTimer: null, lastHtml: null, sentIds: {} };
 
   function chatStation() { return isGonjiamStation() ? 'gonjiam' : 'dolgorae'; }
   function chatSender() {
@@ -5236,12 +5236,22 @@
     });
   }
   // Cloudflare KV는 결과 일관성이라 방금 보낸 메시지가 몇 초 뒤 조회에서 빠져 보일 수 있다.
-  // 이 기기에서 방금 보낸 사용자 메시지는 조회 목록에 나타날 때까지 화면에서 유지한다.
+  // 이 세션에서 방금 보낸 사용자 메시지(5분 이내)는 조회 목록에 나타날 때까지 화면에서 유지한다.
+  // (그 외 KV 목록에 없는 오래된 메시지는 다시 붙이지 않는다 — 예전 목록이 중복으로 남지 않게)
   function chatMergeLocal(fetched) {
     var list = Array.isArray(fetched) ? fetched : [];
     var ids = {};
     list.forEach(function (m) { if (m && m.id) ids[m.id] = true; });
-    var extra = (chatState.messages || []).filter(function (m) { return m && m.id && m.role === 'user' && !ids[m.id]; });
+    var sent = chatState.sentIds || {};
+    var now = Date.now();
+    var extra = [];
+    (chatState.messages || []).forEach(function (m) {
+      if (!m || !m.id || m.role !== 'user') return;
+      if (ids[m.id]) { delete sent[m.id]; return; }   // 서버 목록에 나타났으면 더는 따로 붙이지 않는다
+      var t = Date.parse(m.timestamp || '');
+      if (sent[m.id] && (!isFinite(t) || (now - t) < 300000)) extra.push(m);
+    });
+    chatState.sentIds = sent;
     if (!extra.length) return list;
     return list.concat(extra);
   }
@@ -5360,7 +5370,7 @@
   }
   function ordersLoad() {
     var station = chatStation();
-    if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; }
+    if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; chatState.sentIds = {}; }
     var reqStation = station;
     return chatFetch(reqStation).then(function (messages) {
       if (chatStation() !== reqStation) return;   // 그사이 지점을 바꿨으면 새 지점 기준으로 다시 불러온다
@@ -5394,7 +5404,7 @@
   }
   function ordersOnTabActivated() {
     var station = chatStation();
-    if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; }
+    if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; chatState.sentIds = {}; }
     chatState.loading = !chatState.loaded;
     ordersRender();
     ordersLoad();
@@ -5438,9 +5448,10 @@
       chatState.sending = false;
       if (btn) { btn.disabled = false; btn.textContent = '지시 보내기'; }
       if (!data || !data.ok || !data.message) { toast('보내지 못했어요. 잠시 후 다시 해 주세요'); return; }
-      if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; }
+      if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; chatState.sentIds = {}; }
       input.value = '';
       ordersAutoGrow();
+      if (data.message.id) chatState.sentIds[data.message.id] = true;
       chatState.messages.push(data.message);
       chatState.loaded = true;
       chatState.loading = false;

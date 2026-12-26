@@ -125,7 +125,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
   - 탭에 있는 동안 5초 폴링, 나가면 중지. 전송 실패 시 토스트만 띄우고 입력 내용은 유지.
 - **백엔드 무변경**: Worker `GET/POST /api/chat` · 5분 감지 `check.sh` · `data/live.json` · `scheduled-actions` 는 v0.1.48 그대로다.
 - **manual.html**: 채팅 창구 안내 1블록을 `업무지시 탭` 기준으로 교체.
-- **캐시**: `APP_VERSION = 'v0.1.49'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.49'`, 쿼리 버전 `styles.css?v=50` · `app.js?v=59`.
+- **캐시**: `APP_VERSION = 'v0.1.49'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.49'`, 쿼리 버전 `styles.css?v=50` · `app.js?v=60`.
 
 ### v0.1.48 업데이트 (2026-12-26) — 💬 김소장 AI 브랜드 통일 · 단독 카톡형 채팅 창구
 
