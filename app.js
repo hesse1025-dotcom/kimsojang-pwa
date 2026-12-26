@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.60';
+  var APP_VERSION = 'v0.1.61';
+  /* v0.1.61: 📊 월별 손익 카드 1장 통합 — v0.1.60 에서 새 카드(#pnlHistCard)를 넣으면서 기존 11월 단일 카드
+     (#profitCard 돌고래 · #gonjiamMonthlyPnlCard 곤지암)가 함께 보여 두 장으로 중복되던 것을 정리했다.
+     - 기존 두 카드는 hidden 유지, 손익·지출 탭의 월별 손익 요약은 📊 2026년 월별 손익 카드 한 장만 표시.
+     - 기존 11월 카드에만 있던 항목을 통합 카드로 흡수: 판매량·일평균 드럼·리터당 차익, 유종별 차익(fuels),
+       장려금 합계(곤지암), 돌고래 11월의 12월 예정지출(live.json monthlyPnL.pendingExpenses), 곤지암 지원장려금 표기.
+     - data/pnl_history_2026.json · data/live.json · Worker · KV 무수정. */
   /* v0.1.60: 📊 2026년 1~11월 월별 손익 추이 — data/pnl_history_2026.json (수급보고 주간 실적 일할·재고보정 + e-Biz 매입원장 + 오피넷 일별가)
      - 손익·지출 탭 최상단 카드: 2026년 1월~11월 월 선택(드롭다운·◀▶) + 월별 막대 추이 + 그 달 매출·매입원가·유류차익·카드수수료·지출 전 순이익(11월 돌고래는 최종 순이익)·판매장려금·전쟁지원금 표시
      - 산정 기준 배지: POS 정밀(돌고래 11월) / 수급 정밀(1~10월·곤지암 11월). ?mode=ops 운영자 화면에서는 숨김, 기존 data/live.json·monthlyPnL·Worker·KV는 건드리지 않는다. */
@@ -2297,7 +2303,9 @@
     if (isGonjiamStation()) {
       // v0.1.43: 곤지암 업장이 활성이면(gonjiam.html · 대표님 앱 스위처 · ?mode=s 스위처) 돌고래 POS 손익 대신 곤지암 손익 카드
       if (!isGonjiamOpsMode()) renderGonjiamPnl(store);
-      renderGonjiamMonthlyPnl(store);
+      // v0.1.61: 11월 단일 유류 손익 카드는 📊 2026년 월별 손익 카드(#pnlHistCard)로 통합 — 숨김 유지
+      var gmpCard = $('gonjiamMonthlyPnlCard');
+      if (gmpCard) gmpCard.hidden = true;
       return;
     }
     var list = monthlyListFor(store);
@@ -2543,11 +2551,12 @@
     if (isGonjiamMode()) return;
     var gon = currentStationId() === 'gonjiam';
     if (document.body) document.body.classList.toggle('station-gonjiam', gon);
-    // 대표님 앱·?mode=s 에서 보여 줄 곤지암 카드는 손익 탭의 두 카드뿐 (설치 안내·글자 크기 카드는 gonjiam 전용 그대로 숨김)
-    ['gonjiamMonthlyPnlCard', 'gonjiamPnlCard'].forEach(function (id) {
-      var el = $(id);
-      if (el) el.hidden = !gon;
-    });
+    // v0.1.61: 곤지암 11월 단일 유류 손익 카드(#gonjiamMonthlyPnlCard)는 📊 2026년 월별 손익 카드로 통합 — 항상 숨김
+    var gmp = $('gonjiamMonthlyPnlCard');
+    if (gmp) gmp.hidden = true;
+    // 대표님 앱·?mode=s 에서 보여 줄 곤지암 손익 카드는 간이 손익(#gonjiamPnlCard) 하나
+    var gpnl = $('gonjiamPnlCard');
+    if (gpnl) gpnl.hidden = !gon;
     var expFn = $('expenseFootnote');
     if (expFn) expFn.textContent = (gon || isSimpleView()) ? EXPENSE_FOOTNOTE_SIMPLE : EXPENSE_FOOTNOTE_FULL;
   }
@@ -2929,6 +2938,11 @@
     var list = pnlHistList();
     if (isGonjiamOpsMode() || !list.length) { card.hidden = true; return; }
     card.hidden = false;
+    var gonSt = isGonjiamStation();
+    var simple = isSimpleView();
+    /* v0.1.61: 안소현님 전용 보기(?mode=s 돌고래)에서는 예전 달별 손익 카드처럼 장려금·지원금 줄과 문구를 숨긴다.
+       곤지암 화면(gonjiam.html 도 viewMode='s')은 기존 곤지암 카드 관례대로 장려금을 그대로 보여 준다. */
+    var hideExtra = simple && !gonSt;
     var m = pickPnlHistMonth(list);
     var idx = list.indexOf(m);
     var sel = $('pnlHistSelect');
@@ -2980,6 +2994,14 @@
 
     var rows = '';
     rows += profitRow('매출 (VAT 포함)', fmt(m.revenue) + '원', '');
+    if (m.volume != null) {
+      rows += profitRow('판매량', fmt(m.volume) + ' L', '');
+      var pDays = Number(m.days) > 0 ? Number(m.days) : 30;
+      var avgL = Number(m.volume) / pDays;
+      var volNote = '일평균 ' + fmt1(avgL / LITERS_PER_DRUM) + ' 드럼 (' + fmt(avgL) + ' L/일)';
+      if (m.marginPerLiter != null) volNote += ' · 리터당 차익 ' + Number(m.marginPerLiter).toFixed(2) + '원';
+      rows += '<div class="pnl-note">' + esc(volNote) + '</div>';
+    }
     rows += profitRow('e‑Biz 매입 (VAT 포함)', fmt(m.purchaseAmt) + '원', '');
     rows += profitRow('재고보정', fmtSigned(m.stockAdj) + '원', (Number(m.stockAdj) || 0) >= 0 ? 'pos' : 'neg', 'sub');
     rows += profitRow('재고보정 원가', fmt(m.costAdjusted) + '원', '', 'sub');
@@ -2987,19 +3009,75 @@
     rows += profitRow('카드수수료 (' + esc(m.cardFeeNote || '1.5%') + ')', '−' + fmt(m.cardFee) + '원', 'neg');
     rows += profitRow('지출 전 순이익 (VAT 포함)', fmtSigned(m.netBeforeFixedVat) + '원', (Number(m.netBeforeFixedVat) || 0) >= 0 ? 'pos' : 'neg', 'sub');
     rows += profitRow('지출 전 순이익 (공급가 ÷1.1)', fmtSigned(m.netBeforeFixed) + '원', (Number(m.netBeforeFixed) || 0) >= 0 ? 'pos' : 'neg', 'sub');
-    if (m.incentive) rows += profitRow('판매장려금 (별도)', '+' + fmt(m.incentive) + '원', 'pos');
-    if (m.warSupport) rows += profitRow('전쟁지원금 (별도)', '+' + fmt(m.warSupport) + '원', 'pos');
+    /* v0.1.61: 돌고래 11월 최종 순이익은 판매장려금을 포함해 계산된 값(지출 전 순이익 − 고정지출)이라 라벨을 정확히 표시 */
+    if (m.incentive && !hideExtra) rows += profitRow('판매장려금' + (m.finalNetProfit != null ? ' (순이익에 포함)' : ' (별도)'), '+' + fmt(m.incentive) + '원', 'pos');
+    if (m.incentiveTotal != null && !hideExtra) rows += profitRow('장려금 합계 (별도)', '+' + fmt(m.incentiveTotal) + '원', 'pos', 'sub');
+    if (m.warSupport && !hideExtra) rows += profitRow((gonSt ? '지원장려금' : '전쟁지원금') + ' (별도)', '+' + fmt(m.warSupport) + '원', 'pos');
     if (m.finalNetProfit != null) {
       rows += profitRow('월 고정지출', '−' + fmt(m.fixedCosts || 0) + '원', 'neg', 'sub');
       rows += profitRow('월 최종 순이익', (Number(m.finalNetProfit) < 0 ? '−' : '+') + fmt(Math.abs(Number(m.finalNetProfit))) + '원', Number(m.finalNetProfit) >= 0 ? 'pos' : 'neg', 'total');
     }
     if ($('pnlHistRows')) $('pnlHistRows').innerHTML = rows;
 
+    /* v0.1.61: 유종별 차익 — 기존 곤지암 11월 카드·돌고래 1~10월 수급보고 정밀의 유종별 내역을 통합 카드 안에 표시 */
+    var fWrap = $('pnlHistFuelsWrap'), fEl = $('pnlHistFuels');
+    if (fWrap && fEl) {
+      var fuels = Array.isArray(m.fuels) ? m.fuels : [];
+      if (fuels.length) {
+        fEl.innerHTML = fuels.map(function (f) {
+          var fu = FUELS[f.fuel] || FUELS.diesel;
+          var amt = Number(f.margin) || 0;
+          var fname = shortFuelLabel(f.label || fu.label);
+          var fsub = f.perLiter != null
+            ? ('판매 ' + fmt(f.volume) + ' L · ' + Number(f.perLiter).toFixed(2) + '원/L')
+            : (fmt(f.volume) + ' L');
+          return '<div class="gmp-fuel">' +
+            '<div class="gmp-fuel-top">' +
+              '<span class="gmp-fuel-name"><span class="fuel-dot ' + fu.className + '"></span>' + esc(fname) + '</span>' +
+              '<strong class="gmp-fuel-margin ' + (amt >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(amt) + '원</strong>' +
+            '</div>' +
+            '<div class="gmp-fuel-sub">' + esc(fsub) + '</div>' +
+          '</div>';
+        }).join('');
+        fWrap.hidden = false;
+      } else {
+        fEl.innerHTML = '';
+        fWrap.hidden = true;
+      }
+    }
+
+    /* v0.1.61: 돌고래 11월을 볼 때 다음 달(12월)에 이미 잡힌 예정지출을 통합 카드 안에 함께 보여 준다 (기존 12월 월별 손익 카드 내용) */
+    var pendEl = $('pnlHistPending');
+    if (pendEl) {
+      var nextM = null;
+      if (!gonSt && idx === list.length - 1) {
+        var mp = monthlyListFor(activeStore());
+        for (var pi = 0; pi < mp.length; pi++) {
+          if (String(mp[pi].key) > String(m.key) && mp[pi].pendingExpenses && mp[pi].pendingExpenses.length) { nextM = mp[pi]; break; }
+        }
+      }
+      if (nextM) {
+        var pmon = Number(String(nextM.key).slice(5)) || 0;
+        var phtml = '<div class="pnl-hist-pending-title">' + pmon + '월 예정지출</div>';
+        nextM.pendingExpenses.forEach(function (pe) {
+          phtml += '<div class="pnl-hist-pending-row"><span>' + esc(pe.name) + '</span><strong>−' + fmt(pe.amount) + '원</strong></div>';
+          if (pe.note) phtml += '<div class="pnl-hist-pending-note">' + esc(simple ? simpleViewText(pe.note) : pe.note) + '</div>';
+        });
+        pendEl.innerHTML = phtml;
+        pendEl.hidden = false;
+      } else {
+        pendEl.innerHTML = '';
+        pendEl.hidden = true;
+      }
+    }
+
     var notes = [];
-    if (m.incentiveNote && m.incentive) notes.push('판매장려금: ' + m.incentiveNote);
-    if (m.warNote && m.warSupport) notes.push('전쟁지원금: ' + m.warNote);
+    if (!hideExtra && m.incentiveNote && m.incentive) notes.push('판매장려금: ' + m.incentiveNote);
+    if (!hideExtra && m.warNote && m.warSupport) notes.push((gonSt ? '지원장려금: ' : '전쟁지원금: ') + m.warNote);
     if (m.footnote) notes.push(m.footnote);
-    if ($('pnlHistNote')) $('pnlHistNote').textContent = notes.join(' · ');
+    var noteStr = notes.join(' · ');
+    if (hideExtra) noteStr = simpleViewText(noteStr);
+    if ($('pnlHistNote')) $('pnlHistNote').textContent = noteStr;
   }
 
   function setPnlHistMonth(key) {

@@ -1,10 +1,10 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.60 (2026-12-26 2026년 1~11월 월별 손익 추이 카드 — data/pnl_history_2026.json) */
+   캐시 v0.1.61 (2026-12-26 월별 손익 카드 1장 통합 — 기존 11월 단일 손익 카드 숨김 · 유종별 차익·12월 예정지출 흡수) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.60';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.61';
 var APP_SHELL = [
   './',
   './index.html',
@@ -17,8 +17,8 @@ var APP_SHELL = [
   './wallet.html',
   './wallet.js?v=1',
   './qrcode.js?v=1',
-  './styles.css?v=56',
-  './app.js?v=73',
+  './styles.css?v=57',
+  './app.js?v=74',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
