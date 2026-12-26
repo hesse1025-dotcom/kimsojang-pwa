@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.50';
+  var APP_VERSION = 'v0.1.51';
+  /* v0.1.51: 🔔 푸시 알림 개방 — 설정 탭 제목을 `푸시 알림`으로 통일하고, 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도
+     알림 켜기·테스트 알림을 쓸 수 있게 열었다. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로
+     지점 태그를 붙여 저장(돌고래 화면·index.html 지점 스위처는 'dolgorae' 유지). 테스트 알림은 `POST /api/push/test { endpoint }`로
+     이 기기(구독 endpoint) 한 대에만 발송. 권한 안내는 iOS(`아이폰 설정 → …`)와 안드로이드·기타(`브라우저 설정 → 사이트 알림`)로 분기. */
   /* v0.1.50: 🎨 새 앱 아이콘 A안 교체 — S-OIL 그린 작업복 + 크림 옐로우 배경 아이콘(icon-512·192·apple-touch-icon·favicon-32·
      icon-maskable-512·192)과 헤더 원형 골드링 아바타(header-avatar)를 모두 새 캐릭터로 바꿨다.
      남은 옛 '피클' 문구 2곳(설정 탭 자동화 연동 안내 · 주문 확인 모달 #ocHint)을 '김소장 AI'로 통일. */
@@ -3441,9 +3445,9 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* iOS Web Push 알림 UI                                                */
+  /* Web Push 알림 UI (v0.1.51: 아이폰·안드로이드 공통 · 지점별 구독)       */
   /* ------------------------------------------------------------------ */
-  var pushState = { supported: false, standalone: false, ios: false, subscribed: false, reg: null, permission: 'default' };
+  var pushState = { supported: false, standalone: false, ios: false, subscribed: false, reg: null, permission: 'default', endpoint: '' };
 
   function isIOSDevice() {
     var ua = navigator.userAgent || '';
@@ -3463,6 +3467,15 @@
     return out;
   }
 
+  /* v0.1.51: 구독 지점 — 곤지암 전용 진입(gonjiam.html · ?station=gonjiam)만 'gonjiam',
+     index.html의 돌고래↔곤지암 스위처로 곤지암을 볼 때는 돌고래 구독('dolgorae') 유지. */
+  function pushStation() { return isGonjiamMode() ? 'gonjiam' : 'dolgorae'; }
+  function pushAppName() { return isGonjiamMode() ? '김소장 AI 곤지암' : '김소장 AI'; }
+  var PUSH_HINT_TEXT = '주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.';
+  function pushDefaultHintHtml() {
+    return '홈 화면에 추가한 ' + pushAppName() + ' 앱에서 <strong>알림 켜기</strong>를 누르면 ' + PUSH_HINT_TEXT;
+  }
+
   function updatePushUI() {
     var status = $('pushStatus');
     var tag = $('pushTag');
@@ -3472,6 +3485,7 @@
     if (!status || !tag || !btn || !testBtn) return;
     btn.disabled = true;
     testBtn.disabled = true;
+    if (hint) hint.innerHTML = pushDefaultHintHtml();
     if (!pushState.supported) {
       status.textContent = '이 브라우저는 푸시 알림을 지원하지 않아요';
       tag.textContent = '미지원';
@@ -3482,7 +3496,7 @@
       status.textContent = '공유 → 홈 화면에 추가 후 열어 주세요';
       tag.textContent = '홈 화면 필요';
       tag.className = 'tag tag-warn';
-      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있어요. 사파리 공유 버튼 → 홈 화면에 추가 후 김소장 AI 아이콘으로 열어 주세요.';
+      if (hint) hint.textContent = '아이폰은 홈 화면에 추가한 앱에서만 푸시 알림을 받을 수 있어요. 사파리 공유 버튼 → 홈 화면에 추가 후 ' + pushAppName() + ' 아이콘으로 열어 주세요.';
       return;
     }
     if (!pushState.reg) {
@@ -3492,35 +3506,40 @@
       return;
     }
     if (pushState.subscribed) {
-      status.textContent = '알림이 켜져 있어요 · 주문 확인과 입금 경고를 받아요';
+      status.textContent = '알림이 켜져 있어요 · 주문·입금·유가·수급보고·답변 알림을 받아요';
       tag.textContent = '켜짐';
       tag.className = 'tag tag-ok';
       btn.textContent = '알림 끄기';
       btn.className = 'btn btn-secondary';
       btn.disabled = false;
     } else if (pushState.permission === 'denied') {
-      status.textContent = '알림 권한이 꺼져 있어요 · 아이폰 설정 → 김소장 AI → 알림에서 켜 주세요';
+      status.textContent = pushState.ios
+        ? '알림 권한이 꺼져 있어요 · 아이폰 설정 → ' + pushAppName() + ' → 알림에서 켜 주세요'
+        : '알림 권한이 꺼져 있어요 · 브라우저 설정 → 사이트 알림에서 켜 주세요';
       tag.textContent = '권한 꺼짐';
       tag.className = 'tag tag-bad';
       btn.textContent = '알림 켜기';
       btn.className = 'btn btn-primary';
     } else {
-      status.textContent = '알림을 켜면 주문 확인·입금 경고를 받아요';
+      status.textContent = '알림을 켜면 주문·입금·유가·수급보고·답변 알림을 받아요';
       tag.textContent = '꺼짐';
       tag.className = 'tag tag-neutral';
       btn.textContent = '알림 켜기';
       btn.className = 'btn btn-primary';
       btn.disabled = false;
     }
-    testBtn.disabled = !(pushState.permission === 'granted');
+    testBtn.disabled = !(pushState.permission === 'granted' && pushState.subscribed);
   }
 
+  /* v0.1.51: 구독을 지점 태그와 함께 Worker에 저장 — POST /api/push/subscribe { station, subscription } */
   function registerSubscription(sub) {
     var body = sub && sub.toJSON ? sub.toJSON() : sub;
-    return apiFetch('/api/subscribe', {
+    var endpoint = (body && body.endpoint) || (sub && sub.endpoint) || '';
+    if (endpoint) pushState.endpoint = endpoint;
+    return apiFetch('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subscription: body })
+      body: JSON.stringify({ station: pushStation(), subscription: body })
     });
   }
 
@@ -3558,7 +3577,8 @@
         if (!sub) return null;
         var endpoint = sub.endpoint;
         return sub.unsubscribe().then(function () {
-          return apiFetch('/api/unsubscribe', {
+          pushState.endpoint = '';
+          return apiFetch('/api/push/unsubscribe', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ endpoint: endpoint })
@@ -3597,28 +3617,32 @@
     });
   }
 
+  /* v0.1.51: 테스트 알림은 이 기기의 구독 endpoint 한 대에만 Worker가 보낸다(다른 가족 폰이 울리지 않게). */
   function onPushTestClick() {
-    if (!('Notification' in window) || Notification.permission !== 'granted') {
+    if (!pushState.subscribed || !pushState.endpoint) {
       toast('먼저 알림을 켜 주세요');
       return;
     }
-    var opts = {
-      body: '알림이 정상적으로 도착해요. 주문 확인·입금 경고를 여기로 보내드릴게요.',
-      icon: new URL('icons/icon-192.png', location.href).href,
-      badge: new URL('icons/favicon-32.png', location.href).href,
-      tag: 'kimsojang-test',
-      data: { url: './?action=order-confirm' }
-    };
-    if (pushState.reg && pushState.reg.showNotification) {
-      pushState.reg.showNotification('김소장 AI 테스트 알림', opts).then(function () {
-        toast('테스트 알림을 보냈어요');
-      }).catch(function () {
+    var testBtn = $('pushTestBtn');
+    if (testBtn) testBtn.disabled = true;
+    apiFetch('/api/push/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: pushState.endpoint })
+    }).then(function (data) {
+      if (testBtn) testBtn.disabled = false;
+      if (data && data.ok) {
+        toast('테스트 알림을 보냈어요 · 잠시 후 도착해요');
+      } else if (data && data.error === 'not_subscribed') {
+        toast('알림을 다시 켜 주세요');
+        initPush();
+      } else {
         toast('테스트 알림을 보내지 못했어요');
-      });
-    } else {
-      new Notification('김소장 AI 테스트 알림', opts);
-      toast('테스트 알림을 보냈어요');
-    }
+      }
+    }).catch(function () {
+      if (testBtn) testBtn.disabled = false;
+      toast('테스트 알림을 보내지 못했어요. 인터넷 연결을 확인해 주세요');
+    });
   }
 
   // 배너 · 팝업 · 알림 버튼 이벤트
@@ -4524,11 +4548,8 @@
   }
 
   function applyGonjiamUi() {
-    // 설정 탭: 아이폰 푸시 알림은 곤지암 전용 준비 중 안내 (돌고래 Worker 푸시 구독 금지)
-    var status = $('pushStatus'), tag = $('pushTag'), hint = $('pushHint');
-    if (status) status.textContent = '곤지암 전용 푸시 알림은 준비 중이에요';
-    if (tag) { tag.textContent = '준비 중'; tag.className = 'tag tag-neutral'; }
-    if (hint) hint.textContent = '지금은 앱을 열 때마다 최신 재고와 주변 유가를 자동으로 불러와요. 알림 기능은 다음 업데이트에서 열려요.';
+    // v0.1.51: 곤지암 전용 진입에서도 푸시 알림을 그대로 쓴다(구독 station 'gonjiam').
+    //   푸시 카드 문구·버튼 활성화는 updatePushUI()가 담당하고, 여기서는 더 이상 막지 않는다.
     var resetBtn = $('resetDataBtn');
     if (resetBtn) resetBtn.textContent = '이 기기 데이터 초기화';
     var sw = document.querySelector('#storeBanner .store-switch');
@@ -5633,9 +5654,8 @@
   }, 10000);
   if (isGonjiamMode()) {
     initGonjiamTutorial();
-  } else {
-    initPush();
   }
+  initPush();   // v0.1.51: 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도 푸시 알림을 켠다
 
   // 마지막으로 보던 탭 복원 (푸시 알림의 ?tab=voucher 딥링크 우선, 예전 ?tab=rules는 설정 탭으로)
   try {

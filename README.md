@@ -92,7 +92,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **일일 판매량 드럼 기준 표시 (v0.1.18)**: `data/live.json`의 원본 데이터(L 정수)와 계산은 그대로 두고 화면 표시만 **드럼수 우선 · 리터 보조**로 바꿨습니다(1드럼 = 200L). 히어로 `181.6 드럼` / 아래 `36,328 L`, 7일 평균 대비 `−14.5 드럼`·`−7.4%`, 3칸 통계(`7일 누적 1,373.1 드럼`·`7일 일평균 196.2 드럼`·`최고 판매일 255.4 드럼`), 범례 `7일 일평균 196.2 드럼`, 막대 위 수치 드럼 소수 1자리(`194.1`, `1.0` 등), 일자별 목록 헤더 `판매량 (드럼)`·각 행 `181.6 드럼`+`36,328 L`·평균 대비 `−14.5 드럼`/`−7.4%`로 표시합니다. 유종 필터를 바꾸면 모든 값이 드럼 기준으로 즉시 다시 계산됩니다.
 
 - **백엔드**: Cloudflare Worker `https://kimsojang-api.hesse1025.workers.dev` (KV `KIMSOJANG_KV`). 이 저장소에는 Worker URL과 VAPID **공개키**만 들어 있고, 관리자 시크릿·VAPID 개인키는 Worker Secret에만 보관합니다.
-- **아이폰 푸시 알림**: 설정 탭 첫 번째 `아이폰 푸시 알림` 카드에서 `알림 켜기` → iOS 권한 허용 → `pushManager.subscribe` → `POST /api/subscribe`. 홈 화면에 추가한 PWA에서 열어야 하며, 일반 사파리 탭에서는 `공유 → 홈 화면에 추가 후 열어 주세요` 안내가 표시됩니다. `테스트 알림 보내기`로 로컬 알림을 확인할 수 있습니다.
+- **푸시 알림 (v0.1.51부터 제목 `푸시 알림` — 아이폰·안드로이드 공통)**: 설정 탭 첫 번째 `🔔 푸시 알림` 카드에서 `알림 켜기` → 권한 허용 → `pushManager.subscribe` → `POST /api/push/subscribe` (`{ station: 'gonjiam' | 'dolgorae', subscription }` — gonjiam.html·?mode=ops 는 `gonjiam`, index.html 은 `dolgorae`). 아이폰은 홈 화면에 추가한 PWA에서 열어야 하며 일반 사파리 탭에서는 `공유 → 홈 화면에 추가 후 열어 주세요` 안내가 표시됩니다. `테스트 알림 보내기`는 `POST /api/push/test { endpoint }`로 이 기기 한 대에만 서버 푸시를 보냅니다.
 - **미입금 경고 배너**: 돌고래주유소 필요 입금액(`채권잔액 + max(0, 출하대기 − 여신한도)`)이 0원보다 크거나 서버 `unpaidAlert`가 활성이면 상단에 빨간 배너 `입금 필요: XX,XXX,XXX원 · 18:00 전`을 표시하고, 누르면 주문·입금 탭 요금 계산기로 이동합니다.
 - **주문 확인·수정 팝업**: `?action=order-confirm` 파라미터나 상단 `오늘 주문 확인 대기` 배너를 누르면 열립니다. 입고 예정일·현재 재고 요약·유종별 체크박스와 수량(28,000L / 20,000L / 직접 입력)·입금액 요약을 보여주고, 하단 좌우 2칸 버튼 **`보류`** / **`주문하기`**(아이콘 없음)로 `POST /api/order-decision`에 결정을 보냅니다.
 - **주문 후 필요 입금액 계산 (v0.1.16)**: 팝업의 `필요 입금액(주문 후)`은 선택한 유종·수량의 **신규 주문 합계**를 그대로 보여주던 오류를 고쳐 **`채권잔액 + max(0, (출하대기주문 + 신규 주문 합계) − 여신한도)`**로 계산합니다. 위 줄에 `신규 주문 합계`, 아래 작은 글씨에 `채권잔액 · 출하대기 · 신규 주문 − 여신한도` 산출 근거를 함께 표시하고, 체크·수량을 바꿀 때마다 실시간 다시 계산합니다. 여신 한도가 아직 0이거나 단가가 없는 유종은 서버 `expectedDeposit`으로 폴백합니다.
@@ -109,6 +109,17 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.51 업데이트 (2026-12-26) — 🔔 푸시 알림 개방 (제목 통일 · 곤지암 지점 구독/발송 · 안드로이드 안내)
+
+- **제목·문구 통일**: 설정 탭 카드 제목 `아이폰 푸시 알림` → **`푸시 알림`**. `#pushHint`는 지점별로 — 곤지암 `홈 화면에 추가한 김소장 AI 곤지암 앱에서 알림 켜기를 누르면 주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.`, 돌고래 `홈 화면에 추가한 김소장 AI 앱에서 알림 켜기를 누르면 주문·미입금·유가 변동·수급보고·업무지시 답변 알림을 모두 받을 수 있어요.`
+- **곤지암 푸시 알림 개방**: `applyGonjiamUi()`의 `곤지암 전용 푸시 알림은 준비 중이에요` 비활성화 제거 — `gonjiam.html` · `?mode=ops` · `?mode=ops&u=dad` 에서도 `initPush()` 실행. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로 저장(`isGonjiamMode()` 기준 — index.html의 돌고래↔곤지암 스위처는 `dolgorae` 유지). 알림 끄기는 `POST /api/push/unsubscribe`.
+- **권한 안내 문구 분기**: iOS(`아이폰 설정 → 김소장 AI(곤지암) → 알림에서 켜 주세요`) / 안드로이드·기타(`브라우저 설정 → 사이트 알림에서 켜 주세요`). 상태 문구는 `알림이 켜져 있어요 · 주문·입금·유가·수급보고·답변 알림을 받아요` 등 5종 알림 기준으로 통일.
+- **테스트 알림**: `POST /api/push/test { endpoint }` — 이 기기의 구독 endpoint 한 대에만 서버 푸시(다른 가족 폰이 울리지 않음). 구독 전에는 버튼 비활성, 미등록 endpoint는 404.
+- **Worker (v: 7)**: `push:subs` 레코드에 `station` 태그 저장(구버전 레코드는 `dolgorae`로 취급) · `POST /api/admin/push` `station` 지정 시 그 지점만, 생략/`all`이면 전체 구독자 · `POST /api/admin/chat-reply`는 해당 대화 지점 구독자에게만 · `GET /api/admin/subscriptions`에 `byStation`·`station` 추가.
+- **manual.html**: `설정 → 🔔 푸시 알림 켜기` 안내 블록과 `푸시 알림이 안 와요` FAQ 추가.
+- **캐시**: `APP_VERSION = 'v0.1.51'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.51'`, `styles.css?v=51` · `app.js?v=62`.
+- **무변경**: `data/live.json` · `scheduled-actions` · manifest.
 
 ### v0.1.50 업데이트 (2026-12-26) — 🎨 새 앱 아이콘 A안 (S-OIL 그린 작업복 + 크림 옐로우 배경) · 헤더 아바타 교체
 
@@ -414,11 +425,12 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | GET | `/api/health` | 상태 확인 |
 | GET | `/api/state` | `pendingOrder`·`unpaidAlert`·`reportNotice` (없으면 `null`)·`reportHistory` (최신순 최대 20주 배열) |
 | GET | `/api/report-history` | **공개(v0.1.35)**: 주간 수급보고 이력 배열(`reportHistory`) |
-| POST | `/api/subscribe` / `/api/unsubscribe` | Web Push 구독 등록·해제 |
+| POST | `/api/push/subscribe` / `/api/push/unsubscribe` | **v0.1.51**: Web Push 구독 등록(`{station?: 'dolgorae'|'gonjiam', subscription}`)·해제. 구버전 `/api/subscribe`·`/api/unsubscribe` 도 같은 처리를 한다(별칭) |
+| POST | `/api/push/test` | **v0.1.51**: `{endpoint}` — 등록된 그 기기 한 대에만 테스트 알림 발송(미등록 404 `not_subscribed`) |
 | POST | `/api/order-decision` | `approved`(주문하기) / `held`(보류) 저장 |
 | POST | `/api/admin/set-order`, `/api/admin/set-alert`, `/api/admin/set-report-notice` | 관리자: 주문안·미입금 경고·주간 수급보고 완료 팝업 설정 (`Authorization: Bearer <ADMIN_SECRET>`) |
 | GET | `/api/admin/decision` | 관리자: 사용자 결정 조회 |
-| POST | `/api/admin/push` | 관리자: Web Push 발송 (VAPID ES256 + RFC 8291 aes128gcm) |
+| POST | `/api/admin/push` | 관리자: Web Push 발송 (VAPID ES256 + RFC 8291 aes128gcm). **v0.1.51**: `station` 지정 시 그 지점 구독자만, 생략/`all`이면 전체(돌고래+곤지암). `dryRun:true`면 발송 없이 대상 미리보기 |
 | GET | `/api/voucher/staff` | 직원 이름 + `pinSet` 여부만 (공개) |
 | GET | `/api/voucher/public/:code` | **공개(v0.1.26)**: 손님 쿠폰 페이지용 — 6자리 숫자 코드만, `code`·`fuel`·`amount`·`status`·`issuedAt`·`usedAt`·`cancelledAt` 공개 필드만 반환. IP/코드 5분 20회 오조회 429 |
 | GET | `/api/voucher/batch/:batchId` | **공개(v0.1.28)**: 묶음 지갑(`wallet.html?batch=`)용 — `vouchers[{code,amount,status,issuedAt,usedAt,cancelledAt}]` + `summary` + `batchId`. 직원·승인번호·전화번호 미포함. IP/배치 5분 20회 오조회 429 |
