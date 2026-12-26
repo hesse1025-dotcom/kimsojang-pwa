@@ -110,6 +110,19 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.59 업데이트 (2026-12-26) — ⚡ 하이레벨 재고·금일 판매량 10분 자동 조회 (Worker v9)
+
+- **`kimsojang-api` Worker v9**: Cron Trigger `*/10 * * * *` 추가 — 10분마다 하이레벨(탱크몬)에서 돌고래주유소(`gasStation=50`)·곤지암셀프(`gasStation=45`) 7개 탱크 현재 잔량과 `/api/v1.0/tanks/history/{stationId}/{1~7}/?limit=30` 시간별 기록을 조회해 KV `hilevel:latest` 에 저장한다(기존 오피넷 크론 `0 * * * *` 은 그대로).
+  - `GET /api/hilevel/latest` — 공개 조회(CORS 허용). `POST /api/admin/hilevel/sync` — 즉시 동기화(`ADMIN_SECRET` Bearer). `/api/health` `v: 9`.
+  - 곤지암 `T5` 통신 간헐 0 L 방어 — 직전 정상값(`hilevel:lastNormal:gonjiam:T5`)으로 보정하고 `alerts` 에 표시.
+  - `intradaySales` — 곤지암 `13:0x` · 돌고래 `14:0x` KST 마감 스냅샷 기준 누적 순출고(현재가 마감보다 500 L 넘게 많으면 입고 가능성 → `deliveryAdjusted:true`·해당 탱크 0 처리, 음수 0).
+  - `alerts` — 수분감지(`water_exist > 0`), `remain_liter === 0`·센서 상태이상 자동 생성.
+- **앱**: `data/live.json` 로드 후 `GET https://kimsojang-api.hesse1025.workers.dev/api/hilevel/latest` 를 병렬(돌고래)/이어서(곤지암) 호출 — 응답의 `dolgorae.syncedAt` / `gonjiam.syncedAt` 이 live.json 보다 **더 최신일 때만** `updated` · `tanks`(vol만) · `intradaySales` · `alerts` 만 덮어쓴다. `orders` · `dailySalesHistory` · `dailyAvg` · `prices` · `marketSignal` · `netProfit` · `reportHistory` 등 다른 필드는 건드리지 않는다(곤지암 `manualAt` 수동 입력 재고는 유지). 화면이 보일 때 10분마다 자동으로 한 번 더 동기화한다.
+- **문구 정리**: 구 주기 문구(`하루 9회`·`하루 5회`·`07·11·14·18·22시`) 잔존 0건 확인(v0.1.58 삭제 이후) — 새로 넣지 않았다. 2글자 유종(`경유·무연·고급·등유`) 유지.
+- **캐시**: `APP_VERSION = 'v0.1.59'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.59'`, `app.js?v=71` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `styles.css?v=55` 그대로.
+- **검증**: QuickJS 문법 검사 + `applyHilevelLatest` 단위 테스트(최신일 때만 덮어쓰기 · vol만 갱신 · 다른 필드 무변경 · 곤지암 manualAt 보존) + 실배포본 390×844 스크린샷(`downloads/kimsojang_v0159_*`).
+- **무변경**: `data/live.json` · manifest · `scheduled-actions`.
+
 ### v0.1.58 업데이트 (2026-12-26) — 🧽 오피넷 주변 유가 주소 부제 삭제 + `무연` 표기 확인
 
 - **오피넷 주변 유가 카드 부제(주유소·주소 줄) 제거** — `곤지암Self주유소 · 경기 광주시 곤지암읍 광여로 100` / 돌고래 주유소 주소 줄을 `index.html` · `gonjiam.html` 에서 삭제하고, `renderPrices()` 는 `priceStation` 요소가 남아 있어도 조용히 정리(null 안전)하도록 변경. 카드 제목 `오피넷 주변 유가` · 우측 `12/25 09:31 · 원/L` · 표만 남는다.
