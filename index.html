@@ -50,7 +50,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -215,8 +215,8 @@
             </div>
             <div id="priceRows"></div>
           </div>
-          <!-- v0.1.62: 💡 오늘의 가격 제안 다시 보기 (돌고래 업장 + 대표님 전체 보기에서만 표시) -->
-          <button class="price-advice-open dolgorae-only" type="button" id="priceAdviceOpenBtn" hidden>
+          <!-- v0.1.63: 💡 오늘의 가격 제안 다시 보기 (전체 공개 · 현재 지점 것) -->
+          <button class="price-advice-open" type="button" id="priceAdviceOpenBtn" hidden>
             <span class="pa-open-icon" aria-hidden="true">💡</span>
             <span class="pa-open-label">오늘의 가격 제안 보기</span>
             <span class="pa-open-date" id="paEntryDate"></span>
@@ -1090,8 +1090,8 @@
     </div>
   </div>
 
-  <!-- ===== 모달: 💡 오늘의 가격 제안 (v0.1.62 — 돌고래 업장 · 대표님 전체 보기 전용 · 하루 1번 자동) ===== -->
-  <div class="modal-backdrop dolgorae-only" id="priceAdviceModal" role="dialog" aria-modal="true" aria-labelledby="paTitle" hidden>
+  <!-- ===== 모달: 💡 오늘의 가격 제안 (v0.1.63 — 전체 공개 · 지점별 · 한 줄 가격 + 2~3줄 핵심 팩트 · 하루 1번 자동) ===== -->
+  <div class="modal-backdrop" id="priceAdviceModal" role="dialog" aria-modal="true" aria-labelledby="paTitle" hidden>
     <div class="sheet price-advice-sheet">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head pa-head">
@@ -1100,10 +1100,9 @@
         <button class="icon-btn" type="button" data-close="priceAdviceModal" aria-label="닫기">✕</button>
       </div>
       <p class="pa-headline" id="paHeadline">—</p>
-      <p class="pa-summary" id="paSummary" hidden></p>
       <div class="pa-fuels" id="paFuels"></div>
+      <ul class="pa-facts" id="paFacts" hidden></ul>
       <div class="pa-info" id="paInfo" hidden></div>
-      <p class="pa-reason" id="paReason" hidden></p>
       <p class="pa-updated" id="paUpdated" hidden></p>
       <button class="btn btn-primary pa-confirm-btn" type="button" id="paConfirmBtn" data-close="priceAdviceModal">확인</button>
     </div>
@@ -1231,6 +1230,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=75" defer></script>
+  <script src="app.js?v=76" defer></script>
 </body>
 </html>
