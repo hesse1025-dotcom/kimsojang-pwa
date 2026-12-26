@@ -51,7 +51,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=58">
+  <link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -210,6 +210,13 @@
             </div>
             <div id="priceRows"></div>
           </div>
+          <!-- v0.1.63: 💡 오늘의 가격 제안 다시 보기 (전체 공개 · 곤지암 제안) -->
+          <button class="price-advice-open" type="button" id="priceAdviceOpenBtn" hidden>
+            <span class="pa-open-icon" aria-hidden="true">💡</span>
+            <span class="pa-open-label">오늘의 가격 제안 보기</span>
+            <span class="pa-open-date" id="paEntryDate"></span>
+            <span class="pa-open-go" aria-hidden="true">›</span>
+          </button>
         </div>
 
         <!-- v0.1.37: 🌍 국제유가 · 가격 신호 카드 (data/live.json 최상위 marketSignal · 없으면 숨김) -->
@@ -1078,6 +1085,24 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 💡 오늘의 가격 제안 (v0.1.63 — 전체 공개 · 곤지암 지점 · 한 줄 가격 + 2~3줄 핵심 팩트 · 하루 1번 자동) ===== -->
+  <div class="modal-backdrop" id="priceAdviceModal" role="dialog" aria-modal="true" aria-labelledby="paTitle" hidden>
+    <div class="sheet price-advice-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head pa-head">
+        <h2 id="paTitle"><span aria-hidden="true">💡</span> 오늘의 가격 제안</h2>
+        <span class="pa-date" id="paDate">—</span>
+        <button class="icon-btn" type="button" data-close="priceAdviceModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="pa-headline" id="paHeadline">—</p>
+      <div class="pa-fuels" id="paFuels"></div>
+      <ul class="pa-facts" id="paFacts" hidden></ul>
+      <div class="pa-info" id="paInfo" hidden></div>
+      <p class="pa-updated" id="paUpdated" hidden></p>
+      <button class="btn btn-primary pa-confirm-btn" type="button" id="paConfirmBtn" data-close="priceAdviceModal">확인</button>
+    </div>
+  </div>
+
   <!-- ===== 모달: 주간 수급보고 이력 (현황 탭 '지난 보고 보기 ›' · v0.1.35) ===== -->
   <div class="modal-backdrop" id="reportHistoryModal" role="dialog" aria-modal="true" aria-labelledby="reportHistoryTitle" hidden>
     <div class="sheet report-history-sheet">
@@ -1201,6 +1226,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=75" defer></script>
+  <script src="app.js?v=76" defer></script>
 </body>
 </html>

@@ -10,13 +10,15 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.62';
-  /* v0.1.62: 💡 오늘의 가격 제안 팝업 — 돌고래주유소 전용 · 하루 1번 자동 표시
-     - data/live.json dolgorae.priceAdvice(매일 09:12 유가 모니터링이 갱신)를 읽어 날짜(priceAdvice.date)가 바뀌면
-       앱 진입 시 모달 팝업(#priceAdviceModal)을 한 번 띄운다. 닫으면 localStorage 'ksj_price_advice_seen_date'에 오늘 날짜 기록.
-     - 표시 대상: 돌고래 업장 + 대표님 전체 보기(!isSimpleView)만 — 곤지암(gonjiam.html·스위처)·?mode=ops·?mode=s 에서는 표시하지 않는다.
-     - 팝업 내용: 한 줄 결론(headline) + 요약(summary) · 무연/경유 2칸 비교(현재가 → 제안가 · ±5원 단위 배지 · 카드수수료 후 순마진)
-       · 경쟁사(탄벌·행정타운) 현재가 · 사입가 · 근거(reason) · 확인/닫기 버튼(닫을 때 오늘 날짜 저장).
+  var APP_VERSION = 'v0.1.63';
+  /* v0.1.63: 💡 오늘의 가격 제안 팝업 — 한 줄 가격 + 2~3줄 핵심 팩트 · 돌고래/곤지암 분리 · 전체 공개
+     - data/live.json dolgorae.priceAdvice / gonjiam.priceAdvice (매일 09:12 유가 모니터링이 갱신)를 읽어
+       지금 보고 있는 지점의 제안을 날짜(priceAdvice.date)가 바뀌면 앱 진입 시 모달 팝업(#priceAdviceModal)으로 한 번 띄운다.
+     - 표시 대상: 전체 공개 — 대표님 · ?mode=s(안소현님) · gonjiam.html(어머님) · ?mode=ops(아버님·주시현님).
+       돌고래 업장이면 dolgorae.priceAdvice, 곤지암 업장이면 gonjiam.priceAdvice 를 보여 준다.
+     - 닫으면 지점별 localStorage 'ksj_price_advice_seen_date_dolgorae' / 'ksj_price_advice_seen_date_gonjiam' 에 오늘 날짜 기록.
+     - 팝업 내용: 한 줄 결론(headline) · 무연/경유 한 줄 가격 카드(현재가 → 제안가 · 유지/인상 +10원/인하 −5원 배지)
+       · 2~3줄 핵심 팩트(facts) · 경쟁사/사입가 · 기준 시각 · 확인 버튼. 공식·수수료율·긴 문단은 표시하지 않는다.
      - 현황 탭 '오피넷 주변 유가' 카드 아래 '💡 오늘의 가격 제안 보기' 버튼으로 언제든 다시 열어 본다.
      - data/live.json 의 다른 필드 · Worker · KV 무수정. */
   /* v0.1.61: 📊 월별 손익 카드 1장 통합 — v0.1.60 에서 새 카드(#pnlHistCard)를 넣으면서 기존 11월 단일 카드
@@ -363,7 +365,7 @@
           { name: '청정에너지주유소', gasoline: 1765, diesel: 1765, premium: 2115 }
         ]
       },
-      // v0.1.62: 💡 오늘의 가격 제안 (data/live.json dolgorae.priceAdvice 로 동기화 · 없으면 null)
+      // v0.1.63: 💡 오늘의 가격 제안 (data/live.json dolgorae.priceAdvice 로 동기화 · 없으면 null)
       priceAdvice: null,
       connections: [
         { icon: '🛢️', name: '탱크몬 (하이레벨)', desc: '7개 탱크 재고 스냅샷', status: '연결됨', ok: true },
@@ -502,6 +504,8 @@
         address: '',
         rows: []
       },
+      // v0.1.63: 💡 오늘의 가격 제안 (data/live.json gonjiam.priceAdvice 로 동기화 · 없으면 null)
+      priceAdvice: null,
       connections: [
         { icon: '🛢️', name: '하이레벨 (탱크몬)', desc: '곤지암셀프 7개 탱크 스냅샷 반영', status: '반영됨', ok: true },
         { icon: '⛽', name: '오피넷 유가', desc: '곤지암Self주유소 · 주변 5곳 가격', status: '확인됨', ok: true },
@@ -916,7 +920,7 @@
       }
     }
 
-    // v0.1.62: 💡 오늘의 가격 제안 (매일 09:12 유가 모니터링이 dolgorae.priceAdvice 를 갱신 · 없으면 기존 값 유지)
+    // v0.1.63: 💡 오늘의 가격 제안 (매일 09:12 유가 모니터링이 dolgorae.priceAdvice 를 갱신 · 없으면 기존 값 유지)
     if (live.priceAdvice && typeof live.priceAdvice === 'object') {
       var padv = normalizePriceAdvice(live.priceAdvice);
       if (padv) { store.priceAdvice = padv; applied = true; }
@@ -1090,6 +1094,14 @@
         rows: rows
       };
       applied = true;
+    }
+
+    // v0.1.63: 💡 오늘의 가격 제안 (곤지암 전용 · 매일 09:12 유가 모니터링이 gonjiam.priceAdvice 를 갱신 · 없으면 기존 값 유지)
+    if (live.priceAdvice && typeof live.priceAdvice === 'object') {
+      var gpadv = normalizePriceAdvice(live.priceAdvice);
+      if (gpadv) { store.priceAdvice = gpadv; applied = true; }
+    } else if (live.priceAdvice === null) {
+      store.priceAdvice = null;
     }
 
     // v0.1.38: 곤지암 e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
@@ -1283,7 +1295,7 @@
           liveSync.at = new Date();
           saveState();
           renderStore();
-          syncPriceAdviceModal();   // v0.1.62: 곤지암에서는 표시 안 함(열려 있으면 내림)
+          syncPriceAdviceModal();   // v0.1.63: 곤지암 제안을 오늘 아직 안 봤으면 자동 팝업
           if (manual) toast('곤지암셀프 데이터를 불러왔어요');
           return true;
         });
@@ -1324,7 +1336,7 @@
       liveSync.at = new Date();
       saveState();
       renderStore();
-      syncPriceAdviceModal();   // v0.1.62: 오늘 아직 안 봤으면 💡 오늘의 가격 제안 팝업 자동 표시
+      syncPriceAdviceModal();   // v0.1.63: 현재 지점 제안을 오늘 아직 안 봤으면 💡 오늘의 가격 제안 팝업 자동 표시
       if (manual) toast('실시간 데이터를 불러왔어요');
       return true;
     }).catch(function (err) {
@@ -1449,7 +1461,7 @@
   function openModal(id) {
     var el = $(id);
     if (!el) return;
-    // v0.1.62: 다른 팝업을 열 때 '오늘의 가격 제안' 팝업이 떠 있으면 겹치지 않게 내린다
+    // v0.1.63: 다른 팝업을 열 때 '오늘의 가격 제안' 팝업이 떠 있으면 겹치지 않게 내린다
     //          (내린 제안 팝업은 이 팝업이 닫힐 때 closeModal 훅에서 다시 뜬다)
     if (id !== 'priceAdviceModal') {
       var paMt = $('priceAdviceModal');
@@ -1469,10 +1481,10 @@
     if (wasOpen && id === 'gonjiamTutorialModal') markGonjiamTutorialDone();
     // v0.1.39: 손익 비밀번호 변경 모달이 닫히면 입력 상태를 초기화
     if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
-    // v0.1.62: 오늘의 가격 제안 팝업도 어떤 방식으로 닫든(확인·다시 보기 닫기·✕·배경·Escape) 오늘 날짜를 봤음으로 기록
+    // v0.1.63: 오늘의 가격 제안 팝업도 어떤 방식으로 닫든(확인·다시 보기 닫기·✕·배경·Escape) 그 지점의 오늘 날짜를 봤음으로 기록
     if (wasOpen && id === 'priceAdviceModal') markPriceAdviceSeen();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
-    // v0.1.62: 다른 팝업(주간 수급보고·주문 확인 등)이 닫히면 오늘의 가격 제안 팝업을 이어서 띄운다
+    // v0.1.63: 다른 팝업(주간 수급보고·주문 확인 등)이 닫히면 오늘의 가격 제안 팝업을 이어서 띄운다
     if (wasOpen && id !== 'priceAdviceModal') setTimeout(function () { syncPriceAdviceModal(); }, 0);
   }
   document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -3680,24 +3692,24 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.62: 💡 오늘의 가격 제안 (돌고래주유소 전용 · 하루 1번 팝업)         */
-  /*   - data/live.json dolgorae.priceAdvice (매일 09:12 유가 모니터링이 갱신)  */
-  /*   - 날짜(priceAdvice.date)가 바뀌면 앱 진입 시 자동 팝업 1회               */
-  /*   - 표시 대상: 돌고래 업장 + 대표님 전체 보기(!isSimpleView)만             */
-  /*     곤지암(gonjiam.html · 지점 전환) · ?mode=ops · ?mode=s 에서는 절대 금지 */
-  /*   - 닫으면 localStorage 'ksj_price_advice_seen_date' 에 오늘 날짜 기록     */
+  /* v0.1.63: 💡 오늘의 가격 제안 (돌고래·곤지암 지점별 · 하루 1번 · 전체 공개)   */
+  /*   - data/live.json dolgorae.priceAdvice / gonjiam.priceAdvice             */
+  /*     (매일 09:12 유가 모니터링이 갱신)                                      */
+  /*   - 지금 보고 있는 지점의 제안만 — 돌고래면 돌고래 것, 곤지암이면 곤지암 것  */
+  /*   - 표시 대상: 전체 공개 — 대표님 · ?mode=s(안소현님) · gonjiam.html(어머님) · ?mode=ops(아버님·주시현님) */
+  /*   - 날짜(priceAdvice.date)가 바뀌면 앱 진입 시 자동 팝업 1회                 */
+  /*   - 닫으면 지점별 localStorage 'ksj_price_advice_seen_date_dolgorae' /      */
+  /*     'ksj_price_advice_seen_date_gonjiam' 에 오늘 날짜 기록                 */
+  /*   - 팝업 구성: 한 줄 결론(headline) · 무연/경유 한 줄 가격 · 2~3줄 핵심 팩트(facts) */
+  /*     · 경쟁사/사입가 · 기준 시각 · 확인 버튼                                  */
   /*   - 현황 탭 '오피넷 주변 유가' 카드 아래 '💡 오늘의 가격 제안 보기'로 재열람 */
   /* ------------------------------------------------------------------ */
-  var PRICE_ADVICE_SEEN_KEY = 'ksj_price_advice_seen_date';
+  var PRICE_ADVICE_SEEN_KEY_PREFIX = 'ksj_price_advice_seen_date_';
 
   function paNum(v) {
     if (v == null || v === '') return null;
     var n = Number(String(v).replace(/−/g, '-').replace(/[^\d.\-+]/g, ''));
     return isFinite(n) ? n : null;
-  }
-  function paDisp1(v) {
-    var r = Math.round(Number(v) * 10) / 10;
-    return (r === Math.round(r)) ? String(r) : r.toFixed(1);
   }
 
   /* live.json 원본을 UI 가 쓰기 좋은 모양으로 정리한다. date 형식이 아니면 버린다. */
@@ -3715,8 +3727,7 @@
         action: action,
         delta: Math.round(delta),
         current: cur != null ? Math.round(cur) : null,
-        target: tgt != null ? Math.round(tgt) : null,
-        marginAfterFee: paNum(o.marginAfterFee)
+        target: tgt != null ? Math.round(tgt) : null
       };
     }
     var gas = fuel(raw.gasoline), die = fuel(raw.diesel);
@@ -3734,38 +3745,49 @@
       var pg = paNum(raw.purchaseCost.gasoline), pd = paNum(raw.purchaseCost.diesel);
       if (pg != null || pd != null) pc = { gasoline: pg, diesel: pd };
     }
+    var facts = [];
+    if (Array.isArray(raw.facts)) {
+      facts = raw.facts.filter(function (t) { return t != null && String(t).trim(); })
+        .map(function (t) { return String(t).trim(); }).slice(0, 3);
+    }
     return {
       date: date,
       updatedAt: raw.updatedAt != null ? String(raw.updatedAt) : '',
       headline: raw.headline != null ? String(raw.headline) : '',
-      summary: raw.summary != null ? String(raw.summary) : '',
+      facts: facts,
       gasoline: gas,
       diesel: die,
       competitors: comps,
-      purchaseCost: pc,
-      reason: raw.reason != null ? String(raw.reason) : ''
+      purchaseCost: pc
     };
   }
 
+  /* 지금 보고 있는 지점(활성 업장)이 돌고래·곤지암일 때만 그 지점의 제안을 쓴다 */
+  function priceAdviceStationId() {
+    var act = activeStore();
+    return (act && (act.id === 'dolgorae' || act.id === 'gonjiam')) ? act.id : '';
+  }
   function priceAdviceStore() {
-    return state.stores.filter(function (s) { return s.id === 'dolgorae'; })[0] || null;
+    var act = activeStore();
+    return (act && (act.id === 'dolgorae' || act.id === 'gonjiam')) ? act : null;
   }
   function currentPriceAdvice() {
     var st = priceAdviceStore();
     return (st && st.priceAdvice) ? st.priceAdvice : null;
   }
-  /* 돌고래 업장 + 대표님 전체 보기에서만 — 곤지암 · ?mode=s · ?mode=ops · 다른 업장은 금지 */
+  /* v0.1.63: 전체 공개 — 대표님 · ?mode=s · 곤지암(어머님) · ?mode=ops(아버님·주시현님) 모두 표시 */
   function canShowPriceAdvice() {
-    if (isGonjiamMode() || isSimpleView() || isGonjiamOpsMode() || isGonjiamStation()) return false;
-    var act = activeStore();
-    if (!act || act.id !== 'dolgorae') return false;
     return !!currentPriceAdvice();
   }
   function readPriceAdviceSeen() {
-    try { return localStorage.getItem(PRICE_ADVICE_SEEN_KEY) || ''; } catch (err) { return ''; }
+    var sid = priceAdviceStationId();
+    if (!sid) return '';
+    try { return localStorage.getItem(PRICE_ADVICE_SEEN_KEY_PREFIX + sid) || ''; } catch (err) { return ''; }
   }
   function writePriceAdviceSeen(d) {
-    try { localStorage.setItem(PRICE_ADVICE_SEEN_KEY, d || ''); } catch (err) { /* ignore */ }
+    var sid = priceAdviceStationId();
+    if (!sid) return;
+    try { localStorage.setItem(PRICE_ADVICE_SEEN_KEY_PREFIX + sid, d || ''); } catch (err) { /* ignore */ }
   }
   function markPriceAdviceSeen() {
     var pa = currentPriceAdvice();
@@ -3778,28 +3800,23 @@
     }
     return false;
   }
-  function paFuelCardHtml(label, fuelKey, f) {
+  /* v0.1.63: 무연/경유 한 줄 카드 — ● 무연  1,765 → 1,765원  [유지] */
+  function paFuelRowHtml(label, fuelKey, f) {
     if (!f) return '';
     var d = Number(f.delta) || 0;
     var cls = d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'is-hold';
-    var deltaTxt = d > 0 ? '+' + fmt(d) + '원' : d < 0 ? '−' + fmt(Math.abs(d)) + '원' : '±0원';
-    var arrow = d > 0 ? '▲' : d < 0 ? '▼' : '–';
-    var margin = '';
-    if (f.marginAfterFee != null) {
-      margin = '<div class="pa-margin">카드수수료 후 <strong' + (f.marginAfterFee < 0 ? ' class="is-neg"' : '') + '>' +
-        esc(paDisp1(f.marginAfterFee)) + '</strong>원/L</div>';
-    }
+    var action = f.action || (d > 0 ? '인상' : d < 0 ? '인하' : '유지');
+    var badge = d > 0 ? action + ' +' + fmt(d) + '원'
+      : d < 0 ? action + ' −' + fmt(Math.abs(d)) + '원' : action;
     return '<div class="pa-fuel pa-' + fuelKey + ' ' + cls + '">' +
-      '<div class="pa-fuel-top">' +
-        '<span class="pa-fuel-name"><i class="fuel-dot fuel-' + (fuelKey === 'gasoline' ? 'gasoline' : 'diesel') + '" aria-hidden="true"></i>' + esc(label) + '</span>' +
-        '<span class="pa-badge">' + esc(f.action) + '</span>' +
-      '</div>' +
-      '<div class="pa-price"><span class="pa-cur">' + (f.current != null ? fmt(f.current) : '—') + '</span>' +
+      '<span class="pa-fuel-name"><i class="fuel-dot fuel-' + (fuelKey === 'gasoline' ? 'gasoline' : 'diesel') + '" aria-hidden="true"></i>' + esc(label) + '</span>' +
+      '<span class="pa-price">' +
+        '<span class="pa-cur">' + (f.current != null ? fmt(f.current) : '—') + '</span>' +
         '<span class="pa-arrow" aria-hidden="true">→</span>' +
         '<span class="pa-target">' + (f.target != null ? fmt(f.target) : '—') + '</span>' +
-        '<span class="pa-unit">원/L</span></div>' +
-      '<div class="pa-delta">' + arrow + ' ' + esc(deltaTxt) + '</div>' +
-      margin +
+        '<span class="pa-unit">원</span>' +
+      '</span>' +
+      '<span class="pa-badge">' + esc(badge) + '</span>' +
     '</div>';
   }
   function renderPriceAdviceModal(pa) {
@@ -3808,13 +3825,19 @@
     if (dateEl) dateEl.textContent = pa.date.replace(/-/g, '.');
     var h = $('paHeadline');
     if (h) h.textContent = pa.headline || '오늘의 가격 제안';
-    var sm = $('paSummary');
-    if (sm) { sm.textContent = pa.summary || ''; sm.hidden = !pa.summary; }
     var fuels = [];
-    if (pa.gasoline) fuels.push(paFuelCardHtml('무연', 'gasoline', pa.gasoline));
-    if (pa.diesel) fuels.push(paFuelCardHtml('경유', 'diesel', pa.diesel));
+    if (pa.gasoline) fuels.push(paFuelRowHtml('무연', 'gasoline', pa.gasoline));
+    if (pa.diesel) fuels.push(paFuelRowHtml('경유', 'diesel', pa.diesel));
     var fw = $('paFuels');
     if (fw) fw.innerHTML = fuels.join('');
+    /* v0.1.63: 2~3줄 핵심 팩트 (facts) — 공식·수식·긴 문단 없이 한 줄씩. ?mode=s·곤지암에서는 금칙어를 한 번 더 거른다. */
+    var facts = (Array.isArray(pa.facts) ? pa.facts : []).map(function (t) { return String(t == null ? '' : t).trim(); }).filter(Boolean).slice(0, 3);
+    if (isSimpleView()) facts = facts.map(simpleViewText).filter(Boolean);
+    var fl = $('paFacts');
+    if (fl) {
+      fl.innerHTML = facts.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+      fl.hidden = !facts.length;
+    }
     var info = [];
     if (pa.competitors && pa.competitors.length) {
       info.push('<div class="pa-info-line"><span class="pa-info-k">경쟁사</span><span class="pa-info-v">' +
@@ -3829,12 +3852,10 @@
     }
     var iw = $('paInfo');
     if (iw) { iw.innerHTML = info.join(''); iw.hidden = !info.length; }
-    var rs = $('paReason');
-    if (rs) { rs.textContent = pa.reason || ''; rs.hidden = !pa.reason; }
     var up = $('paUpdated');
     if (up) { up.textContent = pa.updatedAt ? pa.updatedAt + ' 기준' : ''; up.hidden = !pa.updatedAt; }
   }
-  /* 현황 탭 '오피넷 주변 유가' 카드 아래 '💡 오늘의 가격 제안 보기' 버튼 — 표시 대상에서만 노출 */
+  /* 현황 탭 '오피넷 주변 유가' 카드 아래 '💡 오늘의 가격 제안 보기' 버튼 — 현재 지점에 제안이 있으면 노출 */
   function renderPriceAdviceEntry() {
     var btn = $('priceAdviceOpenBtn');
     if (!btn) return;
@@ -3853,12 +3874,13 @@
     if (!pa || !modal) return false;
     renderPriceAdviceModal(pa);
     modal.setAttribute('data-pa-mode', auto ? 'auto' : 'manual');
+    modal.setAttribute('data-pa-station', priceAdviceStationId());
     var btn = $('paConfirmBtn');
     if (btn) btn.textContent = auto ? '확인' : '다시 보기 닫기';
     openModal('priceAdviceModal');
     return true;
   }
-  /* 하루 1번 자동 팝업 — 오늘 날짜를 아직 안 봤으면 앱 진입 시 한 번 띄운다.
+  /* 하루 1번 자동 팝업 — 지점별로 오늘 날짜를 아직 안 봤으면 앱 진입 시 한 번 띄운다.
      다른 팝업(주간 수급보고·주문 확인 등)이 열려 있으면 닫힌 뒤에 이어서 띄운다. */
   function syncPriceAdviceModal() {
     var modal = $('priceAdviceModal');
@@ -3871,9 +3893,17 @@
     }
     var pa = currentPriceAdvice();
     if (!pa) return;
+    if (modal && !modal.hidden) {
+      // v0.1.63: 열려 있는 팝업이 다른 지점 것이면(지점 전환 등) 지금 지점 제안으로 바꿔 준다
+      var curSid = priceAdviceStationId();
+      if (modal.getAttribute('data-pa-station') && modal.getAttribute('data-pa-station') !== curSid) {
+        modal.setAttribute('data-pa-station', curSid);
+        renderPriceAdviceModal(pa);
+      }
+      return;
+    }
     if (anyModalOpen('priceAdviceModal')) return;
-    if (modal && !modal.hidden) return;
-    if (readPriceAdviceSeen() === pa.date) return;   // 오늘은 이미 봤다 — 하루 동안 다시 안 뜸
+    if (readPriceAdviceSeen() === pa.date) return;   // 이 지점은 오늘 이미 봤다 — 하루 동안 다시 안 뜸
     openPriceAdviceModal({ auto: true });
   }
 
@@ -4078,7 +4108,7 @@
   if ($('reportHistCard')) {
     $('reportHistCard').addEventListener('click', function () { openReportHistoryModal(); });
   }
-  // v0.1.62: 현황 탭 '💡 오늘의 가격 제안 보기' — 닫은 뒤에도 언제든 다시 열어 본다 (버튼을 다시 눌러도 오늘 날짜를 봤음으로 기록)
+  // v0.1.63: 현황 탭 '💡 오늘의 가격 제안 보기' — 닫은 뒤에도 언제든 다시 열어 본다 (버튼을 다시 눌러도 오늘 날짜를 봤음으로 기록)
   if ($('priceAdviceOpenBtn')) {
     $('priceAdviceOpenBtn').addEventListener('click', function () { openPriceAdviceModal({ auto: false }); });
   }

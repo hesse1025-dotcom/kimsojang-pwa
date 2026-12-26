@@ -2826,9 +2826,10 @@ html.font-large .pnl-hist-pending-title { font-size: 16px; }
 html.font-large .pnl-hist-pending-row { font-size: 16.5px; }
 
 /* ==========================================================================
-   v0.1.62: 💡 오늘의 가격 제안 팝업 (돌고래주유소 전용 · 하루 1번)
+   v0.1.63: 💡 오늘의 가격 제안 팝업 (돌고래·곤지암 지점별 · 전체 공개 · 하루 1번)
    - 현황 탭 '오피넷 주변 유가' 카드 아래 다시 보기 버튼(.price-advice-open)
-   - 모달(#priceAdviceModal · .price-advice-sheet): 헤더+날짜 · 한 줄 결론 · 무연/경유 2칸 비교 · 경쟁사/사입가 · 근거
+   - 모달(#priceAdviceModal · .price-advice-sheet):
+     헤더+날짜 · 한 줄 결론 · 무연/경유 한 줄 가격 카드(줄바꿈 없음) · 2~3줄 핵심 팩트 · 경쟁사/사입가 · 기준 시각
    ========================================================================== */
 .price-advice-open {
   display: flex; align-items: center; gap: 7px;
@@ -2855,63 +2856,93 @@ html.font-large .pnl-hist-pending-row { font-size: 16.5px; }
   margin: 10px 0 0;
   font-size: 23px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.28; color: var(--text);
 }
-.pa-summary {
-  margin: 5px 0 0;
-  font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.45;
-}
-.pa-fuels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 11px; }
+
+/* v0.1.63: 무연·경유 각각 한 줄 카드 — ● 무연  1,765 → 1,765원  [유지]
+   숫자는 절대 줄바꿈되지 않는다(white-space: nowrap · tabular-nums). */
+.pa-fuels { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 11px; }
 .pa-fuel {
-  display: grid; gap: 3px; align-content: start; min-width: 0;
-  border-radius: 16px; padding: 11px 12px 10px;
+  display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%;
+  border-radius: 16px; padding: 10px 12px;
   background: var(--surface-2); border: 1.5px solid var(--line);
 }
 .pa-fuel.is-up { background: var(--market-up-bg); border-color: rgba(239, 68, 68, .30); }
 .pa-fuel.is-down { background: var(--market-down-bg); border-color: rgba(59, 130, 246, .30); }
 :root[data-theme="dark"] .pa-fuel.is-up { border-color: rgba(248, 113, 113, .34); }
 :root[data-theme="dark"] .pa-fuel.is-down { border-color: rgba(96, 165, 250, .34); }
-.pa-fuel-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.pa-fuel-name { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap; }
+.pa-fuel-name {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 14px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap;
+}
+.pa-price {
+  flex: 1 1 auto; display: flex; align-items: baseline; gap: 4px; min-width: 0;
+  white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.pa-cur { font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.pa-arrow { font-size: 13px; color: var(--faint); white-space: nowrap; }
+.pa-target { font-size: 24px; font-weight: 900; letter-spacing: -0.035em; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pa-fuel.is-up .pa-target { color: var(--market-up); }
+.pa-fuel.is-down .pa-target { color: var(--market-down); }
+.pa-unit { font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; }
 .pa-badge {
-  font-size: 11.5px; font-weight: 800; letter-spacing: -0.01em;
-  border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+  flex: 0 0 auto; margin-left: auto; white-space: nowrap;
+  font-size: 12px; font-weight: 800; letter-spacing: -0.01em;
+  border-radius: 999px; padding: 3px 9px;
   background: var(--track); color: var(--muted);
 }
 .pa-fuel.is-up .pa-badge { background: var(--surface); color: var(--market-up); }
 .pa-fuel.is-down .pa-badge { background: var(--surface); color: var(--market-down); }
-.pa-price { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.pa-cur { font-size: 14px; font-weight: 700; color: var(--muted); }
-.pa-arrow { font-size: 12.5px; color: var(--faint); }
-.pa-target { font-size: 25px; font-weight: 900; letter-spacing: -0.035em; color: var(--text); }
-.pa-fuel.is-up .pa-target { color: var(--market-up); }
-.pa-fuel.is-down .pa-target { color: var(--market-down); }
-.pa-unit { font-size: 11px; font-weight: 700; color: var(--faint); }
-.pa-delta { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
-.pa-fuel.is-up .pa-delta { color: var(--market-up); }
-.pa-fuel.is-down .pa-delta { color: var(--market-down); }
-.pa-margin { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.35; }
-.pa-margin strong { font-size: 13.5px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
-.pa-margin strong.is-neg { color: var(--bad); }
+
+/* v0.1.63: 2~3줄 핵심 팩트 (AI 의견) — 공식·수식 없이 한 줄씩 */
+.pa-facts {
+  list-style: none; margin: 10px 0 0; padding: 10px 12px;
+  display: grid; gap: 6px; border-radius: 14px; background: var(--brand-soft);
+}
+.pa-facts li {
+  position: relative; padding-left: 13px;
+  font-size: 14px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.42; color: var(--text);
+  word-break: keep-all;
+}
+.pa-facts li::before {
+  content: ""; position: absolute; left: 1px; top: .58em;
+  width: 5px; height: 5px; border-radius: 99px; background: var(--brand);
+}
+
 .pa-info {
-  margin-top: 10px; display: grid; gap: 3px;
+  margin-top: 8px; display: grid; gap: 3px;
   border-radius: 14px; background: var(--surface-2); padding: 8px 11px;
 }
-.pa-info-line { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; line-height: 1.4; }
-.pa-info-k { flex-shrink: 0; min-width: 42px; font-weight: 800; color: var(--muted); }
+.pa-info-line { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.4; }
+.pa-info-k { flex-shrink: 0; min-width: 40px; font-weight: 800; color: var(--muted); }
 .pa-info-v { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.pa-reason {
-  margin: 10px 0 0;
-  font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.5;
-}
-.pa-updated { margin: 6px 0 0; font-size: 11px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pa-updated { margin: 7px 0 0; font-size: 11px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
 .pa-confirm-btn { width: 100%; min-height: 50px; font-size: 16.5px; margin-top: 12px; }
 
-/* 큰 글씨 모드(곤지암 전용이지만 공용 클래스 대비) — 깨짐 없이 확대 */
+/* 큰 글씨 모드(곤지암 기본) — 390px 에서도 가격은 한 줄 유지 */
 html.font-large .pa-headline { font-size: 27px; }
-html.font-large .pa-target { font-size: 29px; }
-html.font-large .pa-summary, html.font-large .pa-reason { font-size: 15px; }
-html.font-large .pa-info-line { font-size: 14.5px; }
+html.font-large .pa-fuel-name { font-size: 16px; }
+html.font-large .pa-cur { font-size: 16.5px; }
+html.font-large .pa-target { font-size: 26px; }
+html.font-large .pa-unit { font-size: 13.5px; }
+html.font-large .pa-badge { font-size: 13.5px; padding: 3px 9px; }
+html.font-large .pa-facts li { font-size: 16px; }
+html.font-large .pa-info-line { font-size: 13.5px; }
+
+@media (max-width: 400px) {
+  html.font-large .pa-fuel { gap: 6px; padding: 10px 10px; }
+  html.font-large .pa-fuel-name { font-size: 15px; }
+  html.font-large .pa-cur { font-size: 15px; }
+  html.font-large .pa-target { font-size: 25px; }
+  html.font-large .pa-badge { font-size: 13px; }
+}
 @media (max-width: 360px) {
-  .pa-target { font-size: 22px; }
+  .pa-fuel { gap: 6px; padding: 10px 10px; }
+  .pa-fuel-name { font-size: 13px; }
   .pa-cur { font-size: 13px; }
+  .pa-target { font-size: 21px; }
+  .pa-badge { font-size: 11px; padding: 2px 7px; }
   .pa-head h2 { font-size: 17.5px; }
+  html.font-large .pa-fuel-name { font-size: 14px; }
+  html.font-large .pa-cur { font-size: 14px; }
+  html.font-large .pa-target { font-size: 22px; }
+  html.font-large .pa-badge { font-size: 12px; }
 }
