@@ -1,15 +1,15 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.49 (2026-12-26 업무지시 탭 B안 카드형 — 플로팅 채팅 버튼·모달 제거 · 지시 보내기 + 최근 업무 지시 · 처리 현황) */
+   캐시 v0.1.50 (2026-12-26 새 앱 아이콘 A안 — S-OIL 그린 작업복 + 크림 옐로우 배경 · 헤더 아바타 교체) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.49';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.50';
 var APP_SHELL = [
   './',
   './index.html',
   './gonjiam.html',
-  './gonjiam-manifest.json?v=3',
+  './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
   './coupon.html',
@@ -18,15 +18,15 @@ var APP_SHELL = [
   './wallet.js?v=1',
   './qrcode.js?v=1',
   './styles.css?v=50',
-  './app.js?v=60',
+  './app.js?v=61',
   './manifest.json',
-  './icons/header-avatar.png?v=1',
-  './icons/apple-touch-icon.png?v=5',
-  './icons/favicon-32.png?v=5',
-  './icons/icon-192.png?v=5',
-  './icons/icon-512.png?v=5',
-  './icons/icon-maskable-512.png?v=5',
-  './icons/icon-maskable-192.png?v=5',
+  './icons/header-avatar.png?v=2',
+  './icons/apple-touch-icon.png?v=6',
+  './icons/favicon-32.png?v=6',
+  './icons/icon-192.png?v=6',
+  './icons/icon-512.png?v=6',
+  './icons/icon-maskable-512.png?v=6',
+  './icons/icon-maskable-192.png?v=6',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './icons/icon-192.png',
