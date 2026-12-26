@@ -50,7 +50,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=56">
+  <link rel="stylesheet" href="styles.css?v=57">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -323,6 +323,12 @@
           </div>
           <div class="pnl-hist-bars" id="pnlHistBars" role="group" aria-label="월별 손익 추이"></div>
           <div class="pnl-list" id="pnlHistRows"></div>
+          <!-- v0.1.61: 기존 11월 카드에만 있던 항목을 통합 카드로 흡수 — 유종별 차익 · 다음 달 예정지출 -->
+          <div class="pnl-hist-fuels" id="pnlHistFuelsWrap" hidden>
+            <h3 class="pnl-hist-sec">유종별 차익 <span class="quiet">(VAT 포함)</span></h3>
+            <div class="gmp-fuels" id="pnlHistFuels"></div>
+          </div>
+          <div class="pnl-hist-pending" id="pnlHistPending" hidden></div>
           <p class="pnl-hist-note" id="pnlHistNote"></p>
         </div>
 
@@ -409,7 +415,8 @@
           </div>
         </div>
 
-        <div class="card" id="profitCard">
+        <!-- v0.1.61: 월별 손익은 상단 #pnlHistCard 한 장으로 통합 — 기존 11월 단일 손익 카드는 숨김(hidden) -->
+        <div class="card" id="profitCard" hidden>
           <div class="card-head">
             <div>
               <h2 class="card-title" id="profitMonthLabel">2026년 11월 월별 손익</h2>
@@ -1198,6 +1205,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=73" defer></script>
+  <script src="app.js?v=74" defer></script>
 </body>
 </html>

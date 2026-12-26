@@ -2804,3 +2804,23 @@ html.font-large .orders-empty { font-size: 17.5px; }
 .pnl-hist-bar.is-active .pnl-hist-bar-label { color: var(--text); font-weight: 900; }
 .pnl-hist-bar:active { transform: scale(.97); }
 .pnl-hist-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+/* ==========================================================================
+   v0.1.61: 월별 손익 카드 1장 통합 — 기존 11월 단일 카드(#profitCard·#gonjiamMonthlyPnlCard) 숨김
+   ========================================================================== */
+.pnl-hist-card { grid-column: 1 / -1; }
+.pnl-hist-sec { margin: 16px 2px 6px; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.pnl-hist-sec .quiet { font-weight: 600; }
+.pnl-hist-fuels .gmp-fuels { margin-bottom: 2px; }
+.pnl-hist-pending { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: var(--surface-2); }
+.pnl-hist-pending-title { font-size: 13.5px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+.pnl-hist-pending-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; color: var(--text); }
+.pnl-hist-pending-row strong { font-weight: 800; color: var(--bad); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pnl-hist-pending-note { margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.45; }
+.pnl-hist-note:empty { display: none; }
+@media (min-width: 560px) {
+  .pnl-hist-fuels .gmp-fuels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+html.font-large .pnl-hist-sec { font-size: 16.5px; }
+html.font-large .pnl-hist-pending-title { font-size: 16px; }
+html.font-large .pnl-hist-pending-row { font-size: 16.5px; }
