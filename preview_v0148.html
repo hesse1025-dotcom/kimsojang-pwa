@@ -20,6 +20,7 @@
     if (st === 'gonjiam' || st === 'dolgorae') { try { localStorage.setItem('ksj_owner_active_station_v1', st); } catch (e) {} }
     var fm = q.get('font');
     if (fm === 'large' || fm === 'normal') { try { localStorage.setItem('ksj_gonjiam_font_mode_v1', fm); } catch (e) {} }
+    if (fm === 'default') { try { localStorage.removeItem('ksj_gonjiam_font_mode_v1'); } catch (e) {} }
     if (q.get('report') === 'hide') { try { localStorage.setItem('ksj_report_dismissed', 'oilreport-w51-v2-20261221'); } catch (e) {} }
     if (q.get('clear') === '1') { try { localStorage.removeItem('ksj_view_mode'); localStorage.removeItem('ksj_gonjiam_ops_mode'); localStorage.removeItem('ksj_gonjiam_ops_who_v1'); localStorage.removeItem('ksj_chat_seen_v1'); } catch (e) {} }
     var vm = q.get('vmode');
