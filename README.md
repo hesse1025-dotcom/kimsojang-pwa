@@ -110,6 +110,20 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.62 업데이트 (2026-12-26) — 💡 오늘의 가격 제안 팝업 (돌고래주유소 전용 · 하루 1번)
+- **새 데이터**: `data/live.json` → `dolgorae.priceAdvice` — 매일 `09:12` 유가 모니터링 스케줄이 갱신한다.
+  - `date`(`YYYY-MM-DD` KST) · `updatedAt` · `headline`(한 줄 결론) · `summary` · `gasoline`/`diesel`(`action` 유지/인상/인하 · `delta` 5원 단위 · `current` · `target` · `marginAfterFee` 카드수수료 `1.4428%` 차감 후 순마진) · `competitors`(탄벌 · 행정타운) · `purchaseCost`(무연/경유 사입가) · `reason`.
+  - 제안 단위는 **5원 단위**(유지 · ±5원 · ±10원 · ±15원 · ±20원 …) — `+8원` 같은 예외 표기는 쓰지 않는다.
+- **하루 1번 팝업** `#priceAdviceModal`: 앱을 열었을 때 `priceAdvice.date`를 아직 안 봤으면( `localStorage` `ksj_price_advice_seen_date` ) 모달을 자동으로 한 번 띄운다.
+  - 헤더 `💡 오늘의 가격 제안` + 날짜 · 큰 한 줄 결론(`headline`) + `summary` · **무연 / 경유 2칸 비교 박스**(현재가 → 제안가, `유지` 회색 / `인상` 빨강 / `인하` 파랑 배지 + `+10원`·`−5원` 표기 + 카드수수료 후 순마진) · 경쟁사(탄벌 · 행정타운) 현재가 · 사입가 · 한 줄 근거(`reason`) · `확인` 버튼.
+  - 어떤 방식으로 닫든(확인 · `다시 보기 닫기` · ✕ · 배경 · Escape) 오늘 날짜를 `ksj_price_advice_seen_date`에 기록해 그날은 다시 자동으로 뜨지 않는다. 주간 수급보고·주문 확인 등 다른 팝업이 열려 있으면 닫힌 뒤에 이어서 띄운다.
+  - **표시 대상**: 돌고래 업장 + 대표님 전체 보기(`!isSimpleView`)에서만. 곤지암(`gonjiam.html` · 헤더 스위처의 곤지암) · `?mode=ops` · `?mode=s`(안소현님 보기) 에서는 버튼과 팝업 모두 표시하지 않는다.
+  - **다시 보기**: 현황 탭 `오피넷 주변 유가` 카드 아래 `💡 오늘의 가격 제안 보기` 버튼(표시 대상에서만 노출) → 팝업을 다시 연다(이때 버튼 라벨은 `다시 보기 닫기`).
+- **유지**: 2글자 유종(`경유` · `무연` · `고급` · `등유`) 표기, 라이트 모드, 큰 글씨 모드 CSS. `data/live.json`의 다른 필드 · Worker · KV 무수정.
+- **스케줄 연동**: `scheduled-actions/⛽-돌고래주유소-유가-모니터링/action.md` — 오전 `09:12` 회차에 `dolgorae.priceAdvice`를 갱신·커밋·푸시(갱신 재료: 오피넷 가격 · e-Biz 사입가 · 최근 판매량 · `12/31` 전쟁지원금 종료 · `marketSignal` · 카드수수료 `1.4428%`), 오후 `18:12` 회차는 가격 급변 시에만.
+- **캐시**: `APP_VERSION = 'v0.1.62'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.62'`, `app.js?v=75`, `styles.css?v=58` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).
+- **검증**: 실배포본(빌드 `built`)에서 돌고래 전체 보기(`?mode=full&v=62`) 자동 팝업 → `확인` 후 새로고침 시 미표시(하루 1회 가드) → `💡 오늘의 가격 제안 보기` 재열람 확인, `?mode=s` · `gonjiam.html` 숨김 확인 — `downloads/kimsojang_v0162_price_advice_popup.png`.
+
 ### v0.1.61 업데이트 (2026-12-26) — 📊 월별 손익 카드 1장 통합 (중복 카드 제거)
 - **중복 제거**: v0.1.60에서 `📊 2026년 월별 손익` 카드(`#pnlHistCard`)를 넣으면서 아래에 남아 있던 11월 단일 손익 카드(`#profitCard` 돌고래 · `#gonjiamMonthlyPnlCard` 곤지암)가 함께 보여 두 장으로 보이던 것을 정리했다. 두 카드는 `hidden`(기존 `#gonjiamMonthlyPnlCard`는 항상 숨김, `#profitCard`는 HTML `hidden` + 곤지암 모드 CSS 숨김 유지)으로 내리고, `손익·지출` 탭의 월별 손익 요약은 **`📊 2026년 월별 손익` 한 장**만 보인다(넓은 화면에서 전체 폭).
 - **기존 11월 카드의 고유 항목을 통합 카드로 흡수**:
