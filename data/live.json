@@ -390,7 +390,38 @@
         "status": "연결됨",
         "ok": true
       }
-    ]
+    ],
+    "liveMargin": {
+      "updatedAt": "2026-12-27 23:33",
+      "estimation": true,
+      "basis": "S-OIL 최고가격제 13·14차 공급단가 · e-Biz 실측 무연 1,724원/L(12/26·12/28 입고분) · 경유 1,713원/L(12/27 입고분)",
+      "costAsOf": "2026-12-12~2027-01-08 동결",
+      "source": "오피넷 실시간 판매가 · S-OIL 공급단가(e-Biz 매입 실측)",
+      "priceRef": "12/27 18:15",
+      "salePrice": {
+        "gasoline": 1765,
+        "diesel": 1755
+      },
+      "purchaseCost": {
+        "gasoline": 1724,
+        "diesel": 1713
+      },
+      "cardFeeRate": 1.46,
+      "cardFeePct": 1.4593,
+      "formula": "판매가 − 사입가 − 판매가 × 0.014593",
+      "unleadedMargin": 15.2,
+      "dieselMargin": 16.4,
+      "weightedMarginPerL": 15.9,
+      "dailyEstProfit": 532591,
+      "dailyAvgL": 33481,
+      "mixShare": {
+        "gasoline": 0.4207,
+        "diesel": 0.5793
+      },
+      "volumeSource": "dailySalesHistory 7일 평균 (2026-12-21~2026-12-27)",
+      "autoLearnCount": 8,
+      "autoLearnPending": 8
+    }
   },
   "gonjiam": {
     "name": "곤지암 셀프 S-OIL",
@@ -781,7 +812,38 @@
         "submittedAt": "2026-12-21",
         "active": true
       }
-    ]
+    ],
+    "liveMargin": {
+      "updatedAt": "2026-12-27 23:33",
+      "estimation": true,
+      "basis": "S-OIL 최고가격제 13·14차 공급단가 · 곤지암 매입원장 12/12~12/23 실측 무연 1,724원/L · 경유 1,713원/L",
+      "costAsOf": "2026-12-12~2027-01-08 동결",
+      "source": "오피넷 실시간 판매가 · S-OIL 공급단가(e-Biz 매입 실측)",
+      "priceRef": "12/27 10:39",
+      "salePrice": {
+        "gasoline": 1774,
+        "diesel": 1763
+      },
+      "purchaseCost": {
+        "gasoline": 1724,
+        "diesel": 1713
+      },
+      "cardFeeRate": 1.46,
+      "cardFeePct": 1.4593,
+      "formula": "판매가 − 사입가 − 판매가 × 0.014593",
+      "unleadedMargin": 24.1,
+      "dieselMargin": 24.3,
+      "weightedMarginPerL": 24.2,
+      "dailyEstProfit": 296869,
+      "dailyAvgL": 12259,
+      "mixShare": {
+        "gasoline": 0.3499,
+        "diesel": 0.6501
+      },
+      "volumeSource": "주간 수급보고 51주차 일평균 (2026-12-14 ~ 12-20)",
+      "autoLearnCount": 0,
+      "autoLearnPending": 0
+    }
   },
   "marketSignal": {
     "updated": "12/27 09:15",

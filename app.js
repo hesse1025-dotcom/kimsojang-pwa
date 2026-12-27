@@ -10,7 +10,16 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.69';
+  var APP_VERSION = 'v0.1.70';
+  /* v0.1.70: 💰 실시간 추정 마진 카드 — 대표 모드(전체 보기 · PIN 해제) 전용
+     - data/live.json dolgorae.liveMargin / gonjiam.liveMargin (tools/price_learn.py 가 유가 스냅샷·live.json 만으로 무인 갱신)
+       계산식: 판매가(오피넷 실시간) − 최근 사입가(S-OIL 13·14차 공급단가 · e-Biz/매입원장 실측) − 판매가 × 0.014593
+       (cardFee 1.4593% · 돌고래 무연 15.2 · 경유 16.4 · 가중 15.9원/L · 일 추정 수익 ○○○원 — 12/27 18:15 기준)
+     - 현황 탭 '오피넷 주변 유가' 카드 아래에 컴팩트 카드 1장(#liveMarginCard): 큰 숫자(평균 원/L 추정 순마진 · 일 추정 수익),
+       무연·경유 칩 2개, '카드수수료 1.46% 반영 · 사입가 기준' 한 줄. 버튼·수동 입력·자동 학습 문구 없음(무인 학습은 백엔드에서만 동작).
+     - 권한 가드: ?mode=s(안소현님) · ?mode=ops(운영) · 곤지암(gonjiam.html · station-gonjiam) · PIN 잠금 상태에서는
+       카드를 hidden 처리하고 innerHTML 도 비워 숫자가 DOM에 남지 않는다. PIN 해제(손익 탭 통과) 시에만 다시 그린다.
+     - data/live.json 의 다른 필드 · Worker · KV · 가격 제안 팝업은 그대로. */
   /* v0.1.68: 🌍 국제유가 · 가격 신호 카드 — 핵심 3줄만 남기고 요약 문단(summary) 없앰
      - data/live.json marketSignal: summary "" · drivers 3줄(한 줄 핵심 포인트)로 간결화(숫자·점수·가격·history 무수정).
      - renderMarketSignal(): summary 가 빈 문자열이면 #msSummary 를 hidden 처리(빈 <p> 여백 없음) — 기존 조건부 숨김 그대로.
@@ -385,6 +394,8 @@
       },
       // v0.1.63: 💡 오늘의 가격 제안 (data/live.json dolgorae.priceAdvice 로 동기화 · 없으면 null)
       priceAdvice: null,
+      // v0.1.70: 💰 실시간 추정 마진 (data/live.json dolgorae.liveMargin 로 동기화 · 없으면 null)
+      liveMargin: null,
       connections: [
         { icon: '🛢️', name: '탱크몬 (하이레벨)', desc: '7개 탱크 재고 스냅샷', status: '연결됨', ok: true },
         { icon: '🧾', name: 'S-OIL e-Biz', desc: '여신 한도 · 주문 · 입고 대조', status: '연결됨', ok: true },
@@ -524,6 +535,8 @@
       },
       // v0.1.63: 💡 오늘의 가격 제안 (data/live.json gonjiam.priceAdvice 로 동기화 · 없으면 null)
       priceAdvice: null,
+      // v0.1.70: 💰 실시간 추정 마진 (data/live.json gonjiam.liveMargin 로 동기화 · 곤지암 화면에는 표시하지 않는다)
+      liveMargin: null,
       connections: [
         { icon: '🛢️', name: '하이레벨 (탱크몬)', desc: '곤지암셀프 7개 탱크 스냅샷 반영', status: '반영됨', ok: true },
         { icon: '⛽', name: '오피넷 유가', desc: '곤지암Self주유소 · 주변 5곳 가격', status: '확인됨', ok: true },
@@ -946,6 +959,14 @@
       store.priceAdvice = null;
     }
 
+    // v0.1.70: 💰 실시간 추정 마진 (tools/price_learn.py 가 유가 모니터링 때마다 dolgorae.liveMargin 갱신 · 없으면 기존 값 유지)
+    if (live.liveMargin && typeof live.liveMargin === 'object') {
+      var glm = normalizeLiveMargin(live.liveMargin);
+      if (glm) { store.liveMargin = glm; applied = true; }
+    } else if (live.liveMargin === null) {
+      store.liveMargin = null;
+    }
+
     // e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
     if (live.ebiz && typeof live.ebiz === 'object') {
       var eb = live.ebiz;
@@ -1120,6 +1141,14 @@
       if (gpadv) { store.priceAdvice = gpadv; applied = true; }
     } else if (live.priceAdvice === null) {
       store.priceAdvice = null;
+    }
+
+    // v0.1.70: 💰 실시간 추정 마진 (data/live.json gonjiam.liveMargin · 곤지암 화면에는 표시하지 않는다)
+    if (live.liveMargin && typeof live.liveMargin === 'object') {
+      var gglm = normalizeLiveMargin(live.liveMargin);
+      if (gglm) { store.liveMargin = gglm; applied = true; }
+    } else if (live.liveMargin === null) {
+      store.liveMargin = null;
     }
 
     // v0.1.38: 곤지암 e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
@@ -2743,6 +2772,7 @@
     renderServerBanners();
     renderReportHistoryCard();
     renderMarketSignal();
+    renderLiveMargin();   // v0.1.70: 💰 실시간 추정 마진 (대표 모드 · PIN 해제 전용)
     renderPnlHistory();
   }
 
@@ -4149,6 +4179,102 @@
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.70: 💰 실시간 추정 마진 (data/live.json dolgorae.liveMargin)    */
+  /*   판매가(오피넷 실시간) − 최근 사입가(S-OIL 13·14차 공급단가) − 판매가 × 1.4593% */
+  /*   손익 정보이므로 대표 모드(전체 보기 · PIN 해제)에서만 표시한다.       */
+  /*   ?mode=s(안소현님) · ?mode=ops(운영) · 곤지암(gonjiam.html ·          */
+  /*   station-gonjiam) · PIN 잠금 상태에서는 카드를 숨기고 내용도 비운다.  */
+  /*   버튼·수동 입력 없음 — 자동 학습은 백엔드(유가 모니터링 스케줄)에서만. */
+  /* ------------------------------------------------------------------ */
+  function lmNum(v) {
+    if (v == null || v === '' || typeof v === 'boolean') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function normalizeLiveMargin(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var out = {
+      updatedAt: raw.updatedAt != null ? String(raw.updatedAt) : '',
+      priceRef: raw.priceRef != null ? String(raw.priceRef) : '',
+      basis: raw.basis != null ? String(raw.basis) : '',
+      costAsOf: raw.costAsOf != null ? String(raw.costAsOf) : '',
+      unleadedMargin: lmNum(raw.unleadedMargin),
+      dieselMargin: lmNum(raw.dieselMargin),
+      weightedMarginPerL: lmNum(raw.weightedMarginPerL),
+      dailyEstProfit: lmNum(raw.dailyEstProfit),
+      dailyAvgL: lmNum(raw.dailyAvgL),
+      cardFeeRate: lmNum(raw.cardFeeRate),
+      cardFeePct: lmNum(raw.cardFeePct),
+      autoLearnCount: lmNum(raw.autoLearnCount),
+      purchaseCost: {
+        gasoline: lmNum((raw.purchaseCost || {}).gasoline),
+        diesel: lmNum((raw.purchaseCost || {}).diesel)
+      },
+      salePrice: {
+        gasoline: lmNum((raw.salePrice || {}).gasoline),
+        diesel: lmNum((raw.salePrice || {}).diesel)
+      }
+    };
+    if (out.weightedMarginPerL == null || out.unleadedMargin == null || out.dieselMargin == null) return null;
+    return out;
+  }
+  function liveMarginAllowed() {
+    if (isGonjiamMode() || isGonjiamOpsMode()) return false;
+    if (isSimpleView()) return false;
+    try { if (new URLSearchParams(location.search).get('mode') === 'ops') return false; } catch (err) { /* ignore */ }
+    if (currentStationId() !== 'dolgorae') return false;
+    if (pnlPinHas() && !pnlPinUnlocked) return false;
+    return true;
+  }
+  function lmRateText(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return '';
+    return (Math.round(n * 100) / 100).toFixed(2).replace(/0$/, '').replace(/\.$/, '');
+  }
+  function lmSigned(v) {
+    var n = Math.round(Number(v) * 10) / 10;
+    return (n < 0 ? '−' : '+') + Math.abs(n).toFixed(1);
+  }
+  function lmPlain(v) {
+    var n = Math.round(Number(v) * 10) / 10;
+    return (n < 0 ? '−' : '') + Math.abs(n).toFixed(1);
+  }
+  function renderLiveMargin() {
+    var card = $('liveMarginCard');
+    if (!card) return;
+    var store = activeStore();
+    var lm = store && store.liveMargin;
+    if (!liveMarginAllowed() || !lm) { card.hidden = true; card.innerHTML = ''; card.removeAttribute('title'); return; }
+    var feeText = lm.cardFeeRate != null ? lmRateText(lm.cardFeeRate) : '1.46';
+    var badge = '추정' + (lm.priceRef ? ' · ' + lm.priceRef : '');
+    var profitHtml = lm.dailyEstProfit == null
+      ? '—'
+      : (lm.dailyEstProfit < 0 ? '−' : '') + fmt(Math.abs(lm.dailyEstProfit)) + '<span class="lm-unit">원</span>';
+    card.innerHTML =
+      '<div class="card-head">' +
+        '<div><h2 class="card-title">💰 실시간 추정 마진</h2></div>' +
+        '<span class="lm-badge">' + esc(badge) + '</span>' +
+      '</div>' +
+      '<div class="lm-hero">' +
+        '<div class="lm-hero-main">' +
+          '<span class="lm-hero-label">평균 추정 순마진</span>' +
+          '<strong class="lm-hero-num">' + esc(lmPlain(lm.weightedMarginPerL)) + '<span class="lm-unit">원/L</span></strong>' +
+        '</div>' +
+        '<div class="lm-hero-side">' +
+          '<span class="lm-hero-label">일 추정 수익</span>' +
+          '<strong class="lm-profit-num">' + profitHtml + '</strong>' +
+        '</div>' +
+      '</div>' +
+      '<div class="lm-fuels">' +
+        '<span class="lm-chip"><span class="lm-chip-name">무연</span><span class="lm-chip-val">' + esc(lmSigned(lm.unleadedMargin)) + '<span class="lm-chip-unit">원/L</span></span></span>' +
+        '<span class="lm-chip"><span class="lm-chip-name">경유</span><span class="lm-chip-val">' + esc(lmSigned(lm.dieselMargin)) + '<span class="lm-chip-unit">원/L</span></span></span>' +
+      '</div>' +
+      '<p class="lm-note">카드수수료 ' + esc(feeText) + '% 반영 · 사입가 기준</p>';
+    if (lm.basis) card.setAttribute('title', lm.basis);
+    card.hidden = false;
+  }
+
   function renderReportHistoryList() {
     var host = $('reportHistoryList');
     if (!host) return;
@@ -5228,6 +5354,7 @@
   function pnlApplyLockUi() {
     var section = $('tab-profit');
     var gate = $('pnlPinGate');
+    renderLiveMargin();   // v0.1.70: PIN 잠금 ↔ 해제에 따라 현황 탭의 💰 실시간 추정 마진 카드도 함께 숨김/표시
     if (!section || !gate) return;
     var locked = !pnlPinUnlocked;
     section.classList.toggle('pnl-locked', locked);

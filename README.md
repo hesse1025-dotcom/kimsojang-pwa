@@ -110,6 +110,14 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.70 업데이트 (2026-12-27) — 💰 실시간 추정 마진 카드 · 무인 가격 학습(백엔드)
+
+- **지시**: `"자꾸 사람이 무언가를 하는 거는 맘에 안 들어 자동화가 핵심이야 이건"` → `"그렇게 하자"`.
+- **`data/live.json` `dolgorae.liveMargin` · `gonjiam.liveMargin`**: 판매가(오피넷 실시간) − 최근 사입가(S-OIL 최고가격제 13·14차 공급단가 · e-Biz/매입원장 실측 무연 1,724 · 경유 1,713원/L) − 판매가 × 1.4593%. 돌고래 무연 `+15.2` · 경유 `+16.4` · 가중 `15.9원/L` · 일 추정 수익 `○○○원`(최근 7일 평균 33,481 L). `basis`·`priceRef`·`autoLearnCount` 포함.
+- **현황 탭 `💰 실시간 추정 마진` 카드**(`#liveMarginCard` · 대표 모드 · PIN 해제 전용): 큰 숫자 2개(평균 추정 순마진 원/L · 일 추정 수익 원) + 무연·경유 칩 + `카드수수료 1.46% 반영 · 사입가 기준` 한 줄. 버튼·수동 입력·자동 학습 문구 없음. `?mode=s` · `?mode=ops` · 곤지암(`gonjiam.html`·`station-gonjiam`) · PIN 잠금 상태에서는 카드를 숨기고 내용도 비운다(손익 정보 보호).
+- **무인 가격 학습(백엔드)**: `tools/price_learn.py` — 돌고래·곤지암 가격이 직전 대비 1원 이상 변동하면 `work/price-learning/price_events.json`에 자동 기록(중복 없음), 일별 판매량 7일이 쌓이면 7일 전후 판매량 반응(`pre7dAvgL`·`post7dAvgL`·`estMarginDeltaPerDay`)을 자동 계산. `scheduled-actions/⛽-돌고래주유소-유가-모니터링/action.md` 09:12·18:12 회차 스냅샷 저장 직후 실행. `tools/price_optimizer.py`는 완료 이벤트 요약(`learning`)을 함께 출력(47주 회귀 모델은 그대로).
+- **캐시**: `APP_VERSION = 'v0.1.70'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.70'`, `app.js?v=83`, `styles.css?v=63` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).
+
 ### v0.1.69 업데이트 (2026-12-27) — ✨ '💡 오늘의 가격 제안 보기' 버튼 시인성 강화
 
 - **지시**: 현황 탭 `오피넷 주변 유가` 카드 맨 아래 `💡 오늘의 가격 제안 보기` 버튼을 빨간 동그라미로 표시하며 `"좀더 잘보이게"`.

@@ -50,7 +50,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=62">
+  <link rel="stylesheet" href="styles.css?v=63">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -215,6 +215,9 @@
             <span class="pa-open-go" aria-hidden="true">›</span>
           </button>
         </div>
+
+        <!-- v0.1.70: 💰 실시간 추정 마진 (손익 정보 — 대표 모드 · PIN 해제 전용 · ?mode=s · ?mode=ops · 곤지암 · PIN 잠금 상태 숨김) -->
+        <div class="card live-margin-card dolgorae-only" id="liveMarginCard" hidden></div>
 
         <!-- v0.1.37: 🌍 국제유가 · 가격 신호 카드 (data/live.json 최상위 marketSignal · 없으면 숨김) -->
         <div class="card market-card" id="marketSignalCard" hidden>
@@ -927,6 +930,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=82" defer></script>
+  <script src="app.js?v=83" defer></script>
 </body>
 </html>
