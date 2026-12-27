@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.67';
+  var APP_VERSION = 'v0.1.68';
+  /* v0.1.68: 🌍 국제유가 · 가격 신호 카드 — 핵심 3줄만 남기고 요약 문단(summary) 없앰
+     - data/live.json marketSignal: summary "" · drivers 3줄(한 줄 핵심 포인트)로 간결화(숫자·점수·가격·history 무수정).
+     - renderMarketSignal(): summary 가 빈 문자열이면 #msSummary 를 hidden 처리(빈 <p> 여백 없음) — 기존 조건부 숨김 그대로.
+     - styles.css: .ms-drivers 불릿 간격·글씨 크기·색을 올려 390px에서 3줄이 한 줄씩 읽히게 정리. */
   /* v0.1.66: 🔔 가격 제안 푸시 딥링크 — 푸시 알림을 누르면 오늘 이미 닫았어도 💡 오늘의 가격 제안 팝업을 바로 연다
      - 딥링크: 돌고래 `./?action=price-advice` · 곤지암 `./gonjiam.html?action=price-advice` (유가 모니터링 09:12 푸시)
      - 앱 진입 후 live.json 로드 → syncPriceAdviceModal() 에서 `?action=price-advice` 가 있으면

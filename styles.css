@@ -2083,26 +2083,28 @@ body.station-gonjiam #gonjiamPnlCard { display: block; }
   color: var(--text);
   word-break: keep-all;
 }
+/* v0.1.68: 핵심 3줄 불릿 — summary 문단 제거 후 이 3줄이 카드의 본문. 390px에서 한 줄씩 읽히게 간격·크기 보강 */
 .ms-drivers {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 7px;
 }
 .ms-drivers li {
   position: relative;
-  padding-left: 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--muted);
+  padding-left: 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--text);
   word-break: keep-all;
 }
 .ms-drivers li::before {
   content: "•";
   position: absolute;
-  left: 1px;
+  left: 2px;
   top: 0;
   color: var(--brand);
   font-weight: 900;
@@ -2411,7 +2413,7 @@ html.font-large .ms-quote-chg { font-size: 12.5px; }
 html.font-large .ms-score { font-size: 14px; }
 html.font-large .ms-axes { font-size: 13.5px; }
 html.font-large .ms-summary { font-size: 15.5px; }
-html.font-large .ms-drivers li { font-size: 14px; }
+html.font-large .ms-drivers li { font-size: 15.5px; }
 html.font-large .ms-foot { font-size: 13px; }
 html.font-large .report-hist-card { padding: 18px 14px; min-height: 96px; gap: 10px; border-radius: 20px; }
 html.font-large .rhc-title { font-size: 18px; }
