@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.64';
+  var APP_VERSION = 'v0.1.65';
+  /* v0.1.65: 🧹 현황 탭 '일일 판매량 추이' 카드 안 '일자별 판매량 최근 7일 · 1드럼 = 200L' 표 제거
+     - 제거: index.html·gonjiam.html 양쪽의 h3.sub-title '일자별 판매량' + .sales-list(#salesHeadQty · #salesRows)
+     - 유지: 일일 판매량 추이 막대 그래프(#salesChart) · 히어로 · 3칸 요약 · 유종 필터 · '전체 보기 ›' 모달(#salesAllModal, 전체 기간 일자별 내역)
+     - renderSales(): 제거된 표 대신 과거 캐시 HTML 에 남아 있는 마크업(일자별 판매량 h3 + .sales-list)을 만나면 지운다.
+     - data/live.json · Worker · KV · priceAdvice · monthlyPnL 무수정. */
   /* v0.1.64: 🧹 설정 탭 내부 항목 제거 — 사용자에게 필요 없는 백엔드/운영 카드를 index.html·gonjiam.html 양쪽에서 삭제
      - 제거: 계정 연결 상태(#connList·#syncTime) · 주문 규칙·시간 그룹 헤더 · 매일 자동 스케줄(#timelineDaily·#timelinePeriodic)
        · 업장 시간 설정(setCutoff·setArrival·setChecks·setPriceAm·setPricePm) · 자동주문 규칙(rule*) · 자동화 연동 안내
@@ -1786,6 +1791,19 @@
       }
     });
     if ($('salesEmptyNote')) $('salesEmptyNote').textContent = salesCloseH + '시 재고 실측이 쌓이면 여기에 표시돼요.';
+    /* v0.1.65: 현황 카드의 '일자별 판매량 · 최근 7일' 표 삭제 — 전체 내역은 '전체 보기 ›' 모달에서 본다.
+       과거 캐시 HTML 에 남아 있는 표(h3.sub-title + .sales-list + #salesRows)가 있으면 제거한다. */
+    var staleRows = $('salesRows');
+    if (staleRows) {
+      var staleList = (staleRows.closest ? staleRows.closest('.sales-list') : null) || staleRows.parentNode;
+      if (staleList && staleList.parentNode) {
+        var staleTitle = staleList.previousElementSibling;
+        staleList.parentNode.removeChild(staleList);
+        if (staleTitle && staleTitle.classList && staleTitle.classList.contains('sub-title') && /일자별 판매량/.test(staleTitle.textContent || '')) {
+          staleTitle.parentNode.removeChild(staleTitle);
+        }
+      }
+    }
     var body = $('salesBody');
     var empty = $('salesEmpty');
     var note = $('salesFootnote');
@@ -1847,17 +1865,19 @@
     $('salesLegendBar').className = 'lg-bar ' + flt.cls;
     $('salesLegendBarTxt').textContent = flt.key === 'total' ? '전체 판매량' : flt.label + ' 판매량';
     if ($('salesLegendAvg')) $('salesLegendAvg').textContent = avgVal > 0 ? fmtDrums(avgVal) + ' 드럼' : '—';
-    $('salesHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (드럼)';
+    if ($('salesHeadQty')) $('salesHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (드럼)';   // v0.1.65: 현황 카드 표는 삭제 · 남아 있을 때만 갱신
 
     $('salesChart').innerHTML = buildSalesChart(recent, flt, avgVal);
     $('salesChart').setAttribute('aria-label', '일일 판매량 추이(' + flt.label + ', 드럼): ' + recent.map(function (e) {
       return salesDateParts(e.date).md + ' ' + fmtDrums(salesEntryVal(e, flt.key)) + '드럼(' + fmt(salesEntryVal(e, flt.key)) + '리터)';
     }).join(', ') + (avgVal > 0 ? ', 7일 일평균 ' + fmtDrums(avgVal) + '드럼' : ''));
 
-    // v0.1.28: 현황 카드에는 최근 7일만 — 전체 기간은 '전체 보기 ›' 모달에서 본다
-    $('salesRows').innerHTML = recent.slice().reverse().map(function (e) {
-      return salesRowHtml(e, flt, avgVal);
-    }).join('');
+    // v0.1.65: 현황 카드의 일자별 표(#salesRows)는 노출하지 않는다 — 전체 기간 일자별 내역은 '전체 보기 ›' 모달에서 본다
+    if ($('salesRows')) {
+      $('salesRows').innerHTML = recent.slice().reverse().map(function (e) {
+        return salesRowHtml(e, flt, avgVal);
+      }).join('');
+    }
 
     renderSalesAll(store, hist, flt, avgVal);
   }
