@@ -110,6 +110,12 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.66 업데이트 (2026-12-27) — 🔔 가격 제안 푸시 딥링크 (`?action=price-advice`)
+
+- **딥링크**: 유가 모니터링 09:12 푸시(돌고래 `./?action=price-advice` · 곤지암 `./gonjiam.html?action=price-advice`)를 누르면 `app.js` `syncPriceAdviceModal()` 이 `?action=price-advice` 를 읽어 **오늘 이미 팝업을 닫았어도(`ksj_price_advice_seen_date_*` 무시)** 현재 지점의 `openPriceAdviceModal({ auto: false })` 로 💡 오늘의 가격 제안 팝업을 바로 연다(돌고래·곤지암 공통, live.json 로드 후 · 오프라인이면 저장된 제안으로).
+- **URL 정리**: 팝업을 연 뒤 `history.replaceState` 로 `action=price-advice` 만 제거(`mode`·`u`·`station`·`tab` 등 다른 쿼리 보존) → 새로고침해도 다시 뜨지 않는다.
+- **캐시**: `APP_VERSION = 'v0.1.66'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.66'`, `app.js?v=79`, `styles.css?v=59` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).
+
 ### v0.1.65 업데이트 (2026-12-27) — 🧹 현황 탭 '일자별 판매량 최근 7일' 표 제거
 
 - **제거 (`index.html` · `gonjiam.html` 양쪽 현황 탭 `일일 판매량 추이` 카드 안)** — 막대 그래프 바로 아래에 있던 `일자별 판매량 · 최근 7일 · 1드럼 = 200L` 표(`h3.sub-title` + `.sales-list` · `#salesHeadQty` · `#salesRows`). 사용자 지시 `"이 부분은 삭제 해도 될 거 같애 일 일 판매량 추위 들어가서 보면 되잖아"`.

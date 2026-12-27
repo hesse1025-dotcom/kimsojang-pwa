@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.65';
+  var APP_VERSION = 'v0.1.66';
+  /* v0.1.66: 🔔 가격 제안 푸시 딥링크 — 푸시 알림을 누르면 오늘 이미 닫았어도 💡 오늘의 가격 제안 팝업을 바로 연다
+     - 딥링크: 돌고래 `./?action=price-advice` · 곤지암 `./gonjiam.html?action=price-advice` (유가 모니터링 09:12 푸시)
+     - 앱 진입 후 live.json 로드 → syncPriceAdviceModal() 에서 `?action=price-advice` 가 있으면
+       `ksj_price_advice_seen_date_*`(오늘 이미 봄)를 무시하고 현재 지점의 openPriceAdviceModal({ auto: false }) 를 연다(돌고래·곤지암 공통).
+     - 팝업을 연 뒤 history.replaceState 로 URL 에서 action=price-advice 만 제거(mode·u·station·tab 등 다른 쿼리 보존) → 새로고침 시 다시 안 뜸.
+     - data/live.json · Worker · KV 무수정. */
   /* v0.1.65: 🧹 현황 탭 '일일 판매량 추이' 카드 안 '일자별 판매량 최근 7일 · 1드럼 = 200L' 표 제거
      - 제거: index.html·gonjiam.html 양쪽의 h3.sub-title '일자별 판매량' + .sales-list(#salesHeadQty · #salesRows)
      - 유지: 일일 판매량 추이 막대 그래프(#salesChart) · 히어로 · 3칸 요약 · 유종 필터 · '전체 보기 ›' 모달(#salesAllModal, 전체 기간 일자별 내역)
@@ -1319,6 +1325,8 @@
         renderConnections(activeStore());
         saveState();
         if (manual) toast('실시간 데이터를 불러오지 못했어요');
+        // v0.1.66: 오프라인이어도 푸시 딥링크면 저장된 제안으로 팝업을 연다
+        if (priceAdviceDeepLinkPending) syncPriceAdviceModal();
         return false;
       });
     }
@@ -1359,6 +1367,8 @@
       renderConnections(activeStore());
       saveState();
       if (manual) toast('실시간 데이터를 불러오지 못했어요');
+      // v0.1.66: 오프라인이어도 푸시 딥링크면 저장된 제안으로 팝업을 연다
+      if (priceAdviceDeepLinkPending) syncPriceAdviceModal();
       return false;
     });
   }
@@ -1493,7 +1503,7 @@
     // v0.1.39: 손익 비밀번호 변경 모달이 닫히면 입력 상태를 초기화
     if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
     // v0.1.63: 오늘의 가격 제안 팝업도 어떤 방식으로 닫든(확인·다시 보기 닫기·✕·배경·Escape) 그 지점의 오늘 날짜를 봤음으로 기록
-    if (wasOpen && id === 'priceAdviceModal') markPriceAdviceSeen();
+    if (wasOpen && id === 'priceAdviceModal') { markPriceAdviceSeen(); priceAdviceDeepLinkActive = false; }
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
     // v0.1.63: 다른 팝업(주간 수급보고·주문 확인 등)이 닫히면 오늘의 가격 제안 팝업을 이어서 띄운다
     if (wasOpen && id !== 'priceAdviceModal') setTimeout(function () { syncPriceAdviceModal(); }, 0);
@@ -3745,6 +3755,28 @@
   /* ------------------------------------------------------------------ */
   var PRICE_ADVICE_SEEN_KEY_PREFIX = 'ksj_price_advice_seen_date_';
 
+  /* v0.1.66: 🔔 가격 제안 푸시 딥링크 (/?action=price-advice · /gonjiam.html?action=price-advice)
+     - pending: 딥링크로 열렸지만 아직 팝업을 못 띄운 상태(live.json 로드 전 · 다른 팝업이 열려 있을 때)
+     - active:  딥링크로 연 팝업이 살아 있는 상태 — 다른 팝업에 잠깐 가려지면 그 팝업이 닫힐 때 다시 띄운다
+     - 사용자가 팝업을 닫으면 active 해제(closeModal 훅) */
+  var priceAdviceDeepLinkPending = false;
+  var priceAdviceDeepLinkActive = false;
+  (function initPriceAdviceDeepLink() {
+    try {
+      if (new URLSearchParams(location.search).get('action') === 'price-advice') priceAdviceDeepLinkPending = true;
+    } catch (err) { priceAdviceDeepLinkPending = false; }
+  })();
+  /* URL 에서 action=price-advice 만 지운다 — mode · u · station · tab 같은 다른 쿼리와 hash 는 그대로 둔다 */
+  function clearPriceAdviceDeepLinkParam() {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('action') !== 'price-advice') return;
+      q.delete('action');
+      var qs = q.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + (location.hash || ''));
+    } catch (err) { /* ignore */ }
+  }
+
   function paNum(v) {
     if (v == null || v === '') return null;
     var n = Number(String(v).replace(/−/g, '-').replace(/[^\d.\-+]/g, ''));
@@ -3928,11 +3960,19 @@
         modal.hidden = true;
         if (!anyModalOpen()) document.body.style.overflow = '';
       }
+      priceAdviceDeepLinkActive = false;
       return;
     }
     var pa = currentPriceAdvice();
     if (!pa) return;
+    var deepLink = priceAdviceDeepLinkPending || priceAdviceDeepLinkActive;
     if (modal && !modal.hidden) {
+      // v0.1.66: 딥링크 처리 중 팝업이 이미 열려 있으면 딥링크는 처리된 것으로 본다
+      if (priceAdviceDeepLinkPending) {
+        priceAdviceDeepLinkPending = false;
+        priceAdviceDeepLinkActive = true;
+        clearPriceAdviceDeepLinkParam();
+      }
       // v0.1.63: 열려 있는 팝업이 다른 지점 것이면(지점 전환 등) 지금 지점 제안으로 바꿔 준다
       var curSid = priceAdviceStationId();
       if (modal.getAttribute('data-pa-station') && modal.getAttribute('data-pa-station') !== curSid) {
@@ -3942,6 +3982,15 @@
       return;
     }
     if (anyModalOpen('priceAdviceModal')) return;
+    // v0.1.66: 푸시 딥링크(?action=price-advice)면 오늘 이미 닫았어도(seen 무시) 가격 제안 팝업을 바로 연다
+    if (deepLink) {
+      if (openPriceAdviceModal({ auto: false })) {
+        priceAdviceDeepLinkPending = false;
+        priceAdviceDeepLinkActive = true;
+        clearPriceAdviceDeepLinkParam();
+      }
+      return;
+    }
     if (readPriceAdviceSeen() === pa.date) return;   // 이 지점은 오늘 이미 봤다 — 하루 동안 다시 안 뜸
     openPriceAdviceModal({ auto: true });
   }
