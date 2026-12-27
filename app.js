@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.68';
+  var APP_VERSION = 'v0.1.69';
   /* v0.1.68: 🌍 국제유가 · 가격 신호 카드 — 핵심 3줄만 남기고 요약 문단(summary) 없앰
      - data/live.json marketSignal: summary "" · drivers 3줄(한 줄 핵심 포인트)로 간결화(숫자·점수·가격·history 무수정).
      - renderMarketSignal(): summary 가 빈 문자열이면 #msSummary 를 hidden 처리(빈 <p> 여백 없음) — 기존 조건부 숨김 그대로.

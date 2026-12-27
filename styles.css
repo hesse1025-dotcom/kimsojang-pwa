@@ -2695,17 +2695,43 @@ html.font-large .pnl-hist-pending-row { font-size: 16.5px; }
    - 모달(#priceAdviceModal · .price-advice-sheet):
      헤더+날짜 · 한 줄 결론 · 무연/경유 한 줄 가격 카드(줄바꿈 없음) · 2~3줄 핵심 팩트 · 경쟁사/사입가 · 기준 시각
    ========================================================================== */
+/* v0.1.69: '💡 오늘의 가격 제안 보기' 버튼 시인성 강화 — 진한 브랜드 그린 그라데이션 + 흰 굵은 글씨 + 골드 날짜 배지 CTA */
 .price-advice-open {
-  display: flex; align-items: center; gap: 7px;
-  width: 100%; min-height: 46px; margin-top: 10px; padding: 9px 12px;
-  border: 0; border-radius: 14px; background: var(--brand-soft); color: var(--brand);
-  font-size: 14px; font-weight: 800; letter-spacing: -0.01em; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; min-height: 52px; margin-top: 12px; padding: 13px 16px;
+  border: 0; border-radius: 14px;
+  background: linear-gradient(135deg, #0B7A4F 0%, #006B3F 58%, #00522F 100%);
+  color: #FFFFFF;
+  font-size: 15px; font-weight: 800; letter-spacing: -0.01em; text-align: left; cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 107, 63, .30), inset 0 1px 0 rgba(255, 255, 255, .18);
+  transition: transform .12s ease, filter .12s ease, box-shadow .12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.price-advice-open:active { transform: scale(.985); }
-.price-advice-open .pa-open-icon { font-size: 16px; line-height: 1; }
-.price-advice-open .pa-open-label { flex: 1; min-width: 0; }
-.price-advice-open .pa-open-date { font-size: 12px; font-weight: 800; opacity: .72; font-variant-numeric: tabular-nums; }
-.price-advice-open .pa-open-go { font-size: 17px; font-weight: 900; opacity: .6; }
+.price-advice-open:active {
+  transform: scale(.98);
+  filter: brightness(.92);
+  box-shadow: 0 3px 8px rgba(0, 107, 63, .28), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.price-advice-open:focus-visible { outline: 3px solid rgba(0, 107, 63, .35); outline-offset: 2px; }
+:root[data-theme="dark"] .price-advice-open {
+  background: linear-gradient(135deg, #0E8A54 0%, #0A6B41 58%, #07542F 100%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.price-advice-open .pa-open-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.price-advice-open .pa-open-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.price-advice-open .pa-open-date {
+  flex-shrink: 0; font-size: 12.5px; font-weight: 800; letter-spacing: 0;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(245, 184, 0, .95); color: #004D2D;
+}
+.price-advice-open .pa-open-date:empty { display: none; }
+.price-advice-open .pa-open-go { flex-shrink: 0; font-size: 20px; font-weight: 900; opacity: .95; margin-left: -2px; }
+/* 곤지암 큰 글씨 모드 — 1줄 유지 */
+html.font-large .price-advice-open { font-size: 16.5px; min-height: 56px; padding: 13px 14px; gap: 6px; }
+html.font-large .price-advice-open .pa-open-icon { font-size: 19px; }
+html.font-large .price-advice-open .pa-open-date { font-size: 13.5px; padding: 3px 8px; }
+html.font-large .price-advice-open .pa-open-go { font-size: 21px; }
 
 .price-advice-sheet { padding-top: 14px; }
 .pa-head { align-items: center; gap: 8px; }
