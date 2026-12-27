@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.70';
+  var APP_VERSION = 'v0.1.71';
+  /* v0.1.71: 🔄 무인 자동 업데이트 — 앱을 껐다 켜지 않아도 새 배포가 자동 반영
+     - sw.js: install skipWaiting · activate clients.claim + 옛 캐시 삭제 · HTML(navigation)·app.js·styles.css·data/live.json 은 network-first(no-store, 오프라인일 때만 캐시 폴백)
+     - app.js: register('./sw.js', { updateViaCache: 'none' }) · 시작/visibilitychange(포그라운드 복귀)/30분 주기 reg.update() · reg.waiting → SKIP_WAITING
+     - controllerchange: 첫 설치(이전 컨트롤러 없음)는 리로드 안 함 · 입력 중(input/textarea 값 있음)은 blur 후 · sessionStorage 10초 가드 뒤 자동 location.reload()
+     - 팝업·배너 없음. UI·권한 가드·data/live.json 무수정. */
   /* v0.1.70: 💰 실시간 추정 마진 카드 — 대표 모드(전체 보기 · PIN 해제) 전용
      - data/live.json dolgorae.liveMargin / gonjiam.liveMargin (tools/price_learn.py 가 유가 스냅샷·live.json 만으로 무인 갱신)
        계산식: 판매가(오피넷 실시간) − 최근 사입가(S-OIL 13·14차 공급단가 · e-Biz/매입원장 실측) − 판매가 × 0.014593
@@ -1324,6 +1329,8 @@
     var url = LIVE_URL + '?t=' + Date.now();
     var liveReq = fetch(url, { cache: 'no-store' }).then(function (res) {
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
+      // v0.1.71: 서비스 워커가 오프라인 캐시 폴백으로 응답한 경우(신선한 데이터 아님) → 기존처럼 '오프라인 · 마지막 값'으로 처리
+      if (res.headers && res.headers.get('X-KSJ-Cache') === 'hit') throw new Error('offline-cache');
       return res.json();
     });
     if (isGonjiamMode()) {
@@ -6129,12 +6136,126 @@
 
   initChat();   // v0.1.49: 업무지시 탭 (지시 보내기 · 목록 · 탭 배지 · ?chat=1 → 업무지시 탭)
 
-  // 서비스 워커 등록 (상대 경로 → GitHub Pages 서브패스에서도 동작)
+  /* 서비스 워커 등록 + v0.1.71 무인 자동 업데이트 (상대 경로 → GitHub Pages 서브패스에서도 동작)
+     - 앱 시작 · 백그라운드 → 포그라운드 복귀(visibilitychange) · 30분 주기로 reg.update() 로 새 sw.js 확인
+     - controllerchange(새 서비스 워커 활성화) 시: 첫 설치(기존 컨트롤러 없음)는 새로고침하지 않고,
+       입력 중인 input/textarea 가 있으면 포커스가 빠질 때까지 기다렸다가 10초 가드 뒤 자동 새로고침한다.
+     - 사용자에게 팝업·배너를 띄우지 않는다 (완전 무인 자동 반영) */
   if ('serviceWorker' in navigator) {
+    var SW_RELOAD_GUARD_KEY = 'ksj.sw.reloadedAt';
+    var SW_RELOAD_MIN_GAP_MS = 10 * 1000;
+    var SW_UPDATE_INTERVAL_MS = 30 * 60 * 1000;
+    var swReg = null;
+    var swHadController = !!navigator.serviceWorker.controller;
+    var swReloadPending = false;
+    var swPendingTimer = null;
+
+    function swIsTyping() {
+      var el = document.activeElement;
+      if (!el || !el.tagName) return false;
+      var tag = el.tagName.toUpperCase();
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
+      var type = String(el.type || '').toLowerCase();
+      if (tag === 'INPUT' && /^(checkbox|radio|button|submit|reset|range|color|file|hidden|image)$/.test(type)) return false;
+      if (String(el.value || '').length === 0) return false;
+      // 화면에 보이지 않는(숨긴) 입력란은 입력 중으로 보지 않는다
+      if (el.getClientRects && el.getClientRects().length === 0) return false;
+      return true;
+    }
+
+    function swReloadOnce() {
+      try {
+        var last = parseInt(sessionStorage.getItem(SW_RELOAD_GUARD_KEY) || '0', 10) || 0;
+        if (Date.now() - last < SW_RELOAD_MIN_GAP_MS) return;   // 10초 내 중복 새로고침 금지
+        sessionStorage.setItem(SW_RELOAD_GUARD_KEY, String(Date.now()));
+      } catch (err) { /* sessionStorage 를 못 써도 1회는 새로고침 */ }
+      location.reload();
+    }
+
+    function swApplyUpdate() {
+      if (swIsTyping()) {
+        // 입력 중인 값 보호: 포커스가 빠지거나 값이 비워진 뒤에 새로고침
+        swReloadPending = true;
+        if (swPendingTimer) return;
+        swPendingTimer = setInterval(function () {
+          if (!swReloadPending) { clearInterval(swPendingTimer); swPendingTimer = null; return; }
+          if (document.visibilityState !== 'visible') return;
+          if (swIsTyping()) return;
+          swReloadPending = false;
+          clearInterval(swPendingTimer); swPendingTimer = null;
+          swReloadOnce();
+        }, 1000);
+        return;
+      }
+      swReloadOnce();
+    }
+
+    // 입력란에서 포커스가 빠지면 대기 중이던 새로고침을 바로 실행
+    document.addEventListener('focusout', function () {
+      if (!swReloadPending) return;
+      setTimeout(function () {
+        if (!swReloadPending) return;
+        if (swIsTyping()) return;
+        swReloadPending = false;
+        if (swPendingTimer) { clearInterval(swPendingTimer); swPendingTimer = null; }
+        swReloadOnce();
+      }, 250);
+    }, true);
+
+    // 새 서비스 워커가 활성화(controllerchange)될 때만 자동 새로고침
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!swHadController) {
+        // 최초 방문(이전 컨트롤러 없음) + clients.claim → 새로고침 금지 (불필요한 리로드 방지)
+        swHadController = true;
+        return;
+      }
+      swApplyUpdate();
+    });
+
+    function swActivateWaiting(reg) {
+      if (reg && reg.waiting) {
+        try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (err) { /* ignore */ }
+      }
+    }
+
+    function swCheckForUpdate() {
+      if (!swReg) return;
+      swActivateWaiting(swReg);
+      try {
+        var p = swReg.update();
+        if (p && typeof p.then === 'function') {
+          p.then(function (reg) { swActivateWaiting(reg || swReg); }).catch(function () {});
+        }
+      } catch (err) { /* ignore */ }
+    }
+
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function (err) {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        swReg = reg;
+        swActivateWaiting(reg);
+        // 새 워커가 설치되면 기존 탭을 바로 최신으로 교체
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (err) { /* ignore */ }
+            }
+          });
+        });
+        swCheckForUpdate();   // 앱 시작 시 즉시 새 버전 확인
+      }).catch(function (err) {
         if (window.console && console.warn) console.warn('Service worker registration failed:', err);
       });
     });
+
+    // 백그라운드 → 포그라운드 복귀 시 새 버전 확인
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') swCheckForUpdate();
+    });
+    // 30분마다 새 버전 확인 (앱을 켜 둔 채 오래 두어도 자동 반영)
+    setInterval(function () {
+      if (document.visibilityState === 'visible') swCheckForUpdate();
+    }, SW_UPDATE_INTERVAL_MS);
   }
 })();

@@ -1,10 +1,14 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
-   정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.70 (2026-12-27 💰 실시간 추정 마진 카드 — styles.css?v=63 · app.js?v=83) */
+   v0.1.71 무인 자동 업데이트:
+   - install: skipWaiting() / activate: 옛 캐시 삭제 + clients.claim()
+   - 페이지 이동(HTML) · app.js · styles.css · data/live.json: network-first(cache: 'no-store') → 오프라인일 때만 캐시 폴백
+   - 아이콘 · 매니페스트 등 정적 파일: cache-first (속도 유지)
+   - data/pnl_history_2026.json: 기존처럼 network-only (캐시 금지)
+   캐시 v0.1.71 (2026-12-28 🔄 무인 자동 업데이트 — styles.css?v=63 · app.js?v=84) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.70';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.71';
 var APP_SHELL = [
   './',
   './index.html',
@@ -13,7 +17,7 @@ var APP_SHELL = [
   './gonjiam-manifest.json',
   './manual.html',
   './styles.css?v=63',
-  './app.js?v=83',
+  './app.js?v=84',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
@@ -30,17 +34,66 @@ var APP_SHELL = [
   './icons/icon-maskable-192.png'
 ];
 
+// 캐시 키에서 쿼리스트링(?t=...)을 뺀 정규 URL — data/live.json?t=... 처럼 매번 달라지는 요청도 같은 캐시에 넣고 찾기 위해
+function canonicalKey(url) {
+  return url.origin + url.pathname;
+}
+
+function putInCache(cacheKey, res) {
+  var copy;
+  try { copy = res.clone(); } catch (err) { return Promise.resolve(); }
+  return caches.open(CACHE_NAME).then(function (cache) {
+    return cache.put(cacheKey, copy);
+  }).catch(function () {});
+}
+
+// network-first: 항상 신선한 네트워크(cache: 'no-store') → 성공하면 캐시 갱신 → 오프라인(네트워크 실패)일 때만 캐시 폴백
+// markOffline: 캐시 폴백 응답에 X-KSJ-Cache: hit 헤더를 붙인다 (data/live.json — 앱이 오프라인 상태로 표시하도록)
+function networkFirst(event, req, cacheKey, offlineFallbackKey, markOffline) {
+  // navigate 요청은 new Request(req, init)가 불가하므로 URL로 새 GET 요청을 만든다
+  event.respondWith(
+    fetch(req.url, { cache: 'no-store', credentials: 'same-origin' }).then(function (res) {
+      if (res && res.status === 200 && res.type === 'basic') {
+        var p = putInCache(cacheKey, res);
+        try { event.waitUntil(p); } catch (err) { /* ignore */ }
+      }
+      return res;
+    }).catch(function (err) {
+      return caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(cacheKey, { ignoreSearch: true }).then(function (cached) {
+          if (cached && markOffline) {
+            var headers = new Headers(cached.headers);
+            headers.set('X-KSJ-Cache', 'hit');
+            return new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers: headers });
+          }
+          if (cached) return cached;
+          if (offlineFallbackKey) {
+            return cache.match(offlineFallbackKey).then(function (fb) {
+              if (fb) return fb;
+              return cache.match('./index.html').then(function (idx) {
+                return idx || cache.match('./');
+              });
+            });
+          }
+          throw err;
+        });
+      });
+    })
+  );
+}
+
 self.addEventListener('install', function (event) {
+  // 새 서비스 워커를 기다리지 않고 바로 활성화 대기 상태로 (무인 자동 업데이트)
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(function (cache) {
-        // cache: 'reload' — 배포 직후 브라우저 HTTP 캐시의 옛 파일을 받지 않도록
-        var scope = self.registration.scope;
-        return cache.addAll(APP_SHELL.map(function (url) {
-          return new Request(new URL(url, scope).href, { cache: 'reload' });
-        }));
-      })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(CACHE_NAME).then(function (cache) {
+      // cache: 'reload' — 배포 직후 브라우저 HTTP 캐시의 옛 파일을 받지 않도록
+      var scope = self.registration.scope;
+      // 항목 하나가 실패해도 install 전체가 실패하지 않게 항목별로 처리 (실패 항목은 다음 온라인 요청 때 캐시됨)
+      return Promise.all(APP_SHELL.map(function (url) {
+        return cache.add(new Request(new URL(url, scope).href, { cache: 'reload' })).catch(function () {});
+      }));
+    }).catch(function () {})
   );
 });
 
@@ -57,6 +110,13 @@ self.addEventListener('activate', function (event) {
   );
 });
 
+// 앱(app.js)이 새 버전 발견 시 { type: 'SKIP_WAITING' } 메시지를 보내면 즉시 활성화
+self.addEventListener('message', function (event) {
+  if (event && event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
@@ -65,41 +125,36 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
 
-  // 실시간 데이터(data/live.json) · 월별 손익 추이(data/pnl_history_2026.json): 절대 캐시하지 않고 항상 네트워크에서 직접 가져온다.
+  // v0.1.71: 실시간 데이터(data/live.json) — network-first(no-store), 오프라인일 때만 마지막 캐시로 폴백(앱은 X-KSJ-Cache 헤더로 오프라인 인식)
+  if (/\/data\/live\.json$/.test(url.pathname)) {
+    networkFirst(event, req, canonicalKey(url), null, true);
+    return;
+  }
+
+  // 월별 손익 추이(data/pnl_history_2026.json): 기존처럼 절대 캐시하지 않고 항상 네트워크에서 직접 가져온다.
   // (network-only · 오프라인이면 실패를 그대로 돌려줘 앱이 마지막 동기화 값을 유지하게 한다)
-  if (/\/data\/(live|pnl_history_2026)\.json$/.test(url.pathname)) {
+  if (/\/data\/pnl_history_2026\.json$/.test(url.pathname)) {
     event.respondWith(fetch(req, { cache: 'no-store' }));
     return;
   }
 
-  // 페이지 이동: 네트워크 우선 → 오프라인이면 캐시된 셸
-  // (index.html · gonjiam.html 응답만 셸 캐시에 저장하고, 다른 페이지는 캐시 셸을 덮어쓰지 않는다.)
+  // 페이지 이동(HTML): network-first(no-store) → 오프라인이면 캐시된 셸
+  // (index.html · gonjiam.html 응답만 셸 캐시에 저장하고, 다른 페이지는 자기 경로에 저장한다.)
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).then(function (res) {
-        try {
-          var isIndex = /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname) || /\/gonjiam\.html$/.test(url.pathname);
-          if (isIndex) {
-            var cacheKey = (/\/gonjiam\.html$/.test(url.pathname)) ? './gonjiam.html' : './index.html';
-            var copy = res.clone();
-            caches.open(CACHE_NAME).then(function (cache) {
-              cache.put(cacheKey, copy).catch(function () {});
-            }).catch(function () {});
-          }
-        } catch (err) { /* ignore */ }
-        return res;
-      }).catch(function () {
-        // 오프라인: 곤지암 전용 페이지는 곤지암 셸로, 나머지는 앱 셸로 폴백
-        var fallback = /\/gonjiam\.html$/.test(url.pathname) ? './gonjiam.html' : './index.html';
-        return caches.match(fallback).then(function (cached) {
-          return cached || caches.match('./index.html') || caches.match('./');
-        });
-      })
-    );
+    var isGonjiam = /\/gonjiam\.html$/.test(url.pathname);
+    var isIndex = /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname) || isGonjiam;
+    var navKey = isGonjiam ? './gonjiam.html' : (isIndex ? './index.html' : canonicalKey(url));
+    networkFirst(event, req, navKey, isGonjiam ? './gonjiam.html' : './index.html');
     return;
   }
 
-  // 정적 에셋: 캐시 우선 → 없으면 네트워크 후 캐시 저장
+  // v0.1.71: 앱 코드·스타일(app.js · styles.css) — network-first(no-store), 오프라인일 때만 캐시
+  if (/\/(app\.js|styles\.css)$/.test(url.pathname)) {
+    networkFirst(event, req, url.origin + url.pathname + url.search, null);
+    return;
+  }
+
+  // 그 외 정적 에셋(아이콘·매니페스트 등): 캐시 우선 → 없으면 네트워크 후 캐시 저장
   event.respondWith(
     caches.match(req).then(function (cached) {
       if (cached) return cached;
