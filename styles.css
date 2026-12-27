@@ -1462,144 +1462,6 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
   color: var(--muted);
 }
 .settings-group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.pin-lock-box {
-  display: grid;
-  gap: 10px;
-  padding: 11px 12px;
-  background: var(--surface-2);
-  border-radius: 13px;
-}
-.pin-lock-box p { font-size: 13.5px; font-weight: 600; color: var(--muted); }
-.pin-lock-box .btn { min-height: 42px; font-size: 14px; border-radius: 11px; }
-
-/* ---------- 보관증 탭 (v0.1.19) ---------- */
-.voucher-pin-row { display: flex; gap: 8px; }
-.voucher-pin-inp { flex: 1; min-width: 0; text-align: center !important; letter-spacing: .3em; font-size: 20px !important; font-weight: 800; padding-left: .3em !important; }
-.voucher-pin-inp::placeholder { letter-spacing: 0; font-size: 15px; font-weight: 700; }
-.voucher-unlock-btn { flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
-.voucher-pin-msg { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--bad); }
-.voucher-head-actions { display: flex; align-items: center; gap: 6px; }
-.stat-grid.voucher-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2px; }
-.voucher-stats .stat strong { font-size: 13.5px; letter-spacing: -0.03em; }
-.voucher-filter-group { display: grid; gap: 6px; margin-bottom: 10px; }
-.voucher-filter-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.vf-chip {
-  appearance: none;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 6px 11px;
-  font-size: 12.5px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  min-height: 32px;
-}
-.vf-chip:active { transform: scale(.96); }
-.vf-chip.active { background: var(--brand); color: #FFFFFF; border-color: var(--brand); }
-:root[data-theme="dark"] .vf-chip.active { background: #0E8A54; border-color: #0E8A54; }
-.voucher-list { display: grid; gap: 8px; }
-.voucher-item { background: var(--surface-2); border-radius: 14px; padding: 11px 12px; display: grid; gap: 3px; }
-.voucher-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.voucher-code { font-size: 19px; font-weight: 800; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
-.voucher-amount { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
-.voucher-meta { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
-.voucher-memo { color: var(--text); font-weight: 600; }
-.voucher-actions { display: flex; gap: 6px; margin-top: 5px; }
-.voucher-actions .btn { min-height: 38px; padding: 7px 11px; font-size: 13px; border-radius: 10px; flex: 0 1 auto; }
-.voucher-empty { text-align: center; padding: 18px 8px; color: var(--muted); font-size: 13.5px; }
-.voucher-receipt-wrap { display: flex; justify-content: center; align-items: center; min-height: 130px; background: var(--surface-2); border-radius: 14px; padding: 10px; }
-.voucher-receipt-wrap img { max-width: 100%; max-height: 62dvh; border-radius: 10px; display: block; }
-.voucher-staff-list { display: grid; gap: 7px; }
-.voucher-staff-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; background: var(--surface-2); border-radius: 12px; }
-.voucher-staff-main { min-width: 0; }
-.voucher-staff-name { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-.voucher-staff-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-.voucher-staff-row .btn { min-height: 36px; padding: 6px 10px; font-size: 12.5px; flex: 0 0 auto; border-radius: 10px; }
-.voucher-pin-done { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--good-bg); color: var(--good); }
-.voucher-pin-none { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); }
-
-/* ---------- v0.1.20: 취소 요청 배지 · 승인번호 · 반려/승인 ---------- */
-.voucher-req-banner {
-  appearance: none;
-  width: 100%;
-  border: 1.5px solid rgba(198, 40, 40, .35);
-  background: var(--bad-bg);
-  color: var(--bad);
-  border-radius: 14px;
-  padding: 11px 12px;
-  margin: 10px 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  text-align: left;
-}
-.voucher-req-banner:active { transform: scale(.985); }
-.voucher-req-banner-ic { font-size: 16px; line-height: 1; }
-.voucher-req-banner-text { flex: 1; min-width: 0; }
-.voucher-req-banner-text strong { font-size: 16px; font-weight: 900; }
-.voucher-req-banner-arrow { font-size: 20px; line-height: 1; opacity: .7; }
-.vf-chip-req.has-req { border-color: rgba(198, 40, 40, .45); background: var(--bad-bg); color: var(--bad); }
-.vf-chip-req.active { background: var(--bad) !important; border-color: var(--bad) !important; color: #FFFFFF !important; }
-.voucher-item.is-cancel-req {
-  background: #FFF6F2;
-  border: 1.5px solid rgba(198, 40, 40, .35);
-}
-:root[data-theme="dark"] .voucher-item.is-cancel-req { background: rgba(198, 40, 40, .14); }
-.voucher-req-tag { background: var(--bad) !important; color: #FFFFFF !important; font-weight: 800; }
-.voucher-approval strong { color: var(--text); font-weight: 800; letter-spacing: 0.01em; }
-.voucher-req-box {
-  background: var(--bad-bg);
-  border-radius: 12px;
-  padding: 9px 11px;
-  margin: 5px 0 2px;
-  display: grid;
-  gap: 2px;
-}
-.voucher-req-title { font-size: 13.5px; font-weight: 900; color: var(--bad); letter-spacing: -0.01em; }
-.voucher-req-meta { font-size: 12px; font-weight: 700; color: #8E1F1F; }
-:root[data-theme="dark"] .voucher-req-meta { color: #FFB4B4; }
-.voucher-actions { flex-wrap: wrap; }
-.voucher-no-receipt { font-size: 11.5px; font-weight: 700; color: var(--faint); }
-
-/* ---------- v0.1.21: 관리자 마감 정산 ---------- */
-.voucher-closing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
-.voucher-closing-cell { background: var(--surface-2); border-radius: 12px; padding: 10px 10px; display: grid; gap: 3px; min-width: 0; }
-.voucher-closing-label { font-size: 12.5px; font-weight: 800; color: var(--muted); }
-.voucher-closing-cell strong { font-size: clamp(19px, 5.7vw, 23px); font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.15; }
-.voucher-closing-sub { font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.35; }
-.voucher-closing-cell strong.is-plus { color: var(--good); }
-.voucher-closing-cell strong.is-minus { color: var(--bad); }
-.voucher-closing-cancelled { margin-top: 7px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
-.voucher-closing-balance { margin-top: 6px; font-size: 12.5px; font-weight: 800; color: var(--text); }
-.voucher-closing-period { margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }
-.voucher-closing-btn { margin-top: 10px; min-height: 48px; font-size: 16px; border-radius: 14px; }
-.voucher-closing-history { display: grid; gap: 8px; }
-.closing-history-item { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; display: grid; gap: 3px; }
-.closing-history-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.closing-history-top strong { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
-.closing-history-by { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); white-space: nowrap; }
-.closing-history-nums { font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.45; }
-.closing-modal-summary { display: grid; gap: 5px; background: var(--surface-2); border-radius: 14px; padding: 11px 12px; margin: 6px 0 12px; }
-.closing-modal-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 700; }
-.closing-modal-row span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
-.closing-modal-issued-wrap { margin-bottom: 4px; }
-.closing-modal-subtitle { font-size: 13.5px; font-weight: 800; margin: 2px 0 6px; }
-.closing-modal-issued { display: grid; gap: 6px; max-height: 30dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.closing-issued-row { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
-.closing-issued-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.closing-issued-main strong { font-size: 15px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-.closing-issued-amt { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.closing-modal-empty { font-size: 12.5px; color: var(--muted); padding: 8px 2px; text-align: center; }
-.closing-modal-actions { margin-top: 14px; }
-.closing-modal-actions .btn { flex: 1; }
-
-
 /* ---------- v0.1.28: 월별 손익 이동 · 예정 지출 · 일일 판매량 전체 보기 ---------- */
 .month-nav {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1877,9 +1739,9 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
     padding: 6px;
     box-shadow: var(--shadow);
   }
-  #tab-status.active, #tab-order.active, #tab-profit.active, #tab-voucher.active { grid-template-columns: 1fr 1fr; align-items: start; }
+  #tab-status.active, #tab-order.active, #tab-profit.active { grid-template-columns: 1fr 1fr; align-items: start; }
   #tab-status.active > .card:first-child, #tab-profit.active > .card:first-child, #tab-order.active > .card:first-child,
-  #tab-status.active > .sales-card, #tab-voucher.active > #voucherLockCard, #tab-voucher.active > #voucherSummaryCard, #tab-voucher.active > #voucherClosingCard, #tab-voucher.active > #voucherClosingHistoryCard { grid-column: 1 / -1; }
+  #tab-status.active > .sales-card { grid-column: 1 / -1; }
 }
 
 @media (max-width: 360px) {

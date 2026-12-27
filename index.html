@@ -50,7 +50,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=59">
+  <link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -500,123 +500,6 @@
         </div>
       </section>
 
-      <!-- ================= TAB 4: 보관증 ================= -->
-      <section id="tab-voucher" class="tab-panel" role="tabpanel" aria-label="보관증">
-        <div class="card voucher-lock-card" id="voucherLockCard">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">보관증 관리 잠금</h2>
-            </div>
-            <span class="tag tag-neutral">대표님 전용</span>
-          </div>
-          <div class="voucher-pin-row">
-            <input class="inp voucher-pin-inp" type="password" id="voucherPinInput" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="대표님 PIN" aria-label="대표님 PIN">
-            <button class="btn btn-primary voucher-unlock-btn" type="button" id="voucherUnlockBtn">잠금 해제</button>
-          </div>
-          <p class="voucher-pin-msg" id="voucherPinMsg" role="alert" hidden></p>
-        </div>
-
-        <div class="card" id="voucherSummaryCard" hidden>
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">보관증 현황</h2>
-              <p class="quiet" id="voucherUpdated">—</p>
-            </div>
-            <div class="voucher-head-actions">
-              <button class="sync-btn" id="voucherRefreshBtn" type="button" aria-label="보관증 새로고침" title="새로고침">↻</button>
-              <button class="chip-btn" id="voucherLockBtn" type="button">잠금</button>
-            </div>
-          </div>
-          <button type="button" class="voucher-req-banner" id="voucherReqBanner" hidden>
-            <span class="voucher-req-banner-ic" aria-hidden="true">⚠</span>
-            <span class="voucher-req-banner-text">취소 요청 <strong id="voucherReqBannerCount">0</strong>건 · 눌러서 확인</span>
-            <span class="voucher-req-banner-arrow" aria-hidden="true">›</span>
-          </button>
-          <div class="stat-grid voucher-stats">
-            <div class="stat stat-hl">
-              <span class="stat-label">미사용 총잔액</span>
-              <strong id="voucherStatActive">—</strong>
-              <span class="stat-sub" id="voucherStatActiveCount">—</span>
-            </div>
-            <div class="stat">
-              <span class="stat-label">오늘 발행액</span>
-              <strong id="voucherStatIssued">—</strong>
-              <span class="stat-sub" id="voucherStatIssuedCount">—</span>
-            </div>
-            <div class="stat">
-              <span class="stat-label">오늘 사용액</span>
-              <strong id="voucherStatUsed">—</strong>
-              <span class="stat-sub" id="voucherStatUsedCount">—</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" id="voucherClosingCard" hidden>
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">마감 정산</h2>
-              <p class="quiet" id="voucherClosingLast">—</p>
-            </div>
-            <span class="tag tag-neutral" id="voucherClosingBy">관리자 마감</span>
-          </div>
-          <div class="voucher-closing-grid">
-            <div class="voucher-closing-cell">
-              <span class="voucher-closing-label">새로 발행</span>
-              <strong id="voucherClosingIssued" class="is-plus">—</strong>
-              <span class="voucher-closing-sub" id="voucherClosingIssuedCount">—</span>
-            </div>
-            <div class="voucher-closing-cell">
-              <span class="voucher-closing-label">주유 사용</span>
-              <strong id="voucherClosingUsed">—</strong>
-              <span class="voucher-closing-sub" id="voucherClosingUsedCount">—</span>
-            </div>
-          </div>
-          <p class="voucher-closing-cancelled" id="voucherClosingCancelled" hidden></p>
-          <p class="voucher-closing-balance" id="voucherClosingActive">—</p>
-          <p class="voucher-closing-period" id="voucherClosingPeriod">—</p>
-          <button class="btn btn-primary btn-block voucher-closing-btn" type="button" id="voucherClosingBtn" disabled>마감하기</button>
-        </div>
-
-        <div class="card" id="voucherClosingHistoryCard" hidden>
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">최근 마감 이력</h2>
-              <p class="quiet" id="voucherClosingHistoryCount">—</p>
-            </div>
-          </div>
-          <div class="voucher-closing-history" id="voucherClosingHistory"></div>
-        </div>
-
-        <div class="card" id="voucherListCard" hidden>
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">보관증 발급 내역</h2>
-              <p class="quiet" id="voucherListCount">—</p>
-            </div>
-          </div>
-          <div class="voucher-filter-group">
-            <div class="voucher-filter-row" id="voucherStaffFilter" role="group" aria-label="발급자 필터">
-              <button type="button" class="vf-chip active" data-vstaff="all">전체</button>
-              <button type="button" class="vf-chip" data-vstaff="주민호">주민호</button>
-              <button type="button" class="vf-chip" data-vstaff="안소현">안소현</button>
-              <button type="button" class="vf-chip" data-vstaff="박재선">박재선</button>
-              <button type="button" class="vf-chip" data-vstaff="김동기">김동기</button>
-              <button type="button" class="vf-chip" data-vstaff="천봉진">천봉진</button>
-              <button type="button" class="vf-chip" data-vstaff="박진석">박진석</button>
-            </div>
-            <div class="voucher-filter-row" id="voucherStatusFilter" role="group" aria-label="상태 필터">
-              <button type="button" class="vf-chip active" data-vstatus="all">전체</button>
-              <button type="button" class="vf-chip" data-vstatus="active">미사용</button>
-              <button type="button" class="vf-chip" data-vstatus="used">사용완료</button>
-              <button type="button" class="vf-chip" data-vstatus="cancelled">취소</button>
-              <button type="button" class="vf-chip vf-chip-req" data-vstatus="cancelreq">⚠ 취소 요청 <span id="voucherStatusReqCount">0</span></button>
-            </div>
-          </div>
-          <div class="voucher-list" id="voucherList"></div>
-        </div>
-
-      </section>
-
       <!-- ================= 업무지시 (v0.1.49 · B안 카드형) ================= -->
       <section id="tab-orders" class="tab-panel" role="tabpanel" aria-label="업무지시">
         <div class="card orders-compose-card">
@@ -706,25 +589,10 @@
           </div>
         </div>
 
-        <div class="card" id="voucherStaffCard">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">직원 · PIN 관리</h2>
-              <p class="quiet">첫 접속 때 본인이 4자리 PIN 설정</p>
-            </div>
-            <span class="tag tag-neutral" id="voucherStaffCount">잠금</span>
-          </div>
-          <div class="pin-lock-box" id="settingsPinLocked">
-            <p class="quiet">보관증 탭 잠금 해제 후 관리할 수 있어요</p>
-            <button class="btn btn-secondary" type="button" id="settingsPinUnlockBtn">잠금 해제</button>
-          </div>
-          <div class="voucher-staff-list" id="voucherStaffList" hidden></div>
-        </div>
-
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.66</span>
+            <span class="quiet" id="appVersion">v0.1.67</span>
           </div>
           <div class="field-list">
             <div class="field-row">
@@ -756,11 +624,6 @@
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-profit" data-tab="profit">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
       <span>손익·지출</span>
-    </button>
-    <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-voucher" data-tab="voucher">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.2a2.3 2.3 0 0 0 0 5.6V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.2a2.3 2.3 0 0 0 0-5.6V7Z"/><path d="M14 5v14"/></svg>
-      <span>보관증</span>
-      <span class="nav-dot" id="voucherNavDot" aria-hidden="true" hidden></span>
     </button>
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-orders" data-tab="orders">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/></svg>
@@ -1001,48 +864,6 @@
     </div>
   </div>
 
-  <!-- ===== 모달: 보관증 결제 영수증 ===== -->
-  <div class="modal-backdrop" id="voucherReceiptModal" role="dialog" aria-modal="true" aria-labelledby="voucherReceiptTitle" hidden>
-    <div class="sheet">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-head">
-        <h2 id="voucherReceiptTitle">결제 영수증</h2>
-        <button class="icon-btn" type="button" data-close="voucherReceiptModal" aria-label="닫기">✕</button>
-      </div>
-      <p class="sheet-desc" id="voucherReceiptDesc"></p>
-      <div class="voucher-receipt-wrap">
-        <p class="quiet" id="voucherReceiptState">사진을 불러오는 중…</p>
-        <img id="voucherReceiptImg" alt="결제 영수증 사진" hidden>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== 모달: 보관증 마감 확인 (v0.1.21) ===== -->
-  <div class="modal-backdrop" id="voucherClosingModal" role="dialog" aria-modal="true" aria-labelledby="voucherClosingModalTitle" hidden>
-    <div class="sheet">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-head">
-        <h2 id="voucherClosingModalTitle">보관증 마감 확인</h2>
-        <button class="icon-btn" type="button" data-close="voucherClosingModal" aria-label="닫기">✕</button>
-      </div>
-      <p class="sheet-desc" id="voucherClosingModalDesc"></p>
-      <div class="closing-modal-summary" id="voucherClosingModalSummary"></div>
-      <div class="closing-modal-issued-wrap">
-        <h3 class="closing-modal-subtitle">새로 발행한 보관증 승인번호 <span id="voucherClosingModalIssuedCount">0</span>건</h3>
-        <div class="closing-modal-issued" id="voucherClosingModalIssued"></div>
-      </div>
-      <label class="form-field" for="voucherClosingNote">
-        <span>마감 메모 (선택)</span>
-        <input class="inp" type="text" id="voucherClosingNote" maxlength="120" autocomplete="off" placeholder="예: 오전 마감, 인수인계 전">
-      </label>
-      <p class="voucher-pin-msg" id="voucherClosingMsg" role="alert" hidden></p>
-      <div class="share-row closing-modal-actions">
-        <button class="btn btn-secondary" type="button" data-close="voucherClosingModal">취소</button>
-        <button class="btn btn-primary" type="button" id="voucherClosingConfirmBtn">마감 확정</button>
-      </div>
-    </div>
-  </div>
-
   <!-- ===== 모달: 일일 판매량 전체 내역 (현황 탭 '전체 보기 ›') ===== -->
   <div class="modal-backdrop" id="salesAllModal" role="dialog" aria-modal="true" aria-labelledby="salesAllTitle" hidden>
     <div class="sheet sales-all-sheet">
@@ -1106,6 +927,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=79" defer></script>
+  <script src="app.js?v=80" defer></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 /* 김소장 AI PWA 서비스 워커 — 오프라인 캐싱 (모든 경로 상대 경로)
    GitHub Pages 서브패스(/kimsojang-pwa/)에서도 그대로 동작합니다.
    정적 셸: 캐시 우선 / 페이지 이동: 네트워크 우선 / data/live.json: network-only(캐시 금지)
-   캐시 v0.1.66 (2026-12-27 🔔 가격 제안 푸시 딥링크 — ?action=price-advice 로 열면 오늘 이미 봤어도 팝업 자동 열림) */
+   캐시 v0.1.67 (2026-12-27 🗑️ 보관증 앱에서 제거 — 전용 페이지·탭·직원 PIN 관리·모달 삭제, Worker·데이터는 서버에 보존) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.66';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.67';
 var APP_SHELL = [
   './',
   './index.html',
@@ -12,13 +12,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './coupon.html',
-  './coupon.js?v=3',
-  './wallet.html',
-  './wallet.js?v=1',
-  './qrcode.js?v=1',
-  './styles.css?v=59',
-  './app.js?v=79',
+  './styles.css?v=60',
+  './app.js?v=80',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
@@ -78,7 +73,7 @@ self.addEventListener('fetch', function (event) {
   }
 
   // 페이지 이동: 네트워크 우선 → 오프라인이면 캐시된 셸
-  // (index.html 응답만 셸 캐시에 저장하고, staff.html 같은 다른 페이지는 캐시 셸을 덮어쓰지 않는다.)
+  // (index.html · gonjiam.html 응답만 셸 캐시에 저장하고, 다른 페이지는 캐시 셸을 덮어쓰지 않는다.)
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(function (res) {
@@ -94,11 +89,8 @@ self.addEventListener('fetch', function (event) {
         } catch (err) { /* ignore */ }
         return res;
       }).catch(function () {
-        // 오프라인: 손님 쿠폰 페이지는 쿠폰 셸로, 묶음 지갑 페이지는 지갑 셸로, 곤지암 전용 페이지는 곤지암 셸로, 나머지는 앱 셸로 폴백
-        var fallback = /\/coupon\.html$/.test(url.pathname) ? './coupon.html'
-          : /\/wallet\.html$/.test(url.pathname) ? './wallet.html'
-          : /\/gonjiam\.html$/.test(url.pathname) ? './gonjiam.html'
-          : './index.html';
+        // 오프라인: 곤지암 전용 페이지는 곤지암 셸로, 나머지는 앱 셸로 폴백
+        var fallback = /\/gonjiam\.html$/.test(url.pathname) ? './gonjiam.html' : './index.html';
         return caches.match(fallback).then(function (cached) {
           return cached || caches.match('./index.html') || caches.match('./');
         });
