@@ -288,13 +288,32 @@
         "국제유가도 보합세이고, 가격을 내리면 마진이 크게 줄어서 12/31까지는 유지가 유리해요",
         "1월 1일부터는 +10원(1,775/1,765) 인상을 추천해요"
       ],
-      "gasoline": { "action": "유지", "delta": 0, "current": 1765, "target": 1765 },
-      "diesel": { "action": "유지", "delta": 0, "current": 1755, "target": 1755 },
-      "competitors": {
-        "탄벌": { "gasoline": 1773, "diesel": 1763 },
-        "행정타운": { "gasoline": 1755, "diesel": 1745 }
+      "gasoline": {
+        "action": "유지",
+        "delta": 0,
+        "current": 1765,
+        "target": 1765
       },
-      "purchaseCost": { "gasoline": 1724, "diesel": 1713 }
+      "diesel": {
+        "action": "유지",
+        "delta": 0,
+        "current": 1755,
+        "target": 1755
+      },
+      "competitors": {
+        "탄벌": {
+          "gasoline": 1773,
+          "diesel": 1763
+        },
+        "행정타운": {
+          "gasoline": 1755,
+          "diesel": 1745
+        }
+      },
+      "purchaseCost": {
+        "gasoline": 1724,
+        "diesel": 1713
+      }
     },
     "ebiz": {
       "updated": "12/24 15:35",
@@ -457,7 +476,7 @@
       "note": "13:09 시간별 표 실측 차감(경유 47,385 · 휘발유 24,739 · 고급 10,242 · 등유 4,713 L) · 입고 없음 · T5 통신 간헐 0 L(04:09 이후 정상 복구) · T2 수분감지 상태이상 지속"
     },
     "prices": {
-      "updated": "12/25 09:31",
+      "updated": "12/27 10:39",
       "source": "opinet-api",
       "stationName": "곤지암Self주유소",
       "address": "경기 광주시 곤지암읍 광여로 100",
@@ -495,6 +514,12 @@
           "premium": null
         },
         {
+          "name": "롤링스톤 곤지암주유소 (969m)",
+          "gasoline": 1774,
+          "diesel": 1763,
+          "premium": null
+        },
+        {
           "name": "㈜현에너지 세준 (670m)",
           "gasoline": 1798,
           "diesel": 1798,
@@ -511,13 +536,32 @@
         "무연을 5원 내려 1,769원으로 맞추면 주변 중간값이고 마진도 넉넉해요",
         "경유 1,763원은 주변 5곳 중 4곳보다 싸서 그대로 유지해요"
       ],
-      "gasoline": { "action": "인하", "delta": -5, "current": 1774, "target": 1769 },
-      "diesel": { "action": "유지", "delta": 0, "current": 1763, "target": 1763 },
-      "competitors": {
-        "선경오일": { "gasoline": 1766, "diesel": 1765 },
-        "오일파워": { "gasoline": 1769, "diesel": 1759 }
+      "gasoline": {
+        "action": "인하",
+        "delta": -5,
+        "current": 1774,
+        "target": 1769
       },
-      "purchaseCost": { "gasoline": 1724, "diesel": 1713 }
+      "diesel": {
+        "action": "유지",
+        "delta": 0,
+        "current": 1763,
+        "target": 1763
+      },
+      "competitors": {
+        "선경오일": {
+          "gasoline": 1766,
+          "diesel": 1765
+        },
+        "오일파워": {
+          "gasoline": 1769,
+          "diesel": 1759
+        }
+      },
+      "purchaseCost": {
+        "gasoline": 1724,
+        "diesel": 1713
+      }
     },
     "ebiz": {
       "updated": "12/25 11:06",
