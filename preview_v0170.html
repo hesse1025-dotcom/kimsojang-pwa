@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>v0.1.70 검수용 임시 미리보기 (390×844 · 검수 후 제거)</title>
+<style>
+html,body{margin:0;padding:0;background:#7a7a7a;}
+iframe{display:block;position:absolute;top:0;left:0;width:390px;height:844px;border:0;background:#fff;}
+</style></head>
+<body>
+<iframe id="f1" src="./index.html?mode=full&amp;t=v0170a" title="돌고래주유소 대표 모드 390x844"></iframe>
+<script>
+(function(){
+  var fr=document.getElementById('f1');
+  var q=new URLSearchParams(location.search);
+  var site=q.get('site')||'index';
+  if(site==='s') fr.src='./index.html?mode=s&t=v0170s';
+  else if(site==='ops') fr.src='./index.html?mode=ops&t=v0170o';
+  else if(site==='gonjiam') fr.src='./gonjiam.html?t=v0170g';
+  function settle(){
+    try{
+      var d=fr.contentDocument; if(!d) return;
+      var pd=d.getElementById('priceAdviceModal');
+      if(pd && !pd.hidden){ var btn=pd.querySelector('[data-close]'); if(btn) btn.click(); }
+      var el=d.getElementById('liveMarginCard');
+      var r=el?el.getBoundingClientRect():null;
+      var v=d.getElementById('appVersion');
+      var txt=el?el.textContent.replace(/\s+/g,' ').trim().slice(0,140):'';
+      var sc=d.querySelector('.wrap');
+      if(el && !el.hidden && q.get('scroll')!=='0'){ try { el.scrollIntoView({block:'center'}); } catch(e){} }
+      document.title='v0170 '+site+' · '+(v?v.textContent.trim():'?')+' · card='+(el?(el.hidden?'hidden':'shown'):'none')+' · len='+(el?el.innerHTML.length:-1)+' · w='+(r?Math.round(r.width):'-')+' · h='+(r?Math.round(r.height):'-')+' · large='+d.documentElement.classList.contains('font-large');
+      window.__diag = {
+        site: site,
+        version: v?v.textContent.trim():null,
+        card: el?{hidden:el.hidden, html:el.innerHTML.length, w:r?Math.round(r.width):null, h:r?Math.round(r.height):null,
+                  text:txt, scrollW:el.scrollWidth, clientW:el.clientWidth,
+                  innerScrollW: d.documentElement.scrollWidth}:null,
+        wrapScrollW: sc?sc.scrollWidth:null, wrapClientW: sc?sc.clientWidth:null,
+        viewMode: (function(){try{return d.defaultView.localStorage.getItem('ksj_view_mode');}catch(e){return null;}})()
+      };
+    }catch(e){ document.title='ERR '+e; }
+  }
+  window.__settle = settle;
+  fr.addEventListener('load', function(){ setTimeout(settle, 1500); setTimeout(settle, 3200); setTimeout(settle, 5000); });
+  setTimeout(settle, 4500);
+})();
+</script>
+</body></html>
