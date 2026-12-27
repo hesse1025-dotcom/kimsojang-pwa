@@ -5,15 +5,36 @@ html,body{margin:0;padding:0;background:#7a7a7a;}
 iframe{display:block;position:absolute;top:0;left:0;width:390px;height:844px;border:0;background:#fff;}
 </style></head>
 <body>
-<iframe id="f1" src="./index.html?mode=full&amp;t=v0170a" title="돌고래주유소 대표 모드 390x844"></iframe>
+<iframe id="f1" title="돌고래주유소 대표 모드 390x844"></iframe>
 <script>
 (function(){
   var fr=document.getElementById('f1');
   var q=new URLSearchParams(location.search);
   var site=q.get('site')||'index';
-  if(site==='s') fr.src='./index.html?mode=s&t=v0170s';
-  else if(site==='ops') fr.src='./index.html?mode=ops&t=v0170o';
-  else if(site==='gonjiam') fr.src='./gonjiam.html?t=v0170g';
+  /* 검수 전용: 이 브라우저 프로필에 남은 이전 테스트 상태(PIN·보기모드·지점) 정리 */
+  if(q.get('clean')==='1'){
+    try{
+      ['ksj_pnl_pin_v1','ksj_pnl_bio_v1','ksj_view_mode','ksj_owner_active_station_v1','ksj_gonjiam_ops_mode',
+       'ksj_gonjiam_pnl_pin_v1','ksj_gonjiam_ops_who_v1','ksj_gonjiam_font_mode_v1','kimsojang.pwa.v1',
+       'kimsojang.gonjiam.v1','ksj_price_advice_seen_date_dolgorae','ksj_price_advice_seen_date_gonjiam'].forEach(function(k){ localStorage.removeItem(k); });
+    }catch(e){}
+  }
+  var ts=Date.now();
+  var src = site==='s' ? './index.html?mode=s&t='+ts
+          : site==='ops' ? './index.html?mode=ops&t='+ts
+          : site==='gonjiam' ? './gonjiam.html?t='+ts
+          : './index.html?mode=full&t='+ts;
+  function load(){ fr.src = src; }
+  if(q.get('pin')==='1'){
+    try{
+      var salt='t', pin='1234';
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt+pin)).then(function(buf){
+        var hex=''; new Uint8Array(buf).forEach(function(b){ hex += ('0'+b.toString(16)).slice(-2); });
+        localStorage.setItem('ksj_pnl_pin_v1', JSON.stringify({v:1, salt:salt, hash:hex, at:new Date().toISOString()}));
+        load();
+      }).catch(load);
+    }catch(e){ load(); }
+  } else { load(); }
   function settle(){
     try{
       var d=fr.contentDocument; if(!d) return;
@@ -30,10 +51,9 @@ iframe{display:block;position:absolute;top:0;left:0;width:390px;height:844px;bor
         site: site,
         version: v?v.textContent.trim():null,
         card: el?{hidden:el.hidden, html:el.innerHTML.length, w:r?Math.round(r.width):null, h:r?Math.round(r.height):null,
-                  text:txt, scrollW:el.scrollWidth, clientW:el.clientWidth,
-                  innerScrollW: d.documentElement.scrollWidth}:null,
-        wrapScrollW: sc?sc.scrollWidth:null, wrapClientW: sc?sc.clientWidth:null,
-        viewMode: (function(){try{return d.defaultView.localStorage.getItem('ksj_view_mode');}catch(e){return null;}})()
+                  text:txt, scrollW:el.scrollWidth, clientW:el.clientWidth}:null,
+        docScrollW: d.documentElement.scrollWidth,
+        wrapScrollW: sc?sc.scrollWidth:null, wrapClientW: sc?sc.clientWidth:null
       };
     }catch(e){ document.title='ERR '+e; }
   }
