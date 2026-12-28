@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.75';
+  var APP_VERSION = 'v0.1.76';
+  /* v0.1.76: 🎩 사용자 호칭 `사장님` 통일 (2026-12-28 사용자 지시 — 김소장 AI를 쓰는 모든 유저는 예외 없이 무조건 `사장님`)
+     - 업무지시 탭 카드의 발신자 표시를 모든 모드에서 `사장님`으로 통일 — `chatSenderLabel()` 신설, `ordersRender()`에서 `m.sender` 대신 표시.
+     - 서버 전송·저장용 발신자 식별자(`chatSender()` 반환값: 대표님 · 안소현님 · 어머님(곤지암) · 아버님(곤지암) · 주시현님(곤지암))은 Worker `CHAT_SENDERS` 허용 목록·관리 구분용이므로 그대로 둔다(실제 로직 무수정).
+     - manual.html 사용자 안내 문구의 `어머니` 호칭 정리(`사장님` 또는 중립 표현). 주석·권한·모드 키(`owner`/`ops`/`s`)·`data/live.json`·Worker 무수정.
+     - 캐시: APP_VERSION = 'v0.1.76', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.76', app.js?v=89 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=64 · data/live.json · Worker 무수정. */
   /* v0.1.75: 주간 유류 수급보고 완료 팝업 상단 중복 문구 정리 + 안내 문구 다이어트
      - 배지: `📊 주간 유류 수급보고 완료` 반복 → 지점명 `돌고래`(곤지암은 `곤지암`)만 (아이콘 유지).
      - 제목: `{week}주차 유류 수급보고 완료` (예: `52주차 유류 수급보고 완료`).
@@ -5826,12 +5831,15 @@
 
   function chatStation() { return isGonjiamStation() ? 'gonjiam' : 'dolgorae'; }
   function chatSender() {
+    /* v0.1.76: 서버 전송·저장용 발신자 식별자 — Worker CHAT_SENDERS 허용 목록과 관리 구분용이므로 값 유지 */
     if (isGonjiamMode()) {
       if (gonjiamOps) return gonjiamOpsWho() === 'dad' ? '아버님(곤지암)' : '주시현님(곤지암)'; // v0.1.53: 동생분 성함(주시현님) 반영
       return '어머님(곤지암)';
     }
     return viewMode === 's' ? '안소현님' : '대표님';
   }
+  /* v0.1.76: 화면에 보이는 사용자 호칭은 모든 모드·모든 사용자에게 `사장님`으로 통일 (2026-12-28 사용자 지시) */
+  function chatSenderLabel() { return '사장님'; }
   function chatSeenRead() {
     try { var raw = localStorage.getItem(CHAT_SEEN_KEY); var o = raw ? JSON.parse(raw) : null; return (o && typeof o === 'object') ? o : {}; } catch (err) { return {}; }
   }
@@ -5966,7 +5974,7 @@
         html = items.map(function (it) {
           var m = it.m;
           var done = m.handled === true;
-          var sender = esc(m.sender || '');
+          var sender = m.sender ? esc(chatSenderLabel()) : '';   // v0.1.76: 표시 호칭은 항상 `사장님`
           var time = esc(chatFormatTime(m.timestamp));
           var text = esc(m.text || '');
           var replyHtml = '';
