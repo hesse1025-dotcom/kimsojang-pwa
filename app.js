@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.83';
+  var APP_VERSION = 'v0.1.84';
+  /* v0.1.84: 🧹 설정 탭 `테스트 데이터 초기화` 버튼(#resetDataBtn) 제거 — 사용자 지시 "초기화 버튼 없애는 게 나을 거 같은 데 초기화 시킬 일이 없잖아"
+     - index.html · gonjiam.html: 설정 탭 `화면 · 앱 정보` 카드의 #resetDataBtn 버튼 삭제.
+     - app.js: #resetDataBtn 클릭 리스너(테스트 데이터 초기화 핸들러 · 이제 안 쓰는 pnlPinRemove) 삭제 · applyGonjiamUi() 의 `이 기기 데이터 초기화` 텍스트 덮어쓰기 삭제 · 손익 비밀번호 잠금 화면 안내문에서 없어진 초기화 경로 문구 정리.
+     - manual.html: 데이터 초기화 버튼을 안내하던 FAQ 2곳 정리. 다른 설정(손익 비밀번호 · Face ID · 푸시 · 화면 테마 · 글자 크기 · 튜토리얼)은 그대로.
+     - 캐시: APP_VERSION = 'v0.1.84', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.84', app.js?v=97 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=68 · data/live.json · Worker 무수정. */
   /* v0.1.83: 🌙 설정 탭 화면 테마 3단 — [라이트 | 밤낮 자동 | 다크]
      - 기기별 localStorage `ksj_theme_mode`(기본 'light' — 기존 어머님·가족 화면 그대로).
        · 'light' → <html data-theme="light"> · 'dark' → <html data-theme="dark">
@@ -3655,32 +3660,6 @@
 
   // 테마 (v0.1.83: 라이트 | 밤낮 자동 | 다크 세그먼트 — 시작 시 initTheme() 에서 바인딩)
 
-  // 데이터 초기화
-  $('resetDataBtn').addEventListener('click', function () {
-    var msg = isGonjiamMode()
-      ? (isGonjiamOpsMode()
-          ? '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산)을 처음 상태로 되돌릴까요?'
-          : '이 기기에 저장한 곤지암셀프 입력값(재고·입금 계산·지출·간이 손익·손익 비밀번호)을 처음 상태로 되돌릴까요?')
-      : '이 기기에 저장된 테스트 데이터(업장 추가·수정값·지출·사전예약·손익 비밀번호)를 모두 초기화할까요?';
-    if (!window.confirm(msg)) return;
-    state = freshState();
-    saveState();
-    // v0.1.39: 손익 비밀번호도 함께 지워 처음 설정 상태로 되돌린다(잊어버렸을 때의 초기화 경로)
-    pnlPinRemove();
-    pnlBioRemove();   /* v0.1.41: 생체인증 등록 정보도 함께 제거 */
-    pnlRelock();
-    pnlPinRenderCard();
-    // v0.1.40: 첫 실행 튜토리얼도 다시 뜨도록 되돌린다 (다음에 열 때 자동 표시)
-    if (isGonjiamMode()) clearGonjiamTutorialDone();
-    renderStore();
-    if (isGonjiamMode()) {
-      syncLive(false);
-      toast('처음 상태로 되돌렸어요');
-    } else {
-      toast('테스트 데이터를 초기화했어요');
-    }
-  });
-
   /* ------------------------------------------------------------------ */
   /* 김소장 API Worker 연동                                               */
   /* 미입금 경고 배너 · 주문 확인·수정 팝업 · iOS Web Push 알림            */
@@ -5477,8 +5456,6 @@
   function applyGonjiamUi() {
     // v0.1.51: 곤지암 전용 진입에서도 푸시 알림을 그대로 쓴다(구독 station 'gonjiam').
     //   푸시 카드 문구·버튼 활성화는 updatePushUI()가 담당하고, 여기서는 더 이상 막지 않는다.
-    var resetBtn = $('resetDataBtn');
-    if (resetBtn) resetBtn.textContent = '이 기기 데이터 초기화';
     var sw = document.querySelector('#storeBanner .store-switch');
     if (sw) sw.hidden = true;
   }
@@ -5566,9 +5543,6 @@
     try {
       localStorage.setItem(PNL_PIN_STORAGE_KEY, JSON.stringify({ v: 1, salt: salt, hash: hash, at: new Date().toISOString() }));
     } catch (err) { /* ignore */ }
-  }
-  function pnlPinRemove() {
-    try { localStorage.removeItem(PNL_PIN_STORAGE_KEY); } catch (err) { /* ignore */ }
   }
   function pnlRandomSalt() {
     var arr = new Uint8Array(16);
@@ -5867,7 +5841,7 @@
       title.textContent = '🔒 손익 비밀번호';
       var bioReady = pnlPinHas() && pnlBioHas() && pnlBio.supported === true;
       sub.textContent = bioReady ? '4자리 숫자를 입력하거나 아래 Face ID · 지문으로 열어요' : '4자리 숫자를 입력해 주세요';
-      if (foot) foot.textContent = '비밀번호를 잊어버리면 앱 데이터 초기화 후 다시 설정할 수 있어요.';
+      if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
     }
     pnlSetDots('pnlPinGateDots', pnlGate.buf.length);
     var rem = pnlGate.lockUntil - Date.now();
