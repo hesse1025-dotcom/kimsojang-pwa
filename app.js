@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.88';
+  var APP_VERSION = 'v0.1.89';
+  /* v0.1.89: 🟢 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 색상 → A안 · S-OIL 에메랄드 그린 (사용자 확정 — 시안 downloads/pill_color_mockups_390.png)
+     - styles.css: 라이트(초록 헤더 #006B3F 위) 배경 rgba(6, 78, 59, 0.55) · 테두리 1px solid rgba(110, 231, 183, 0.55) · 글씨 #ecfdf5 (종전 흰 반투명 rgba(255,255,255,.16) / rgba(255,255,255,.34) / #f0fdf4).
+     - 다크(슬레이트 헤더 #0f172a 위): 배경 #0f4c36 · 테두리 1px solid #2dd494 · 글씨 #d1fae5 (종전 rgba(224,242,254,.12) / .30 / #e0f2fe).
+     - 크기·패딩·레이아웃은 v0.1.88 그대로 (기본 14px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px).
+     - 캐시: APP_VERSION = 'v0.1.89', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.89', styles.css?v=73 · app.js?v=102 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.88: ✨ 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 한 단계 확대 (사용자 지시 "조금 더 키워 주면 좋을 거 같은 데 각자의 주유소 명의 너무 작은 거 보다는")
      - styles.css: .brand-station-pill 기본 14px · 700 · 4px 12px (종전 12px · 3px 10px) · 곤지암(gonjiam.html — 상단 지점 토글 없음) 14.5px · 4.5px 12px · html.font-large 15.5px · 4.5px 12px.
      - ≤420px 모바일(.has-station-switch 포함): 캡슐 13px · 3.5px 10px (종전 11px · 2px 8px) · html.font-large + 지점 토글 13px · 제목 22px — 375px·390px 한 줄 유지.
