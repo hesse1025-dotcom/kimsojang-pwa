@@ -23,10 +23,11 @@
    캐시 v0.1.87 (2026-12-28 상단 헤더 `● 온라인` 뱃지(#netPill) 제거 · 지점명 부제 → 타이틀 오른쪽 같은 줄 라운드 캡슐 뱃지(.brand-station-pill — 돌고래주유소 / 곤지암셀프) · styles.css?v=71 · app.js?v=100)
    캐시 v0.1.88 (2026-12-28 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 확대 — 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px·3.5px 10px · styles.css?v=72 · app.js?v=101)
    캐시 v0.1.89 (2026-12-29 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 색상 A안 · S-OIL 에메랄드 그린 — 라이트 rgba(6,78,59,.55)+테두리 rgba(110,231,183,.55)+#ecfdf5 · 다크 #0f4c36+1px #2dd494+#d1fae5 · styles.css?v=73 · app.js?v=102)
-   캐시 v0.1.90 (2026-12-29 돌고래주유소 실시간 CCTV 전용 탭 — 대표님 화면 하단 4번째 탭 `업무지시` → `CCTV` 교체(현황|주문·입금|손익·지출|CCTV|설정) · 탭을 누를 때만 iframe 생성 · 다른 탭으로 옮기면 제거 · 설정 탭 `📹 CCTV 주소 설정`(localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소) · gonjiam.html 은 `업무지시` 탭 그대로 · styles.css?v=74 · app.js?v=103) */
+   캐시 v0.1.90 (2026-12-29 돌고래주유소 실시간 CCTV 전용 탭 — 대표님 화면 하단 4번째 탭 `업무지시` → `CCTV` 교체(현황|주문·입금|손익·지출|CCTV|설정) · 탭을 누를 때만 iframe 생성 · 다른 탭으로 옮기면 제거 · 설정 탭 `📹 CCTV 주소 설정`(localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소) · gonjiam.html 은 `업무지시` 탭 그대로 · styles.css?v=74 · app.js?v=103)
+   캐시 v0.1.91 (2026-12-29 CCTV 자동 주소 연동 — Worker v20 GET /api/cctv/url?station=dolgorae 를 CCTV 탭 활성화 · 새로고침 · 설정 탭 진입 시 비동기 조회(fetch cache:'no-store') · 우선순위: 직접 입력(ksj_cctv_url_dolgorae) > 자동 연동(streamUrl) > 기본값 trycloudflare 폴백 · 설정 카드 `자동 연동` 버튼으로 수동 저장 지우고 즉시 복귀 · 모드 뱃지(자동 연동 중/직접 입력) · 현재 적용 주소 표시 · gonjiam.html 미노출 · styles.css?v=75 · app.js?v=104) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.90';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.91';
 var APP_SHELL = [
   './',
   './index.html',
@@ -34,8 +35,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=74',
-  './app.js?v=103',
+  './styles.css?v=75',
+  './app.js?v=104',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

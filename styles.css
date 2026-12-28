@@ -2985,6 +2985,7 @@ html.font-large .pa-info-line { font-size: 13.5px; }
    - 탭 패널(#tab-cctv)이 화면 높이를 채우고: 상단 미니 바(돌고래 실시간 CCTV · 새로고침 · 전체화면/새 창) + 검은 영상 영역 + 하단 한 줄 안내
    - iframe 은 탭을 누를 때만 app.js 가 생성 · 다른 탭으로 옮기면 즉시 제거한다 (CSS 는 레이아웃만 담당)
    - 설정 탭 `📹 CCTV 주소 설정` 카드 (localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소)
+   - v0.1.91: 현재 적용 주소 행(.cctv-current-row · .cctv-current-url) · 모드 뱃지(#cctvUrlModeTag) 추가
    ========================================================================== */
 #tab-cctv.active {
   display: flex;
@@ -3060,6 +3061,22 @@ html.font-large .pa-info-line { font-size: 13.5px; }
 }
 
 .cctv-settings-card .card-head { margin-bottom: 10px; }
+.cctv-current-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.cctv-current-url {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  word-break: break-all;
+}
 .cctv-url-label { display: block; margin-bottom: 6px; }
 .cctv-url-input {
   display: block;

@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=74">
+  <link rel="stylesheet" href="styles.css?v=75">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -518,7 +518,7 @@
         </div>
       </section>
 
-      <!-- ================= TAB 4: 📹 CCTV (v0.1.90 — 돌고래주유소 실시간 CCTV 전용 탭 · index.html 전용) =================
+      <!-- ================= TAB 4: 📹 CCTV (v0.1.91 — 돌고래주유소 실시간 CCTV 전용 탭 · Worker 자동 주소 연동 · index.html 전용) =================
            탭을 누를 때(data-tab="cctv")만 app.js 가 iframe 을 만들고, 다른 탭으로 옮기면 즉시 src 를 비우고 제거한다. -->
       <section id="tab-cctv" class="tab-panel" role="tabpanel" aria-label="CCTV">
         <div class="cctv-panel">
@@ -622,28 +622,33 @@
           </div>
         </div>
 
-        <!-- v0.1.90: 📹 CCTV 주소 설정 (index.html 전용 — gonjiam.html 미노출) · 이 기기 localStorage ksj_cctv_url_dolgorae -->
+        <!-- v0.1.91: 📹 CCTV 주소 설정 (index.html 전용 — gonjiam.html 미노출) · Worker v20 자동 주소 연동 + 이 기기 직접 입력 ksj_cctv_url_dolgorae -->
         <div class="card cctv-settings-card" id="cctvSettingsCard">
           <div class="card-head">
             <div>
               <h2 class="card-title">📹 CCTV 주소 설정</h2>
-              <p class="quiet">PC 재부팅으로 주소가 바뀌면 여기에서 바꿔요.</p>
+              <p class="quiet">PC 재부팅 후에도 최신 주소를 자동으로 가져와요.</p>
             </div>
+            <span class="tag tag-ok" id="cctvUrlModeTag">자동 연동 중</span>
           </div>
-          <label class="field-label cctv-url-label" for="cctvUrlInput">CCTV 주소</label>
-          <input class="inp cctv-url-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="cctvUrlInput" placeholder="https://..." value="https://fares-reliability-venice-acquire.trycloudflare.com">
+          <div class="cctv-current-row">
+            <span class="field-label">현재 적용 주소</span>
+            <span class="cctv-current-url" id="cctvCurrentUrl">https://fares-reliability-venice-acquire.trycloudflare.com</span>
+          </div>
+          <label class="field-label cctv-url-label" for="cctvUrlInput">직접 입력 (바꿀 때만)</label>
+          <input class="inp cctv-url-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="cctvUrlInput" placeholder="https://... (비워 두면 자동 연동)" value="">
           <p class="cctv-url-state" id="cctvUrlState" role="status" hidden></p>
           <div class="btn-row">
-            <button class="btn btn-secondary" type="button" id="cctvUrlResetBtn">기본값 복원</button>
+            <button class="btn btn-secondary" type="button" id="cctvUrlResetBtn">자동 연동</button>
             <button class="btn btn-primary" type="button" id="cctvUrlSaveBtn">저장</button>
           </div>
-          <p class="footnote">저장한 주소는 이 기기에만 보관돼요.</p>
+          <p class="footnote">직접 입력한 주소는 이 기기에만 보관돼요.</p>
         </div>
 
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.90</span>
+            <span class="quiet" id="appVersion">v0.1.91</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -974,6 +979,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=103" defer></script>
+  <script src="app.js?v=104" defer></script>
 </body>
 </html>

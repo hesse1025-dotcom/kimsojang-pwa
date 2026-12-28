@@ -10,7 +10,7 @@
 | --- | --- |
 | `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·업무지시·설정), 업장 선택/추가/사전예약/재고 입력 모달 · **v0.1.90** 대표님 화면 하단 4번째 탭을 `업무지시` → `CCTV` 전용 탭으로 교체(탭 활성화 때만 iframe 생성, 나가면 제거 — `#tab-cctv`) · 설정 CCTV 주소 입력 카드 |
 | `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.88** 확대 — v0.1.87 B안: `돌고래주유소` / `곤지암셀프` · 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거 · **v0.1.89** A안 S-OIL 에메랄드 그린 색상 — 다크 #0f4c36·테두리 #2dd494·글씨 #d1fae5 / 라이트 rgba(6,78,59,.55)·테두리 rgba(110,231,183,.55)·글씨 #ecfdf5), 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
-| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.90** 돌고래 실시간 CCTV 전용 탭(탭을 누를 때만 iframe 로드 · 다른 탭으로 옮기면 `about:blank` 후 제거) · 주소 설정(`ksj_cctv_url_dolgorae`) |
+| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.90** 돌고래 실시간 CCTV 전용 탭(탭을 누를 때만 iframe 로드 · 다른 탭으로 옮기면 `about:blank` 후 제거) · **v0.1.91** CCTV 주소 Worker 자동 연동(`GET /api/cctv/url?station=dolgorae` · 직접 입력 `ksj_cctv_url_dolgorae` > 자동 > 기본값 폴백) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
@@ -109,6 +109,15 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.91 업데이트 (2026-12-29) — 🔗 CCTV 주소 자동 연동 (Worker v20 `GET /api/cctv/url?station=dolgorae`)
+
+- **자동 주소 연동**: `CCTV` 탭을 누르거나(활성화) `새로고침` 을 누르면, 설정 탭에 들어갈 때, 앱이 시작할 때 Worker v20 `GET https://kimsojang-api.hesse1025.workers.dev/api/cctv/url?station=dolgorae` 를 `fetch(..., { cache: 'no-store' })` 로 비동기 조회해 **항상 최신 주소**를 가져옵니다. PC 재부팅으로 trycloudflare 주소가 바뀌어도 앱에서 손으로 바꿀 필요가 없습니다.
+  - **우선순위**: ① 설정 탭에서 **직접 입력 저장한 주소**(`localStorage` `ksj_cctv_url_dolgorae`) → 그 주소 사용 · ② **자동 연동**(기본값): Worker 응답 `streamUrl`(없으면 `url` + `/stream.html?src=` + `stream`) 사용 · ③ Worker 조회 실패·오프라인·`url: null` 이면 기존 **기본값** `https://fares-reliability-venice-acquire.trycloudflare.com` 으로 폴백.
+  - CCTV 탭은 지금 주소로 먼저 띄우고, Worker 응답 주소가 다를 때만 iframe 을 다시 띄웁니다(같으면 재로드 없음). 직접 입력 모드에서는 Worker 조회 없이 바로 로드. 탭을 떠나면 이전처럼 `about:blank` 로 비우고 제거, `gonjiam.html` 은 CCTV 미노출 그대로.
+- **설정 탭 `📹 CCTV 주소 설정` 카드**: 안내 `PC 재부팅 후에도 최신 주소를 자동으로 가져와요.` · 모드 뱃지 `자동 연동 중` / `직접 입력` · **현재 적용 주소**(`#cctvCurrentUrl`) 표시 · 직접 입력칸(자동 연동 중에는 비워 둠) · `저장` · **`자동 연동`** 버튼(`기본값 복원` 에서 변경 — 직접 입력 저장을 지우고 Worker 최신 주소를 바로 받아 적용).
+- 캐시 · 버전: `APP_VERSION='v0.1.91'` · `CACHE_NAME='kimsojang-pwa-v0.1.91'` · `styles.css?v=75` · `app.js?v=104` · Worker · `data/live.json` 무수정.
+- 검증: `work/kimsojang-pwa-v0191-tests/test_cctv_autourl.py` PASS + 기존 v0183~v0190 PASS + 실배포 390×844 스크린샷 `downloads/kimsojang_v0191_dolgorae_settings_auto.png` · `downloads/kimsojang_v0191_dolgorae_cctv_tab.png`.
 
 ### v0.1.90 업데이트 (2026-12-29) — 📹 돌고래주유소 실시간 CCTV 전용 탭 (대표님 화면 4번째 탭 `업무지시` → `CCTV` 교체)
 

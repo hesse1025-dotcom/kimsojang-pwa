@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.90';
+  var APP_VERSION = 'v0.1.91';
+  /* v0.1.91: 🔗 CCTV 주소 자동 연동 — Worker v20 GET /api/cctv/url?station=dolgorae
+     - CCTV 탭 활성화 · 새로고침 버튼 · 설정 탭 진입 · 앱 시작 시 Worker 를 비동기 조회(fetch cache:'no-store')해 최신 주소를 가져온다.
+     - 우선순위: ① 설정 탭에서 직접 입력 저장한 주소(localStorage ksj_cctv_url_dolgorae) > ② Worker 응답 streamUrl(없으면 url + /stream.html?src= + stream) > ③ 기본값 trycloudflare(Worker 실패·오프라인·url:null 폴백).
+     - 설정 카드 `📹 CCTV 주소 설정`: 안내 `PC 재부팅 후에도 최신 주소를 자동으로 가져와요.` · 모드 뱃지(자동 연동 중 / 직접 입력) · 현재 적용 주소 · `자동 연동` 버튼(수동 저장 지우고 Worker 최신 주소로 즉시 복귀).
+     - 캐시: APP_VERSION = 'v0.1.91', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.91', styles.css?v=75 · app.js?v=104 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.90: 📹 돌고래주유소 실시간 CCTV 전용 탭 (go2rtc PC 화면 중계 · trycloudflare 임시 터널)
      - index.html(대표님 화면): 하단 4번째 탭 `업무지시` → `CCTV` 로 교체(현황|주문·입금|손익·지출|CCTV|설정). 업무지시 패널·JS 로직은 gonjiam.html 과 공용이라 그대로 보존. gonjiam.html 은 기존 `업무지시` 탭 그대로(미노출).
      - `CCTV` 탭을 누를 때(activateTab('cctv'))만 iframe 생성 · 다른 탭으로 옮기면 src 를 about:blank 로 비우고 제거해 스트림을 즉시 끊는다. sessionStorage 탭 기억값에는 'cctv' 를 저장하지 않는다(앱을 다시 열 때 자동 로드 금지).
@@ -1747,7 +1752,10 @@
     // v0.1.49: 업무지시 탭 — 들어가면 최신 목록을 불러오고 읽음 처리(+5초 폴링), 나가면 폴링 중지
     if (name === 'orders') ordersOnTabActivated(); else ordersOnTabDeactivated();
     // v0.1.90: 📹 CCTV 탭 — 활성화됐을 때만 iframe 로드, 다른 탭으로 나가면 즉시 제거(데이터·배터리 0)
+    // v0.1.91: CCTV 탭 활성화·새로고침 시 Worker 최신 CCTV 주소 자동 조회
     if (name === 'cctv') cctvOnTabActivated(); else cctvOnTabDeactivated();
+    // v0.1.91: 설정 탭에 들어오면 CCTV 자동 연동 주소를 다시 받아 표시
+    if (name === 'settings' && $('cctvSettingsCard')) cctvFetchAutoUrl();
     // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
     var scroller = document.querySelector('.wrap');
     if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
@@ -1807,14 +1815,25 @@
   });
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.90: 📹 돌고래주유소 실시간 CCTV 전용 탭 (go2rtc PC 화면 중계)     */
-  /*   - `CCTV` 탭을 누를 때(활성화)만 iframe 을 만든다 — 다른 탭·앱 시작 시 미리 로드 없음 */
-  /*   - 다른 탭으로 옮기면 src 를 about:blank 로 비우고 제거해 스트림을 즉시 끊는다 */
-  /*   - 주소는 이 기기 localStorage 'ksj_cctv_url_dolgorae' 에 저장한다   */
+  /* v0.1.91: 📹 돌고래주유소 실시간 CCTV — Worker 자동 주소 연동          */
+  /*   - CCTV 탭 활성화 · 새로고침 시 Worker v20                           */
+  /*     GET /api/cctv/url?station=dolgorae 를 비동기 조회해 최신 주소 사용 */
+  /*   - 우선순위: ① 직접 입력(localStorage ksj_cctv_url_dolgorae)          */
+  /*                ② 자동 연동(Worker 응답 streamUrl — 없으면 url+stream) */
+  /*                ③ 기본값(trycloudflare) — Worker 실패 · url:null 폴백   */
+  /*   - 설정 카드 `자동 연동` 버튼: 직접 입력 저장을 지우고 Worker 최신   */
+  /*     주소로 즉시 복귀                                                   */
+  /*   - 탭을 누를 때만 iframe 생성 · 다른 탭으로 옮기면 about:blank 제거  */
   /* ------------------------------------------------------------------ */
   var CCTV_URL_STORAGE_KEY = 'ksj_cctv_url_dolgorae';
   var CCTV_URL_DEFAULT = 'https://fares-reliability-venice-acquire.trycloudflare.com';
   var CCTV_STREAM_PATH = '/stream.html?src=screen';
+  var CCTV_API_URL = 'https://kimsojang-api.hesse1025.workers.dev/api/cctv/url?station=dolgorae';
+  /* Worker 에서 마지막으로 받은 자동 주소 (메모리) */
+  var cctvAutoStreamUrl = '';
+  var cctvAutoBase = '';
+  var cctvAutoUpdatedAt = '';
+  var cctvFetchSeq = 0;
   function cctvTabIsActive() {
     var panel = $('tab-cctv');
     return !!(panel && panel.classList && panel.classList.contains('active'));
@@ -1849,13 +1868,81 @@
     if (!u.hostname) return '';
     return u.origin;
   }
-  function cctvBaseUrl() {
+  /* 설정 탭에서 직접 입력해 저장한 주소 (없으면 '') */
+  function cctvManualUrl() {
     var saved = '';
     try { saved = localStorage.getItem(CCTV_URL_STORAGE_KEY) || ''; } catch (err) { saved = ''; }
-    return cctvNormalizeUrl(saved) || CCTV_URL_DEFAULT;
+    return cctvNormalizeUrl(saved);
+  }
+  function cctvIsManual() {
+    return !!cctvManualUrl();
+  }
+  /* 지금 적용되는 주소 — ① 직접 입력 > ② Worker 자동 > ③ 기본값 */
+  function cctvBaseUrl() {
+    var manual = cctvManualUrl();
+    if (manual) return manual;
+    if (cctvAutoBase) return cctvAutoBase;
+    return CCTV_URL_DEFAULT;
   }
   function cctvStreamUrl() {
-    return cctvBaseUrl() + CCTV_STREAM_PATH;
+    var manual = cctvManualUrl();
+    if (manual) return manual + CCTV_STREAM_PATH;
+    if (cctvAutoStreamUrl) return cctvAutoStreamUrl;
+    return CCTV_URL_DEFAULT + CCTV_STREAM_PATH;
+  }
+  /* Worker 응답 → { base, streamUrl, updatedAt } 또는 null (값이 없으면 null → 기본값 폴백) */
+  function cctvParseWorkerResponse(data) {
+    if (!data || typeof data !== 'object' || data.ok === false) return null;
+    var streamUrl = '';
+    if (typeof data.streamUrl === 'string') {
+      streamUrl = data.streamUrl.trim();
+      if (!/^https?:\/\/[^\s]+$/i.test(streamUrl)) streamUrl = '';
+    }
+    var base = '';
+    if (typeof data.url === 'string') base = cctvNormalizeUrl(data.url);
+    if (!streamUrl && base) {
+      var stream = (typeof data.stream === 'string' && data.stream) ? data.stream : 'screen';
+      streamUrl = base + '/stream.html?src=' + encodeURIComponent(stream);
+    }
+    if (!streamUrl) return null;
+    if (!base) base = cctvNormalizeUrl(streamUrl);
+    if (!base) return null;
+    return {
+      base: base,
+      streamUrl: streamUrl,
+      updatedAt: (typeof data.updatedAt === 'string' ? data.updatedAt : '')
+    };
+  }
+  /* Worker 최신 자동 주소 조회 — 성공하면 메모리에 저장하고, 실패·url:null 이면
+     마지막으로 받은 자동 주소(없으면 기본값)로 폴백한다. */
+  function cctvFetchAutoUrl(done) {
+    var seq = ++cctvFetchSeq;
+    var finish = function () { if (typeof done === 'function') done(); };
+    if (typeof fetch !== 'function') { finish(); return; }
+    try {
+      fetch(CCTV_API_URL, { cache: 'no-store' }).then(function (res) {
+        if (!res || !res.ok) throw new Error('cctv url ' + (res ? res.status : 'error'));
+        return res.json();
+      }).then(function (data) {
+        if (seq !== cctvFetchSeq) return;
+        var parsed = cctvParseWorkerResponse(data);
+        if (parsed) {
+          cctvAutoStreamUrl = parsed.streamUrl;
+          cctvAutoBase = parsed.base;
+          cctvAutoUpdatedAt = parsed.updatedAt;
+        } else {
+          cctvAutoStreamUrl = '';
+          cctvAutoBase = '';
+          cctvAutoUpdatedAt = '';
+        }
+        cctvRenderUrlStatus();
+        finish();
+      }).catch(function () {
+        if (seq !== cctvFetchSeq) return;
+        cctvRenderUrlStatus();
+        finish();
+      });
+    } catch (err) { finish(); }
   }
   function cctvSetUrlState(msg, kind) {
     var el = $('cctvUrlState');
@@ -1866,10 +1953,24 @@
     el.classList.toggle('is-err', kind === 'err');
     el.hidden = false;
   }
+  /* 설정 카드 표시 — 모드 뱃지(자동 연동 중 / 직접 입력)와 현재 적용 주소 */
+  function cctvRenderUrlStatus() {
+    var manual = cctvManualUrl();
+    var modeTag = $('cctvUrlModeTag');
+    if (modeTag) {
+      modeTag.textContent = manual ? '직접 입력' : '자동 연동 중';
+      modeTag.classList.toggle('tag-ok', !manual);
+      modeTag.classList.toggle('tag-warn', !!manual);
+      modeTag.classList.toggle('tag-neutral', false);
+    }
+    var cur = $('cctvCurrentUrl');
+    if (cur) cur.textContent = cctvBaseUrl();
+  }
   function cctvSyncSettingsInput() {
     var inp = $('cctvUrlInput');
-    if (inp) inp.value = cctvBaseUrl();
+    if (inp) inp.value = cctvManualUrl();   // 자동 연동 중이면 비워 둔다
     cctvSetUrlState('', '');
+    cctvRenderUrlStatus();
   }
   function cctvSaveUrl() {
     var inp = $('cctvUrlInput');
@@ -1882,15 +1983,24 @@
     }
     try { localStorage.setItem(CCTV_URL_STORAGE_KEY, norm); } catch (err) { /* ignore */ }
     inp.value = norm;
-    cctvSetUrlState('저장했어요 · ' + norm, 'ok');
+    cctvRenderUrlStatus();
+    cctvSetUrlState('직접 입력으로 저장했어요 · ' + norm, 'ok');
     toast('CCTV 주소를 저장했어요');
+    if (cctvTabIsActive()) cctvLoadStream();
   }
+  /* `자동 연동` 버튼 — 직접 입력 저장을 지우고 Worker 최신 주소로 바로 복귀 */
   function cctvResetUrl() {
     try { localStorage.removeItem(CCTV_URL_STORAGE_KEY); } catch (err) { /* ignore */ }
     var inp = $('cctvUrlInput');
-    if (inp) inp.value = CCTV_URL_DEFAULT;
-    cctvSetUrlState('기본 주소로 복원했어요 · ' + CCTV_URL_DEFAULT, 'ok');
-    toast('기본 주소로 복원했어요');
+    if (inp) inp.value = '';
+    cctvRenderUrlStatus();
+    cctvSetUrlState('자동 연동으로 바꿨어요 · 최신 주소를 가져오는 중…', 'ok');
+    toast('자동 연동으로 바꿨어요');
+    cctvFetchAutoUrl(function () {
+      cctvRenderUrlStatus();
+      cctvSetUrlState('자동 연동 중 · ' + cctvBaseUrl(), 'ok');
+      if (cctvTabIsActive()) cctvLoadStream();
+    });
   }
   /* 스트림 iframe 제거 — 탭 이동·새로고침 어느 경로든 이 함수 하나로 즉시 끊는다 */
   function cctvStopStream() {
@@ -1919,19 +2029,33 @@
     var link = $('cctvOpenWindowLink');
     if (link) link.href = url;
   }
+  /* 탭 활성화·새로고침 — 지금 주소로 먼저 띄우고, 직접 입력이 아니면 Worker 최신 주소를
+     조회해 주소가 달라졌을 때만 다시 띄운다. */
+  function cctvReloadWithAuto() {
+    if (!cctvTabIsActive()) return;
+    cctvLoadStream();
+    if (cctvIsManual()) return;
+    cctvFetchAutoUrl(function () {
+      if (!cctvTabIsActive()) return;
+      var stage = $('cctvStage');
+      var frames = stage ? stage.querySelectorAll('iframe') : [];
+      var cur = frames.length ? frames[0].getAttribute('src') : '';
+      if (cur !== cctvStreamUrl()) cctvLoadStream();
+    });
+  }
   /* activateTab('cctv') 훅 — 탭에 들어오면 로드, 나가면 즉시 제거 */
   function cctvOnTabActivated() {
     var stage = $('cctvStage');
     if (!stage) return;              // gonjiam.html 등 CCTV 탭이 없는 화면
     cctvFitPanel();
-    cctvLoadStream();
+    cctvReloadWithAuto();
   }
   function cctvOnTabDeactivated() {
     cctvStopStream();
   }
   function initCctv() {
     var reloadBtn = $('cctvReloadBtn');
-    if (reloadBtn) reloadBtn.addEventListener('click', function () { cctvLoadStream(); });
+    if (reloadBtn) reloadBtn.addEventListener('click', function () { cctvReloadWithAuto(); });
     if ($('cctvUrlInput')) cctvSyncSettingsInput();
     var saveUrlBtn = $('cctvUrlSaveBtn');
     if (saveUrlBtn) saveUrlBtn.addEventListener('click', cctvSaveUrl);
@@ -1945,6 +2069,8 @@
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('resize', function () { if (cctvTabIsActive()) cctvFitPanel(); });
     }
+    // 설정 카드에 최신 자동 주소를 먼저 보여주려고 한 번 조회 (탭은 비활성 → 스트림 로드 없음)
+    if ($('cctvSettingsCard')) cctvFetchAutoUrl();
   }
 
   /* ------------------------------------------------------------------ */
@@ -6681,7 +6807,7 @@
   initTheme();   // v0.1.83: 화면 테마 3단(라이트/밤낮 자동/다크) 적용 + 1분 재점검
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
-  initCctv();   // v0.1.90: 📹 실시간 CCTV 뷰어 · 설정 주소 (돌고래 전용 — 요소가 없으면 건너뜀)
+  initCctv();   // v0.1.91: 📹 실시간 CCTV 뷰어 · Worker 자동 주소 연동 · 설정 주소 (돌고래 전용 — 요소가 없으면 건너뜀)
   initPnlPin();
   initFontMode();
 
