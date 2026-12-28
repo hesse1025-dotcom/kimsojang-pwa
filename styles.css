@@ -2977,3 +2977,149 @@ html.font-large .pa-info-line { font-size: 13.5px; }
 :root[data-theme="dark"] .bottom-nav { box-shadow: 0 -6px 24px rgba(0, 0, 0, .32); }
 :root[data-theme="dark"] .modal-backdrop { background: rgba(2, 6, 23, .68); }
 :root[data-theme="dark"] .switch::after { background: #f8fafc; }
+
+/* ==========================================================================
+   v0.1.90: 📹 돌고래주유소 실시간 CCTV
+   - 현황 탭 `📹 실시간 CCTV 보기` 진입 카드 (돌고래 전용 · body.station-gonjiam 에서는 .dolgorae-only 로 숨김)
+   - 전체화면 뷰어 모달(#cctvModal): 상단 미니 툴바(제목 · 새로고침 · 새 창으로 열기 · 닫기) + 영상 영역 + 하단 한 줄 안내
+   - 설정 탭 `📹 CCTV 주소 설정` 카드 (localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소)
+   - iframe 은 버튼을 눌렀을 때만 app.js 가 생성·제거한다 (CSS 는 레이아웃만 담당 · 미리 로드 없음)
+   ========================================================================== */
+.cctv-entry-card { padding: 0; overflow: hidden; }
+.cctv-entry-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 14px 16px;
+  min-height: 64px;
+  text-align: left;
+  cursor: pointer;
+}
+.cctv-entry-btn:active { background: var(--surface-2); }
+.cctv-entry-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.cctv-entry-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cctv-entry-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--text);
+}
+.cctv-entry-sub { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.35; }
+.cctv-entry-go { flex-shrink: 0; font-size: 24px; font-weight: 800; line-height: 1; color: var(--brand); }
+
+.cctv-settings-card .card-head { margin-bottom: 10px; }
+.cctv-url-label { display: block; margin-bottom: 6px; }
+.cctv-url-input {
+  display: block;
+  width: 100%;
+  max-width: none;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  word-break: break-all;
+}
+.cctv-url-state { margin: 8px 2px 0; font-size: 12.5px; font-weight: 700; line-height: 1.4; }
+.cctv-url-state.is-ok { color: var(--good); }
+.cctv-url-state.is-err { color: var(--bad); }
+
+/* 전체화면 뷰어 — 영상이 주인공이라 테마와 무관하게 검정 배경 + 슬레이트 툴바 */
+.cctv-backdrop {
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: #000;
+  z-index: 70;
+}
+:root[data-theme="dark"] .cctv-backdrop { background: #000; }
+.cctv-viewer {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #000;
+  color: #f8fafc;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.cctv-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #0f172a;
+  border-bottom: 1px solid rgba(148, 163, 184, .25);
+}
+.cctv-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.cctv-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
+.cctv-tool-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, .35);
+  background: rgba(148, 163, 184, .14);
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cctv-tool-btn:active { transform: scale(.96); }
+.cctv-tool-btn:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 1px; }
+.cctv-close-btn {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  background: rgba(248, 113, 113, .22);
+  border: 1px solid rgba(248, 113, 113, .5);
+  color: #fecaca;
+  font-size: 14px;
+  font-weight: 800;
+}
+.cctv-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #000; overflow: hidden; }
+.cctv-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; display: block; }
+.cctv-foot {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 12px;
+  background: #0f172a;
+  border-top: 1px solid rgba(148, 163, 184, .2);
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+@media (max-width: 360px) {
+  .cctv-title { font-size: 13.5px; }
+  .cctv-tool-btn { font-size: 11px; padding: 5px 7px; }
+  .cctv-foot { font-size: 11px; }
+}

@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=73">
+  <link rel="stylesheet" href="styles.css?v=74">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -122,6 +122,17 @@
           </div>
           <div class="tank-grid" id="tankGrid" aria-live="polite"></div>
           <div class="tank-alert" id="tankAlert" role="status" hidden></div>
+        </div>
+
+        <!-- v0.1.90: 📹 실시간 CCTV 보기 (돌고래 전용 — 곤지암 미노출 · 탭을 열어도 iframe 은 미리 로드하지 않고 버튼을 눌렀을 때만 연다) -->
+        <div class="card cctv-entry-card dolgorae-only" id="cctvEntryCard">
+          <button class="cctv-entry-btn" id="cctvOpenBtn" type="button" aria-haspopup="dialog" aria-controls="cctvModal">
+            <span class="cctv-entry-main">
+              <strong class="cctv-entry-title">📹 실시간 CCTV 보기</strong>
+              <span class="cctv-entry-sub">돌고래주유소 매장 실시간 화면 · 9채널</span>
+            </span>
+            <span class="cctv-entry-go" aria-hidden="true">›</span>
+          </button>
         </div>
 
         <!-- v0.1.46: 금일 현재까지 판매량 (돌고래·곤지암 공통 — 각 지점 자기 데이터만 표시 · 직전 14시 마감 이후 누적 순출고) -->
@@ -606,10 +617,28 @@
           </div>
         </div>
 
+        <!-- v0.1.90: 📹 CCTV 주소 설정 (돌고래 전용 — 곤지암 미노출) · 이 기기 localStorage ksj_cctv_url_dolgorae -->
+        <div class="card cctv-settings-card dolgorae-only" id="cctvSettingsCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">📹 CCTV 주소 설정</h2>
+              <p class="quiet">PC 재부팅으로 주소가 바뀌면 여기에서 바꿔요.</p>
+            </div>
+          </div>
+          <label class="field-label cctv-url-label" for="cctvUrlInput">CCTV 주소</label>
+          <input class="inp cctv-url-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="cctvUrlInput" placeholder="https://..." value="https://fares-reliability-venice-acquire.trycloudflare.com">
+          <p class="cctv-url-state" id="cctvUrlState" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button" id="cctvUrlResetBtn">기본값 복원</button>
+            <button class="btn btn-primary" type="button" id="cctvUrlSaveBtn">저장</button>
+          </div>
+          <p class="footnote">저장한 주소는 이 기기에만 보관돼요.</p>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.89</span>
+            <span class="quiet" id="appVersion">v0.1.90</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -938,8 +967,24 @@
     </div>
   </div>
 
+  <!-- ===== 모달: 📹 돌고래 실시간 CCTV 전체화면 뷰어 (v0.1.90 — 버튼을 눌렀을 때만 iframe 생성 · 닫으면 즉시 제거) ===== -->
+  <div class="modal-backdrop cctv-backdrop" id="cctvModal" role="dialog" aria-modal="true" aria-labelledby="cctvModalTitle" hidden>
+    <div class="cctv-viewer">
+      <div class="cctv-toolbar">
+        <h2 class="cctv-title" id="cctvModalTitle">돌고래 실시간 CCTV</h2>
+        <div class="cctv-tools">
+          <button class="cctv-tool-btn" type="button" id="cctvReloadBtn" aria-label="새로고침"><span aria-hidden="true">↻</span> 새로고침</button>
+          <a class="cctv-tool-btn" id="cctvOpenWindowLink" href="#" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> 새 창으로 열기</a>
+          <button class="icon-btn cctv-close-btn" type="button" id="cctvCloseBtn" data-close="cctvModal" aria-label="닫기" title="닫기">✕</button>
+        </div>
+      </div>
+      <div class="cctv-stage" id="cctvStage"></div>
+      <p class="cctv-foot">PC 재부팅 후 주소가 바뀌면 설정 탭 → CCTV 주소에서 수정하세요.</p>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=102" defer></script>
+  <script src="app.js?v=103" defer></script>
 </body>
 </html>

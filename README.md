@@ -8,9 +8,9 @@
 
 | 파일 | 설명 |
 | --- | --- |
-| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·업무지시·설정), 업장 선택/추가/사전예약/재고 입력 모달 |
+| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·업무지시·설정), 업장 선택/추가/사전예약/재고 입력 모달 · **v0.1.90** 돌고래 전용 실시간 CCTV 진입 카드(`📹 실시간 CCTV 보기`) · 전체화면 뷰어 모달(`#cctvModal`, 버튼을 눌렀을 때만 iframe 생성) · 설정 CCTV 주소 입력 카드 |
 | `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.88** 확대 — v0.1.87 B안: `돌고래주유소` / `곤지암셀프` · 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거 · **v0.1.89** A안 S-OIL 에메랄드 그린 색상 — 다크 #0f4c36·테두리 #2dd494·글씨 #d1fae5 / 라이트 rgba(6,78,59,.55)·테두리 rgba(110,231,183,.55)·글씨 #ecfdf5), 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
-| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
+| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.90** 돌고래 실시간 CCTV 뷰어(버튼을 눌렀을 때만 iframe 로드 · 닫으면 `about:blank` 후 제거) · 주소 설정(`ksj_cctv_url_dolgorae`) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
@@ -109,6 +109,15 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.90 업데이트 (2026-12-29) — 📹 돌고래주유소 실시간 CCTV 화면 연동
+
+- **현황 탭** `탱크별 재고` 카드 바로 아래에 `📹 실시간 CCTV 보기` 카드 버튼 추가(**돌고래주유소 전용** — `gonjiam.html`·지점 전환 `station-gonjiam` 에서는 `.dolgorae-only` 로 숨김). 탭을 열어도 iframe 을 미리 로드하지 않고 버튼을 눌렀을 때만 연다.
+- **전체화면 뷰어 모달** `#cctvModal` — 상단 미니 툴바: 제목 `돌고래 실시간 CCTV` · `새로고침` · `새 창으로 열기`(Safari 전체화면용 `<a target="_blank" rel="noopener">`) · `✕ 닫기`, 하단 한 줄 안내 `PC 재부팅 후 주소가 바뀌면 설정 탭 → CCTV 주소에서 수정하세요.`
+  - 열 때 `<iframe src="{baseUrl}/stream.html?src=screen" allow="autoplay; fullscreen" allowfullscreen>` 생성 · 닫으면 `src` 를 `about:blank` 로 비우고 제거해 스트림 전송 즉시 종료 · `새로고침` 은 iframe 을 다시 만든다.
+  - 실측(사용자 확인 `IMG_6565`, iPhone Safari 5G): `https://fares-reliability-venice-acquire.trycloudflare.com/stream.html?src=screen` MSE 실시간 9채널(CH 01~CH 09) 정상 재생 확인 — 임시 trycloudflare 터널 주소.
+- **설정 탭** `📹 CCTV 주소 설정` 카드(돌고래 전용) — 기본값 `https://fares-reliability-venice-acquire.trycloudflare.com`, `localStorage` `ksj_cctv_url_dolgorae` 에 저장 · `저장` / `기본값 복원` 버튼 · 입력 주소 끝의 `/` 또는 `/stream.html?...` 는 떼고 base origin 으로 자동 정규화(`http://`·`https://` 만 허용). 기존 `ksj_theme_mode` · `ksj_pnl_pin` 등 무수정 · Worker API · `data/live.json` 무수정.
+- `styles.css?v=74` · `app.js?v=103` · `APP_VERSION='v0.1.90'` · `CACHE_NAME='kimsojang-pwa-v0.1.90'` · 검증: `work/kimsojang-pwa-v0190-tests/test_cctv_viewer.py` PASS + 기존 v0181~v0189 PASS + 실배포 390px 스크린샷 `downloads/kimsojang_v0190_dolgorae_cctv_card.png` · `downloads/kimsojang_v0190_dolgorae_cctv_modal.png` · `downloads/kimsojang_v0190_dolgorae_settings_cctv.png`.
 
 ### v0.1.89 업데이트 (2026-12-29) — 🟢 상단 헤더 주유소명 캡슐 뱃지(`.brand-station-pill`) 색상 → A안 · S-OIL 에메랄드 그린
 
