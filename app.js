@@ -10,7 +10,14 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.74';
+  var APP_VERSION = 'v0.1.75';
+  /* v0.1.75: 주간 유류 수급보고 완료 팝업 상단 중복 문구 정리 + 안내 문구 다이어트
+     - 배지: `📊 주간 유류 수급보고 완료` 반복 → 지점명 `돌고래`(곤지암은 `곤지암`)만 (아이콘 유지).
+     - 제목: `{week}주차 유류 수급보고 완료` (예: `52주차 유류 수급보고 완료`).
+     - 부제(rnPeriod): 앞 `52주차 · ` 중복 제거 → `{period}` (예: `2026-12-21 ~ 12-27`).
+     - 요약 박스(rnSummary): `(사업자번호 610-85-02516 통일)` 같은 사업자번호 괄호 문구는 렌더링 단계에서 제거 → `oilreport.or.kr 제출·상세 검증 완료`.
+     - 하단 `※ 52주차 실제 보고 내용 · 날짜별 입고 내역은 요약으로 정리했어요.`(note) 삭제 · `제출 2026-12-28 11:02 KST`(submittedAt) 유지.
+     - 표·숫자·이력·`확인 (닫기)` 버튼 그대로. 캐시: APP_VERSION = 'v0.1.75', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.75', app.js?v=88 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
   /* v0.1.74: 보류주문 0건일 때 빨간 `입금 필요` 경고 제거 — 차분한 초록 톤 `입금할 금액 없음` (+ `보류주문 0건 · 기존 채권잔액 {ar}원`)
      - 돌고래·곤지암 공통: store.recentOrders(live.json orders)에서 상태가 `보류`·`입금대기`인 실제 보류주문만 집계(취소됨·입고완료 제외).
        돌고래는 Worker pendingOrder(status=held)·unpaidAlert(활성)도 보류/미입금 신호로 본다(곤지암에는 섞지 않음).
@@ -3663,6 +3670,27 @@
     if (idm) return Number(idm[1]) + '주차';
     return '';
   }
+  /* v0.1.75: 수급보고 팝업 헤더·요약 문구 정리 — 지점명 배지 · `{week}주차 유류 수급보고 완료` · `{period}`만 */
+  function reportBadgeLabel() {
+    return isGonjiamStation() ? '곤지암' : '돌고래';
+  }
+  function reportModalTitle(n) {
+    var wk = reportWeekLabel(n);
+    if (wk) return wk + ' 유류 수급보고 완료';
+    return reportSimpleTxt(n && n.title) || '주간 유류 수급보고 완료';
+  }
+  function reportModalPeriod(n) {
+    var p = reportSimpleTxt(n && n.period);
+    // 앞에 붙은 주차 중복(`52주차 · `) 제거
+    return p.replace(/^\s*\d+\s*주차\s*[·•\-–—]?\s*/, '').trim();
+  }
+  function reportCleanSummary(v) {
+    var s = String(v == null ? '' : v);
+    // `(사업자번호 610-85-02516 통일)` · `(사업자등록번호 ...)` 괄호 문구 제거
+    s = s.replace(/\s*[\(\[]\s*사업자(?:등록)?\s*번호[^\)\]]*[\)\]]/g, '');
+    s = s.replace(/\s*사업자(?:등록)?\s*번호\s*[0-9\-]+(?:\s*통일)?/g, '');
+    return s.replace(/\s{2,}/g, ' ').trim();
+  }
   // "○○○ L (10차)" → { liters: "○○○ L", cars: "10차" }
   function reportInboundParts(s) {
     var t = String(s == null ? '' : s).trim();
@@ -3711,16 +3739,17 @@
     rnOpenId = auto ? rnViewId : null;
     // 안소현님 ?mode=s 전용 보기에서도 금지 단어(전쟁지원금·지원금 등)는 걸러낸다.
     var txt = reportSimpleTxt;
-    var title = txt(n.title) || '주간 유류 수급보고 완료';
+    // v0.1.75: 배지 `📊 돌고래`(지점명) · 제목 `{week}주차 유류 수급보고 완료` · 부제 `{period}`만 (중복 제거)
+    var badgeEl = $('rnBadge');
+    if (badgeEl) badgeEl.textContent = reportBadgeLabel();
+    var title = reportModalTitle(n);
     $('rnTitle').textContent = title;
-    var week = txt(n.subtitle) || reportWeekLabel(n);
-    if (!week) week = title.replace(/\s*유류\s*수급보고\s*완료\s*$/, '').trim();
-    var period = txt(n.period);
-    var periodLine = [week, period].filter(Boolean).join(' · ');
-    $('rnPeriod').textContent = periodLine || '—';
-    $('rnPeriod').hidden = !periodLine;
+    var period = reportModalPeriod(n);
+    $('rnPeriod').textContent = period;
+    $('rnPeriod').hidden = !period;
 
-    var summary = txt(n.summary);
+    // v0.1.75: 요약 박스에서 `(사업자번호 ... 통일)` 괄호 문구 제거
+    var summary = txt(reportCleanSummary(txt(n.summary)));
     $('rnSummary').hidden = !summary;
     $('rnSummary').textContent = shortFuelLabel(summary);
 
@@ -3772,9 +3801,9 @@
     $('rnTotalInbound').textContent = inboundShort || '—';
     $('rnEndStock').textContent = end || '—';
 
-    var note = txt(n.note);
-    $('rnNote').hidden = !note;
-    $('rnNote').textContent = shortFuelLabel(note);
+    // v0.1.75: `※ ... 요약으로 정리했어요.` note 라인은 표시하지 않는다 (제출 시각은 그대로 유지)
+    var noteEl = $('rnNote');
+    if (noteEl) { noteEl.textContent = ''; noteEl.hidden = true; }
 
     var submitted = txt(n.submittedAt);
     $('rnSubmitted').hidden = !submitted;

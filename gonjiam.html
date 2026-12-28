@@ -780,7 +780,7 @@
   <div class="modal-backdrop" id="reportNoticeModal" role="dialog" aria-modal="true" aria-labelledby="rnTitle" hidden>
     <div class="sheet report-notice-sheet">
       <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="rn-badge"><span aria-hidden="true">📊</span> 주간 유류 수급보고 완료</div>
+      <div class="rn-badge"><span aria-hidden="true">📊</span> <span id="rnBadge">돌고래</span></div>
       <div class="sheet-head rn-head">
         <h2 id="rnTitle">주간 유류 수급보고 완료</h2>
         <button class="icon-btn" type="button" data-close="reportNoticeModal" aria-label="닫기">✕</button>
@@ -818,7 +818,6 @@
         </div>
       </div>
 
-      <p class="rn-note" id="rnNote" hidden></p>
       <p class="rn-submitted" id="rnSubmitted" hidden></p>
       <button class="btn btn-primary rn-close-btn" type="button" id="rnCloseBtn" data-close="reportNoticeModal">확인 (닫기)</button>
     </div>
@@ -923,6 +922,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=87" defer></script>
+  <script src="app.js?v=88" defer></script>
 </body>
 </html>

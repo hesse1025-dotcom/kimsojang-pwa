@@ -10,10 +10,10 @@
      앱(app.js)이 ?action=price-advice 팝업 · 주문 확인 · 업무지시 탭을 바로 처리한다.
      (iOS 홈 화면 PWA(Safari)는 WindowClient.navigate() 가 지원되지 않거나 조용히 실패해 앱만 열리던 버그)
    - navigate(targetUrl) 는 index.html ↔ gonjiam.html 처럼 페이지 자체가 다를 때만 시도하고, 열린 창이 없을 때는 기존대로 openWindow(targetUrl)
-   캐시 v0.1.74 (2026-12-28 💰 보류주문 0건이면 빨간 `입금 필요` 경고 대신 차분한 초록 톤 `입금할 금액 없음` — styles.css?v=64 · app.js?v=87) */
+   캐시 v0.1.75 (2026-12-28 📊 주간 수급보고 팝업 헤더 중복 문구 정리 — 배지 지점명 · 제목 `{week}주차 유류 수급보고 완료` · 부제 `{period}` · 요약 사업자번호 괄호 제거 · note 제거 — styles.css?v=64 · app.js?v=88) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.74';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.75';
 var APP_SHELL = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ var APP_SHELL = [
   './gonjiam-manifest.json',
   './manual.html',
   './styles.css?v=64',
-  './app.js?v=87',
+  './app.js?v=88',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
