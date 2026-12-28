@@ -1819,6 +1819,23 @@
     var panel = $('tab-cctv');
     return !!(panel && panel.classList && panel.classList.contains('active'));
   }
+  /* CCTV 탭 패널을 .wrap 의 남은 높이에 정확히 맞춘다 — 상단 입금 배너·안전영역·헤더 높이가 달라져도
+     푸터까지 한 화면에 들어오게(스크롤 없이). 값은 인라인 height 로 덮어쓴다(CSS calc 는 초기값). */
+  function cctvFitPanel() {
+    var panel = $('tab-cctv');
+    if (!panel || typeof document.querySelector !== 'function') return;
+    var wrap = document.querySelector('.wrap');
+    if (!wrap) return;
+    try {
+      var panelTop = panel.getBoundingClientRect().top - wrap.getBoundingClientRect().top + wrap.scrollTop;
+      var padBottom = 20;
+      if (typeof window !== 'undefined' && window.getComputedStyle) {
+        padBottom = parseFloat(window.getComputedStyle(wrap).paddingBottom) || 20;
+      }
+      var avail = Math.round(wrap.clientHeight - panelTop - padBottom);
+      panel.style.height = (avail < 360 ? 360 : avail) + 'px';
+    } catch (err) { /* ignore */ }
+  }
 
   /* 입력 주소 정규화 — 끝의 `/` · `/stream.html?src=screen` 등 경로를 떼고 base origin 만 남긴다.
      스킴이 없으면 https:// 를 붙이고, http/https 가 아니거나 호스트가 없으면 빈 문자열을 돌려준다. */
@@ -1906,6 +1923,7 @@
   function cctvOnTabActivated() {
     var stage = $('cctvStage');
     if (!stage) return;              // gonjiam.html 등 CCTV 탭이 없는 화면
+    cctvFitPanel();
     cctvLoadStream();
   }
   function cctvOnTabDeactivated() {
@@ -1923,6 +1941,10 @@
     if (urlInput) urlInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); cctvSaveUrl(); }
     });
+    // 화면 회전·창 크기 변경 시 CCTV 탭 높이를 다시 맞춘다
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', function () { if (cctvTabIsActive()) cctvFitPanel(); });
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -3938,6 +3960,8 @@
         ob.hidden = true;
       }
     }
+    // v0.1.90: 상단 배너가 뜨거나 사라지면 CCTV 탭 높이를 다시 맞춘다
+    if (cctvTabIsActive()) cctvFitPanel();
   }
 
   function storeFuelVolumes(store) {
