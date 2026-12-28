@@ -13,10 +13,11 @@
    캐시 v0.1.77 (2026-12-28 일일 판매량 전체 내역 같은 요일 대비 — 전주 같은 요일 → 4주 같은 요일 평균 자동 전환 — styles.css?v=65 · app.js?v=90)
    캐시 v0.1.78 (2026-12-28 주간 수급보고 완료 팝업·이력 모달에 `📊 판매량 분석 요약` 박스(rnInsights, insights 배열 전용) 추가 — styles.css?v=66 · app.js?v=91)
    캐시 v0.1.79 (2026-12-28 현황 카드 2개 `금일 판매량` 목표·`일일 판매량 추이` 히어로 기준을 전주 같은 요일 → 4주 평균 자동 전환으로 통일 — styles.css?v=67 · app.js?v=92)
-   캐시 v0.1.80 (2026-12-28 설정 탭 → 푸시 알림 카드의 `테스트 알림 보내기` 버튼 제거 — 켜기/끄기만 유지 · app.js?v=93) */
+   캐시 v0.1.80 (2026-12-28 설정 탭 → 푸시 알림 카드의 `테스트 알림 보내기` 버튼 제거 — 켜기/끄기만 유지 · app.js?v=93)
+   캐시 v0.1.81 (2026-12-28 10분 자동 입고확인 배지 — Worker v18 hilevel:latest.autoDeliveries 로 배차대기/출하대기 주문을 `입고확인`+`탱크 약 +N L 반영 (실출하 확인 전)` 으로 전환 · app.js?v=94) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.80';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.81';
 var APP_SHELL = [
   './',
   './index.html',
@@ -25,7 +26,7 @@ var APP_SHELL = [
   './gonjiam-manifest.json',
   './manual.html',
   './styles.css?v=67',
-  './app.js?v=93',
+  './app.js?v=94',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

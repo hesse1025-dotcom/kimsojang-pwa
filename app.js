@@ -10,7 +10,18 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.80';
+  var APP_VERSION = 'v0.1.81';
+  /* v0.1.81: ⚡ 10분 자동 입고확인 배지 — Worker v18 `hilevel:latest.autoDeliveries` 연동
+     - Worker `syncHilevel` 이 10분마다 하이레벨 탱크에서 직전 정상값 대비 +5,000 L 이상 급증을 감지해
+       `autoDeliveries: [{station, fuel, date, detectedAt, deltaLiters, tanks}]` 를 hilevel:latest 안에 기록한다(AI 사용량 0 · 별도 KV 쓰기 0).
+     - `applyHilevelLatest()` → `applyHilevelAutoDeliveries()` 가 GET /api/hilevel/latest 의 autoDeliveries 를 지점별로 store.autoDeliveries 에 반영.
+     - `renderRecentOrders()`: `주문·입금` 탭 `최근 주문 · 입고 대조` 카드에서 상태가 **배차대기/출하대기**인 주문이
+       같은 날짜(M/D)·같은 유종의 autoDeliveries 와 매칭되면 배지를 **`입고확인`(초록 `tag-ok`)** 으로,
+       설명 줄을 **`탱크 약 +27,700 L 반영 (실출하 확인 전)`** 으로 바꿔 표시한다.
+       → live.json 이 그 주문을 `입고완료` + 정확한 실출하량으로 갱신하면 기존 표시가 그대로 우선한다(대기 상태에서만 전환).
+     - `autoOrderFuels()` · `autoOrderMonthDay()` · `autoReceiveMatch()` · `autoReceiveDesc()` · `normalizeAutoDeliveries()` 신설.
+     - defaultDolgorae/gonjiam·loadState 에 `autoDeliveries: []` 기본값.
+     - 캐시: APP_VERSION = 'v0.1.81', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.81', app.js?v=94 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=67 · data/live.json 무수정. */
   /* v0.1.80: 🧹 설정 탭 → 푸시 알림 카드에서 `테스트 알림 보내기` 버튼(#pushTestBtn) · onPushTestClick 핸들러 · 관련 안내 문구 제거 — 일반 사용자에게는 `알림 켜기 / 알림 끄기` 토글과 상태 표시만 남긴다.
      - index.html · gonjiam.html: #pushTestBtn 버튼 삭제 · manual.html 의 테스트 알림 안내 삭제 · 알림을 켠 직후 toast `알림을 켰어요!` 로 변경.
      - 알림 구독/해제(POST /api/push/subscribe · /api/push/unsubscribe) 로직은 그대로 유지. Worker `/api/admin/push` · `/api/push/test` 엔드포인트는 무수정.
@@ -558,7 +569,8 @@
         { title: '12/21(월) 06:00 예정 · 경유 20,000L + 등유 8,000L', desc: '등유 세트 주문 · 출하대기', status: '출하대기', cls: 'tag-warn' },
         { title: '12/19(토) 06:00 입고 · 경유 56,185L + 휘발유 28,196L', desc: '실출하량 · 탱크 실측 대조 완료', status: '입고완료', cls: 'tag-ok' },
         { title: '12/18(금) 06:00 입고 · 고급 16,000L (80드럼)', desc: '온산 출하 · 실측 확인', status: '입고완료', cls: 'tag-ok' }
-      ]
+      ],
+      autoDeliveries: []
     };
   }
 
@@ -615,7 +627,8 @@
       simplePnl: { margin: 0, cardFee: 0, other: 0 },
       monthlyPnL: [],
       reportHistory: [],
-      recentOrders: []
+      recentOrders: [],
+      autoDeliveries: []
     };
   }
 
@@ -656,6 +669,7 @@
         if (!Array.isArray(g.alerts)) g.alerts = [];
         if (!Array.isArray(g.reportHistory)) g.reportHistory = [];
         if (!Array.isArray(g.salesHistory)) g.salesHistory = [];
+        if (!Array.isArray(g.autoDeliveries)) g.autoDeliveries = [];
         if (!g.simplePnl || typeof g.simplePnl !== 'object') g.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         if (!Array.isArray(g.expenses) || !g.expenses.length) g.expenses = defaultExpensesFor(g);
         return parsed;
@@ -676,8 +690,11 @@
           if (!Array.isArray(s.alerts)) s.alerts = [];
           if (!Array.isArray(s.reportHistory)) s.reportHistory = [];
           if (!Array.isArray(s.salesHistory)) s.salesHistory = [];
+          if (!Array.isArray(s.autoDeliveries)) s.autoDeliveries = [];
           if (!s.simplePnl || typeof s.simplePnl !== 'object') s.simplePnl = { margin: 0, cardFee: 0, other: 0 };
         }
+        // v0.1.81: 10분 자동 입고확인 — 기존 기기 저장본에 autoDeliveries 가 없으면 빈 배열로 채운다(이후 /api/hilevel/latest 로 갱신)
+        if (s && s.id === 'dolgorae' && !Array.isArray(s.autoDeliveries)) s.autoDeliveries = [];
       });
       return parsed;
     } catch (err) {
@@ -879,6 +896,93 @@
     return applied;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.81: ⚡ 10분 자동 입고확인 — Worker v18 hilevel:latest.autoDeliveries   */
+  /*   Worker 가 10분마다 직전 정상값 대비 +5,000 L 이상 급증한 유종을 감지해   */
+  /*   hilevel:latest.autoDeliveries 에 { station, fuel, date, detectedAt,      */
+  /*   deltaLiters, tanks } 로 남긴다. 앱은 같은 날짜·같은 유종의               */
+  /*   배차대기/출하대기 주문만 `입고확인`(초록) +                              */
+  /*   `탱크 약 +27,700 L 반영 (실출하 확인 전)` 으로 바꿔 보여 준다.            */
+  /*   live.json 이 입고완료(실출하량)로 갱신되면 그 표시가 우선한다.            */
+  /* ------------------------------------------------------------------ */
+  function normalizeAutoDeliveries(list) {
+    return (Array.isArray(list) ? list : []).filter(function (r) {
+      return r && typeof r === 'object' && r.fuel && r.date && Number(r.deltaLiters) > 0;
+    }).map(function (r) {
+      var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(r.date));
+      return {
+        station: r.station != null ? String(r.station) : '',
+        fuel: String(r.fuel),
+        date: String(r.date),
+        mo: m ? Number(m[2]) : 0,
+        d: m ? Number(m[3]) : 0,
+        detectedAt: r.detectedAt != null ? String(r.detectedAt) : '',
+        deltaLiters: Math.round(Number(r.deltaLiters) || 0),
+        tanks: Array.isArray(r.tanks) ? r.tanks.map(function (t) {
+          return { id: t && t.id != null ? String(t.id) : '', deltaLiters: Math.round(Number(t && t.deltaLiters) || 0) };
+        }) : []
+      };
+    });
+  }
+
+  /* 주문 제목에서 유종 추출 — '12/29(화) 07:00 입고 · 경유 28,000L' → ['diesel'] */
+  function autoOrderFuels(title) {
+    var s = String(title == null ? '' : title);
+    var fuels = [];
+    if (/고급\s*휘발유|고급/.test(s)) { fuels.push('premium'); s = s.replace(/고급\s*휘발유|고급/g, ' '); }
+    if (/휘발유|무연/.test(s)) { fuels.push('gasoline'); s = s.replace(/휘발유|무연/g, ' '); }
+    if (/경유/.test(s)) { fuels.push('diesel'); s = s.replace(/경유/g, ' '); }
+    if (/등유/.test(s)) { fuels.push('kerosene'); s = s.replace(/등유/g, ' '); }
+    return fuels;
+  }
+
+  /* 주문 제목의 M/D — '12/29(화) …' → { mo: 12, d: 29 } */
+  function autoOrderMonthDay(title) {
+    var m = /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(String(title == null ? '' : title));
+    if (!m) return null;
+    var mo = Number(m[1]), d = Number(m[2]);
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
+    return { mo: mo, d: d };
+  }
+
+  /* 배차대기/출하대기 주문 + 같은 날짜·같은 유종 autoDeliveries → 입고확인 전환값 */
+  function autoReceiveMatch(order, autoDeliveries) {
+    if (!order) return null;
+    var status = String(order.status == null ? '' : order.status);
+    if (status.indexOf('배차대기') === -1 && status.indexOf('출하대기') === -1) return null;
+    var md = autoOrderMonthDay(order.title);
+    if (!md) return null;
+    var fuels = autoOrderFuels(order.title);
+    if (!fuels.length) return null;
+    var sum = 0, matched = 0;
+    (autoDeliveries || []).forEach(function (r) {
+      if (!r || fuels.indexOf(String(r.fuel)) === -1) return;
+      if (Number(r.mo) !== md.mo || Number(r.d) !== md.d) return;
+      var L = Number(r.deltaLiters);
+      if (!(L > 0)) return;
+      sum += L; matched++;
+    });
+    if (!(matched > 0) || !(sum > 0)) return null;
+    return { deltaLiters: Math.round(sum), matched: matched, status: '입고확인', cls: 'tag-ok' };
+  }
+
+  function autoReceiveDesc(deltaLiters) {
+    return '탱크 약 +' + fmt(deltaLiters) + ' L 반영 (실출하 확인 전)';
+  }
+
+  /* GET /api/hilevel/latest 최상위 autoDeliveries(양 지점) → 각 지점 store.autoDeliveries */
+  function applyHilevelAutoDeliveries(hl) {
+    if (!hl || !Array.isArray(hl.autoDeliveries)) return false;
+    ['dolgorae', 'gonjiam'].forEach(function (id) {
+      var store = state.stores.filter(function (s) { return s.id === id; })[0];
+      if (!store) return;
+      store.autoDeliveries = normalizeAutoDeliveries(hl.autoDeliveries.filter(function (r) {
+        return r && typeof r === 'object' && String(r.station || '') === id;
+      }));
+    });
+    return true;
+  }
+
   /* 응답의 dolgorae / gonjiam 을 각각 자기 지점에만 반영한다 (반대 지점 값으로 대체 금지) */
   function applyHilevelLatest(hl, liveData) {
     if (!hl || typeof hl !== 'object') return false;
@@ -889,6 +993,8 @@
       var liveAt = (liveData && liveData[id]) ? liveData[id].syncedAt : null;
       if (applyHilevelStation(store, hl[id], liveAt)) out = true;
     });
+    /* v0.1.81: autoDeliveries 는 재고·시각과 별개 목록이라 syncedAt 비교 없이 항상 반영(평일 10분 크론 값) */
+    if (applyHilevelAutoDeliveries(hl)) out = true;
     return out;
   }
 
@@ -2273,10 +2379,17 @@
       el.innerHTML = '<p class="footnote" style="margin-top:0;">아직 주문·입고 내역이 없어요.</p>';
       return;
     }
+    var autoList = store.autoDeliveries || [];
     el.innerHTML = store.recentOrders.map(function (o) {
+      /* v0.1.81: 배차대기/출하대기 주문 + 같은 날짜·유종 10분 자동 입고 감지 → `입고확인`(초록) 전환.
+         live.json 이 `입고완료`(실출하량)로 갱신된 주문은 autoReceiveMatch 가 null → 기존 표시 그대로. */
+      var m = autoReceiveMatch(o, autoList);
+      var status = m ? m.status : o.status;
+      var cls = m ? m.cls : (o.cls || 'tag-neutral');
+      var desc = m ? autoReceiveDesc(m.deltaLiters) : o.desc;
       return '<div class="row-item">' +
-        '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(o.desc)) + '</div></div>' +
-        '<span class="tag ' + esc(o.cls || 'tag-neutral') + '">' + esc(o.status) + '</span>' +
+        '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(desc)) + '</div></div>' +
+        '<span class="tag ' + esc(cls) + '">' + esc(status) + '</span>' +
       '</div>';
     }).join('');
   }
