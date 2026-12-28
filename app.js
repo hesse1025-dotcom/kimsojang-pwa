@@ -10,7 +10,16 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.82';
+  var APP_VERSION = 'v0.1.83';
+  /* v0.1.83: 🌙 설정 탭 화면 테마 3단 — [라이트 | 밤낮 자동 | 다크]
+     - 기기별 localStorage `ksj_theme_mode`(기본 'light' — 기존 어머님·가족 화면 그대로).
+       · 'light' → <html data-theme="light"> · 'dark' → <html data-theme="dark">
+       · 'auto' → 한국 시각(Asia/Seoul, UTC+9 고정) 기준 06:00 <= 시 < 18:00 라이트 · 18:00~06:00 다크.
+         1분마다 재점검(setInterval 60초) + 화면 복귀 시 재적용 → 06:00 / 18:00 경계에서 실시간 전환.
+     - index.html · gonjiam.html <head> 인라인 스크립트가 같은 규칙으로 첫 페인트 전에 적용(FOUC 없음).
+     - 기존 상태 저장본(state.theme === 'dark')만 ksj_theme_mode 가 없을 때 다크로 이어 받는다.
+     - 검증용 헬퍼: ksjThemeModeNormalize · ksjSeoulHour · ksjResolveTheme · ksjThemeModeRead · ksjThemeModeWrite · applyTheme · initTheme.
+     - 캐시: APP_VERSION = 'v0.1.83', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.83', app.js?v=96, styles.css?v=68 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.82: ✏️ 입고확인 문구 단순화 — `탱크 약 +N L 반영 (실출하 확인 전)` → `탱크 입고 확인 (실출하 확인 전)`
      - 주문 제목에 이미 주문량(`28,000L`)이 있어 탱크 실측 차이 숫자(`+27,674 L`)가 "왜 덜 들어왔지?" 혼란을 준다는 피드백.
      - `autoReceiveDesc()` 반환 문구만 변경(함수 시그니처 유지). 배지 `입고확인` · 매칭 로직 · Worker · data/live.json 무수정.
@@ -1579,11 +1588,71 @@
   /* 테마 · 온라인 상태                                                   */
   /* ------------------------------------------------------------------ */
   /* v0.1.42: 기본 라이트 모드 고정 — 운영체제 다크 설정을 따라가지 않고, 다크는 사용자가 직접 고를 때만 */
+  /* v0.1.83: 화면 테마 3단 — 라이트 / 밤낮 자동(한국 시각 06:00~18:00 라이트, 18:00~06:00 다크) / 다크
+     - 기기별 localStorage 'ksj_theme_mode' (기본 'light') · 1분마다 재점검해 경계에서 실시간 전환 */
+  var KSJ_THEME_KEY = 'ksj_theme_mode';
+  var KSJ_THEME_DAY_START = 6;
+  var KSJ_THEME_NIGHT_START = 18;
+  var ksjThemeTimer = null;
+  function ksjThemeModeNormalize(mode) {
+    return (mode === 'light' || mode === 'auto' || mode === 'dark') ? mode : 'light';
+  }
+  /* 한국은 서머타임이 없어 UTC+9 고정 — 기기 시간대와 무관하게 한국 시각 시(0~23)를 구한다 */
+  function ksjSeoulHour(now) {
+    var t = (now && typeof now.getTime === 'function') ? now.getTime() : Date.now();
+    return new Date(t + 9 * 60 * 60 * 1000).getUTCHours();
+  }
+  function ksjResolveTheme(mode, now) {
+    mode = ksjThemeModeNormalize(mode);
+    if (mode === 'auto') {
+      var h = ksjSeoulHour(now);
+      return (h >= KSJ_THEME_DAY_START && h < KSJ_THEME_NIGHT_START) ? 'light' : 'dark';
+    }
+    return mode;
+  }
+  function ksjThemeModeRead() {
+    var mode = null;
+    try { mode = localStorage.getItem(KSJ_THEME_KEY); } catch (err) { /* ignore */ }
+    if (mode === 'light' || mode === 'auto' || mode === 'dark') return mode;
+    /* v0.1.42~82 저장본에서 다크를 골라 둔 기기는 그 선택을 이어 받는다 (기본은 라이트) */
+    if (typeof state !== 'undefined' && state && state.theme === 'dark') return 'dark';
+    return 'light';
+  }
+  function ksjThemeModeWrite(mode) {
+    try { localStorage.setItem(KSJ_THEME_KEY, mode); } catch (err) { /* ignore */ }
+  }
   function applyTheme() {
-    var pref = state.theme === 'dark' ? 'dark' : 'light';
+    var mode = ksjThemeModeRead();
+    var pref = ksjResolveTheme(mode, new Date());
     document.documentElement.setAttribute('data-theme', pref);
-    var sel = $('themeSelect');
-    if (sel) sel.value = pref;
+    var seg = $('themeSeg');
+    if (seg) {
+      Array.prototype.forEach.call(seg.querySelectorAll('button[data-theme-mode]'), function (b) {
+        var active = b.getAttribute('data-theme-mode') === mode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    var meta = document.querySelector ? document.querySelector('meta[name="theme-color"]') : null;
+    if (meta) meta.setAttribute('content', pref === 'dark' ? '#0f172a' : '#006B3F');
+    return pref;
+  }
+  function initTheme() {
+    var seg = $('themeSeg');
+    if (seg) {
+      seg.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button[data-theme-mode]') : null;
+        if (!b) return;
+        var mode = b.getAttribute('data-theme-mode');
+        if (mode !== 'light' && mode !== 'auto' && mode !== 'dark') return;
+        ksjThemeModeWrite(mode);
+        applyTheme();
+        toast(mode === 'dark' ? '다크 화면으로 바꿨어요' : mode === 'auto' ? '밤낮 자동으로 바꿨어요' : '라이트 화면으로 바꿨어요');
+      });
+    }
+    applyTheme();
+    if (ksjThemeTimer) clearInterval(ksjThemeTimer);
+    ksjThemeTimer = setInterval(applyTheme, 60 * 1000);   // 06:00 / 18:00 경계에서 실시간 전환
   }
 
   function updateNet() {
@@ -3584,12 +3653,7 @@
   bindSetting('setPriceAm', 'priceAm');
   bindSetting('setPricePm', 'pricePm');
 
-  // 테마
-  $('themeSelect').addEventListener('change', function () {
-    state.theme = $('themeSelect').value;
-    saveState();
-    applyTheme();
-  });
+  // 테마 (v0.1.83: 라이트 | 밤낮 자동 | 다크 세그먼트 — 시작 시 initTheme() 에서 바인딩)
 
   // 데이터 초기화
   $('resetDataBtn').addEventListener('click', function () {
@@ -6479,7 +6543,7 @@
   initViewMode();
   applyGonjiamOpsUi();
   applyViewModeDom();
-  applyTheme();
+  initTheme();   // v0.1.83: 화면 테마 3단(라이트/밤낮 자동/다크) 적용 + 1분 재점검
   updateNet();
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
@@ -6491,6 +6555,7 @@
   syncLive(false);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') {
+      applyTheme();   // v0.1.83: 화면 복귀 시 한국 시각 기준 테마 재적용(밤낮 자동 경계)
       syncLive(false);
       fetchServerState();
       chatOnResume();   // v0.1.49: 업무지시 탭이면 목록 새로고침 / 다른 탭이면 안 읽은 답글 배지 갱신

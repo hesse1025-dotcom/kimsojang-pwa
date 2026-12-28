@@ -110,6 +110,24 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.83 업데이트 (2026-12-28) — 🌙 설정 탭 화면 테마 `[라이트 | 밤낮 자동 | 다크]` + 딥 슬레이트 다크 모드
+
+- **지시**: 설정 탭에 `화면 테마` 3단 세그먼트 버튼 추가 — 기기별로 라이트 고정 · 밤낮 자동(한국 시각 06:00~18:00 라이트, 18:00~06:00 다크) · 다크 고정을 고른다.
+- **`index.html` · `gonjiam.html`**: 설정 탭 `화면 · 앱 정보` 카드의 기존 `<select id="themeSelect">` 를 **`#themeSeg` 3버튼**(`data-theme-mode="light|auto|dark"` · `라이트 / 밤낮 자동 / 다크` · `aria-pressed`)으로 교체. `<head>` 맨 위에 **FOUC 방지 인라인 스크립트**를 넣어 첫 페인트 전에 `html[data-theme]` 와 `meta[name=theme-color]` 를 즉시 적용한다.
+- **`app.js` (v0.1.83)**:
+  - `ksjThemeModeNormalize()` · `ksjSeoulHour()`(UTC+9 고정) · `ksjResolveTheme()` · `ksjThemeModeRead/Write()` · `applyTheme()` · `initTheme()` 신설.
+  - 저장 키는 기기별 `localStorage['ksj_theme_mode']` (**기본값 `'light'`** — 어머님·가족의 기존 라이트 화면 그대로). v0.1.42~82 저장본에서 다크를 골라 둔 기기(`state.theme === 'dark'`)만 `ksj_theme_mode` 가 없을 때 다크를 이어 받는다.
+  - `'auto'` 는 한국 시각 `06:00 <= 시 < 18:00` 이면 라이트, `18:00~06:00` 이면 다크. 앱을 열 때 · 화면 복귀 시 · **1분마다(`setInterval` 60초)** 재점검해 06:00/18:00 경계에서 실시간 전환한다.
+  - 버튼을 누르면 즉시 저장·적용하고 `다크 화면으로 바꿨어요` · `밤낮 자동으로 바꿨어요` · `라이트 화면으로 바꿨어요` 토스트를 띄운다.
+- **`styles.css` (`styles.css?v=67` → `styles.css?v=68`)**:
+
+  - **라이트 `:root` 스타일은 100% 무변경**. `:root[data-theme="dark"]` 변수만 딥 슬레이트 팔레트로 정리 — 배경 `#0f172a` · 카드 `#1e293b` · 보조면 `#273449` · 글씨 `#f1f5f9` · 보조글씨 `#94a3b8` · 선 `rgba(148,163,184,.18)` · 브랜드 강조 `#34d399`.
+  - 다크 보정: 헤더 `#0f172a`, 하단탭·시트·입력창·표·배너·초록/빨강 배지, 버튼(`btn-primary` · `orders-send` · `price-advice-open` · `gt-kakao-btn` · `sales-filter active`) 어두운 초록 `#15803d`, 토스트, 카톡/삼성 인터넷 노란 안내박스, `intraday-chip.is-reset`, `.seg` 활성 버튼.
+  - `@media (prefers-color-scheme: dark)` 규칙은 없다(OS 다크 설정을 따라가지 않음) — 모든 다크는 `html[data-theme="dark"]` 기준으로 통일.
+  - 설정 탭 테마 세그먼트 스타일 `.theme-setting` · `.seg-3` · `.theme-seg` 추가.
+- **버전**: `APP_VERSION = 'v0.1.83'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.83'`, `app.js?v=96`, `styles.css?v=68` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `data/live.json` · Worker 무수정.
+- **검증**: `work/kimsojang-pwa-v0183-tests/test_theme.py` 78/78 PASS(테마 로직 · auto 경계 05:59/06:00/17:59/18:00 · `<head>` 인라인 스크립트 · 버전 참조) · `work/kimsojang-pwa-v0181-tests/test_auto_receive.py` 47/47 PASS · 실배포본 `https://hesse1025-dotcom.github.io/kimsojang-pwa/` 설정 탭에서 `라이트`/`밤낮 자동`/`다크` 클릭 전환 확인(스크린샷 `downloads/kimsojang_v0183_dark_preview.png`).
+
 ### v0.1.82 업데이트 (2026-12-28) — ✏️ 입고확인 문구 단순화 (`탱크 입고 확인 (실출하 확인 전)`)
 
 - **지시**: 자동 입고확인 행의 `탱크 약 +27,674 L 반영 (실출하 확인 전)` 문구가 주문 제목의 주문량(`28,000L`)과 부딪혀 "왜 덜 들어왔지?" 헷갈린다는 피드백 → 숫자 없이 직관적인 문구로 단순화.
