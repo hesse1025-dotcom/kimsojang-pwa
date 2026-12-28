@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.79';
+  var APP_VERSION = 'v0.1.80';
+  /* v0.1.80: 🧹 설정 탭 → 푸시 알림 카드에서 `테스트 알림 보내기` 버튼(#pushTestBtn) · onPushTestClick 핸들러 · 관련 안내 문구 제거 — 일반 사용자에게는 `알림 켜기 / 알림 끄기` 토글과 상태 표시만 남긴다.
+     - index.html · gonjiam.html: #pushTestBtn 버튼 삭제 · manual.html 의 테스트 알림 안내 삭제 · 알림을 켠 직후 toast `알림을 켰어요!` 로 변경.
+     - 알림 구독/해제(POST /api/push/subscribe · /api/push/unsubscribe) 로직은 그대로 유지. Worker `/api/admin/push` · `/api/push/test` 엔드포인트는 무수정.
+     - 캐시: APP_VERSION = 'v0.1.80', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.80', app.js?v=93 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=67 · data/live.json · Worker 무수정. */
   /* v0.1.79: ⛽ 현황 카드 2개(금일 판매량 · 일일 판매량 추이)의 `7일 평균` 기준 → `전주 같은 요일` → `최근 4주 같은 요일 평균` 자동 전환으로 통일 (2026-12-28 사용자 확정 “그런 게 맞는 거 같애”)
      - v0.1.77 헬퍼 salesPrevSameWeekday() · salesWeekdayCompare() 그대로 재사용.
      - ⛽ 금일 판매량 카드 오른쪽 박스 & 진행률 바(intradaySameWeekdayTarget): 진행 중 영업일의 마감 예정일(baseAt + 1일) 요일과 같은 과거 마감 일자 최신순 최대 4개.
@@ -4736,11 +4740,9 @@
     var status = $('pushStatus');
     var tag = $('pushTag');
     var btn = $('pushEnableBtn');
-    var testBtn = $('pushTestBtn');
     var hint = $('pushHint');
-    if (!status || !tag || !btn || !testBtn) return;
+    if (!status || !tag || !btn) return;
     btn.disabled = true;
-    testBtn.disabled = true;
     /* v0.1.55: 삼성 인터넷 접속이면 경고 + 「🚀 Chrome으로 열기」 intent 버튼을 보여 준다 */
     var samNote = $('pushSamsungNote');
     if (samNote) {
@@ -4792,7 +4794,6 @@
       btn.className = 'btn btn-primary';
       btn.disabled = false;
     }
-    testBtn.disabled = !(pushState.permission === 'granted' && pushState.subscribed);
   }
 
   /* v0.1.51: 구독을 지점 태그와 함께 Worker에 저장 — POST /api/push/subscribe { station, subscription } */
@@ -4996,7 +4997,7 @@
           finish();
           pushState.subscribed = true;
           updatePushUI();
-          toast('알림을 켰어요! 테스트 알림을 눌러 확인해 보세요');
+          toast('알림을 켰어요!');
         }, function () {
           finish();
           updatePushUI();
@@ -5012,34 +5013,6 @@
       updatePushUI();
       setPushStatus('알림 권한을 확인하지 못했어요 (' + pushErrText(err) + ') · 다시 눌러 주세요');
       toast('알림 권한을 확인하지 못했어요');
-    });
-  }
-
-  /* v0.1.51: 테스트 알림은 이 기기의 구독 endpoint 한 대에만 Worker가 보낸다(다른 가족 폰이 울리지 않게). */
-  function onPushTestClick() {
-    if (!pushState.subscribed || !pushState.endpoint) {
-      toast('먼저 알림을 켜 주세요');
-      return;
-    }
-    var testBtn = $('pushTestBtn');
-    if (testBtn) testBtn.disabled = true;
-    apiFetch('/api/push/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint: pushState.endpoint })
-    }).then(function (data) {
-      if (testBtn) testBtn.disabled = false;
-      if (data && data.ok) {
-        toast('테스트 알림을 보냈어요 · 잠시 후 도착해요');
-      } else if (data && data.error === 'not_subscribed') {
-        toast('알림을 다시 켜 주세요');
-        initPush();
-      } else {
-        toast('테스트 알림을 보내지 못했어요');
-      }
-    }).catch(function () {
-      if (testBtn) testBtn.disabled = false;
-      toast('테스트 알림을 보내지 못했어요. 인터넷 연결을 확인해 주세요');
     });
   }
 
@@ -5085,7 +5058,6 @@
   if ($('ocHoldBtn')) $('ocHoldBtn').addEventListener('click', function () { submitOrderDecision('held'); });
   if ($('ocApproveBtn')) $('ocApproveBtn').addEventListener('click', function () { submitOrderDecision('approved'); });
   if ($('pushEnableBtn')) $('pushEnableBtn').addEventListener('click', onPushEnableClick);
-  if ($('pushTestBtn')) $('pushTestBtn').addEventListener('click', onPushTestClick);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function (ev) {
       if (!ev || !ev.data) return;
