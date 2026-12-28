@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.76';
+  var APP_VERSION = 'v0.1.77';
+  /* v0.1.77: 📊 일일 판매량 전체 내역 모달 비교 기준 — `7일 평균 대비` → 같은 요일 대비(전주 같은 요일, 4주 쌓이면 최근 4주 같은 요일 평균으로 자동 전환)
+     - 2026-12-28 사용자 지시(IMG_6460): “7일 평균 대비는 그닥 도움이 안 되는 거 같애… 주말에 많이 팔리고 월요일엔 적게 팔리고… 지난주에 같은 날 대비 +-가 오히려 의미 있는 수치… 나중에 4주 쌓이면 앞으로 4주치 평균으로만”.
+     - `salesPrevSameWeekday()`·`salesWeekdayCompare()`·`salesAllRowHtml()` 신설 — 해당 날짜(D) 이전 날짜 중 요일(getDay)이 같은 기록을 최신순 최대 4개 수집(전체·유종별 경유/무연/고급/등유 필터 모두 동일 적용).
+       · 0개 → `—` · 1~3개 → `전주 같은 요일`(가장 최근 1개) · 4개 이상 → `최근 4개(4주) 평균`. 표시는 기존 `+N.N 드럼 / +X.X%`(빨강)·`−N.N 드럼 / −X.X%`(파랑) 그대로, 행마다 작은 `전주 대비` / `4주 평균` 서브 라벨 + 툴팁.
+     - 컬럼 헤더(`#salesAllHeadDelta`, index.html · gonjiam.html) 자동 전환: 표시 행 중 하나라도 4주 평균을 쓰면 `4주 요일 평균`, 아니면 `전주 같은 요일`.
+     - 캐시: APP_VERSION = 'v0.1.77', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.77', app.js?v=90 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=65 · data/live.json · Worker 무수정. */
   /* v0.1.76: 🎩 사용자 호칭 `사장님` 통일 (2026-12-28 사용자 지시 — 김소장 AI를 쓰는 모든 유저는 예외 없이 무조건 `사장님`)
      - 업무지시 탭 카드의 발신자 표시를 모든 모드에서 `사장님`으로 통일 — `chatSenderLabel()` 신설, `ordersRender()`에서 `m.sender` 대신 표시.
      - 서버 전송·저장용 발신자 식별자(`chatSender()` 반환값: 대표님 · 안소현님 · 어머님(곤지암) · 아버님(곤지암) · 주시현님(곤지암))은 Worker `CHAT_SENDERS` 허용 목록·관리 구분용이므로 그대로 둔다(실제 로직 무수정).
@@ -1992,9 +1998,71 @@
       sumEl.textContent = '전체 ' + hist.length + '일 · 누적 ' + fmtDrums(sumAll) + ' 드럼 · 전체 일평균 ' + fmtDrums(avgAll) + ' 드럼' + (flt.key === 'total' ? '' : ' · ' + flt.label);
     }
     if ($('salesAllHeadQty')) $('salesAllHeadQty').textContent = (flt.key === 'total' ? '판매량' : flt.label) + ' (드럼)';
-    host.innerHTML = hist.slice().reverse().map(function (e) {
-      return salesRowHtml(e, flt, avgVal);
+    // v0.1.77: 7일 평균 대비 → 같은 요일 대비(전주 같은 요일 · 4주 이상이면 최근 4주 같은 요일 평균)
+    var uses4w = false;
+    host.innerHTML = hist.map(function (e, i) { return { e: e, i: i }; }).reverse().map(function (r) {
+      var cmp = salesWeekdayCompare(hist, r.i, flt.key);
+      if (cmp && cmp.useAvg4) uses4w = true;
+      return salesAllRowHtml(r.e, hist, r.i, flt, cmp);
     }).join('');
+    var headDelta = $('salesAllHeadDelta');
+    if (headDelta) headDelta.textContent = uses4w ? '4주 요일 평균' : '전주 같은 요일';
+  }
+
+  /* v0.1.77: 같은 요일 비교 — 해당 날짜 이전 같은 요일 과거 기록 최신순 최대 4개.
+     1~3개: 가장 최근 1개(전주 같은 요일) · 4개 이상: 최근 4개 평균으로 자동 전환. 없으면 null(`—`). */
+  function salesPrevSameWeekday(hist, idx) {
+    var cur = salesDateParts(hist[idx] && hist[idx].date);
+    var prev = [];
+    if (!cur.wd) return prev;
+    for (var i = idx - 1; i >= 0 && prev.length < 4; i--) {
+      if (salesDateParts(hist[i] && hist[i].date).wd === cur.wd) prev.push(hist[i]);
+    }
+    return prev;
+  }
+
+  function salesWeekdayCompare(hist, idx, fltKey) {
+    var prev = salesPrevSameWeekday(hist, idx);
+    if (!prev.length) return null;
+    var curDp = salesDateParts(hist[idx] && hist[idx].date);
+    var valD = round1(toDrums(salesEntryVal(hist[idx], fltKey)));
+    var prevD = prev.map(function (p) { return round1(toDrums(salesEntryVal(p, fltKey))); });
+    var useAvg4 = prevD.length >= 4;
+    var baseD = useAvg4 ? round1((prevD[0] + prevD[1] + prevD[2] + prevD[3]) / 4) : prevD[0];
+    if (!(baseD > 0)) return null;
+    var diffD = round1(valD - baseD);
+    var refDp = salesDateParts(prev[0].date);
+    return {
+      diffD: diffD,
+      pct: diffD / baseD * 100,
+      useAvg4: useAvg4,
+      baseD: baseD,
+      srcLabel: useAvg4 ? '4주 평균' : '전주 대비',
+      refTitle: useAvg4
+        ? '최근 4주 ' + curDp.wd + '요일 평균 ' + fmt1(baseD) + ' 드럼 대비'
+        : '전주 같은 요일 ' + refDp.md + ' (' + refDp.wd + ') ' + fmt1(baseD) + ' 드럼 대비'
+    };
+  }
+
+  function salesAllRowHtml(e, hist, idx, flt, cmp) {
+    var dp = salesDateParts(e.date);
+    var end = salesPeriodEnd(e.period);
+    var v = salesEntryVal(e, flt.key);
+    if (cmp === undefined) cmp = salesWeekdayCompare(hist, idx, flt.key);
+    var cls = 'is-flat';
+    var deltaHtml = '<strong>—</strong>';
+    if (cmp) {
+      cls = cmp.diffD > 0 ? 'is-up' : cmp.diffD < 0 ? 'is-down' : 'is-flat';
+      var dVal = (cmp.diffD > 0 ? '+' : cmp.diffD < 0 ? '−' : '') + fmt1(Math.abs(cmp.diffD)) + ' 드럼';
+      var dPct = (cmp.pct > 0 ? '+' : cmp.pct < 0 ? '−' : '') + Math.abs(cmp.pct).toFixed(1) + '%';
+      deltaHtml = '<strong>' + dVal + '</strong><span>' + dPct + '</span>' +
+        '<span class="sales-row-delta-src">' + esc(cmp.srcLabel) + '</span>';
+    }
+    return '<div class="sales-row">' +
+      '<div class="sales-row-date"><strong>' + esc(dp.md + (dp.wd ? ' (' + dp.wd + ')' : '')) + '</strong><span>' + esc(end ? '→ ' + end : e.date) + '</span></div>' +
+      '<div class="sales-row-qty"><strong>' + fmtDrums(v) + ' 드럼</strong><span>' + fmt(v) + ' L</span></div>' +
+      '<div class="sales-row-delta ' + cls + '"' + (cmp ? ' title="' + esc(cmp.refTitle) + '"' : '') + '>' + deltaHtml + '</div>' +
+    '</div>';
   }
 
   function renderPrices(store) {

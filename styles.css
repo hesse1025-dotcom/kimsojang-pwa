@@ -1394,6 +1394,10 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .sales-row-delta.is-up strong, .sales-row-delta.is-up span { color: var(--market-up); }
 .sales-row-delta.is-down strong, .sales-row-delta.is-down span { color: var(--market-down); }
 .sales-row-delta.is-flat strong { color: var(--muted); }
+/* v0.1.77: 같은 요일 비교 서브 라벨(전주 대비 / 4주 평균) — 상승·하락 색과 분리한 작은 회색 글씨 */
+.sales-row-delta .sales-row-delta-src,
+.sales-row-delta.is-up .sales-row-delta-src,
+.sales-row-delta.is-down .sales-row-delta-src { font-size: 9.5px; font-weight: 700; color: var(--faint); margin-top: 0; letter-spacing: 0; }
 @media (max-width: 360px) {
   .sales-hero-num { font-size: 25px; }
   .sales-hero-delta { min-width: 88px; padding: 6px 8px; }
