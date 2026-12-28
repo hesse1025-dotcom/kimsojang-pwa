@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.73';
+  var APP_VERSION = 'v0.1.74';
+  /* v0.1.74: 보류주문 0건일 때 빨간 `입금 필요` 경고 제거 — 차분한 초록 톤 `입금할 금액 없음` (+ `보류주문 0건 · 기존 채권잔액 {ar}원`)
+     - 돌고래·곤지암 공통: store.recentOrders(live.json orders)에서 상태가 `보류`·`입금대기`인 실제 보류주문만 집계(취소됨·입고완료 제외).
+       돌고래는 Worker pendingOrder(status=held)·unpaidAlert(활성)도 보류/미입금 신호로 본다(곤지암에는 섞지 않음).
+     - 보류주문 1건 이상 또는 unpaidAlert 활성 → 기존 그대로 빨간 배너 `⚠️ 입금 필요: {amount}원 · {due} 전`(금액은 계산기 값·서버 알림·보류주문 desc 의 입금액 중 큰 값).
+     - 보류주문 0건 → 빨간 배경/글씨/⚠️ 제거, `.alert-banner.is-calm`(초록 톤) · `✓ 입금할 금액 없음` + 작은 부제 `보류주문 0건 · 기존 채권잔액 {ar}원`. 권한 숨김 규칙(손익 비밀번호·?mode=s/ops)은 그대로.
+     - 캐시: APP_VERSION = 'v0.1.74', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.74', app.js?v=87 · styles.css?v=64 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.73: 카드 제목 워딩 `⛽ 금일 현재까지 판매량` → `⛽ 금일 판매량` (돌고래 index.html 117행 · 곤지암 gonjiam.html 112행, 2026-12-28 사용자 지시)
      - 캐시: APP_VERSION = 'v0.1.73', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.73', app.js?v=86 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
   /* v0.1.72: 🔔 푸시 알림 클릭 팝업 수정 — iOS 홈 화면 PWA(Safari) 에서 알림을 누르면 `?action=price-advice` 팝업 없이 앱만 열리던 버그
@@ -3404,33 +3410,66 @@
     });
   }
 
+  /* v0.1.74: 실제 진행 중인 보류주문(입금대기)만 추린다 — 상태가 `보류`·`입금대기`이고 취소됨·입고완료·출하완료는 제외 */
+  function heldOrderList(store) {
+    var list = (store && store.recentOrders) || [];
+    return list.filter(function (o) {
+      var st = String((o && o.status) || '').trim();
+      if (!st) return false;
+      if (st.indexOf('취소') >= 0 || st.indexOf('입고완료') >= 0 || st.indexOf('출하완료') >= 0) return false;
+      return st.indexOf('보류') >= 0 || st.indexOf('입금대기') >= 0;
+    });
+  }
+  /* 보류주문 설명에 적힌 `입금 38,777,306원` 같은 필요 입금액을 모아 합계를 낸다(서버 값이 없을 때 폴백) */
+  function heldOrderAmount(list) {
+    var sum = 0;
+    (list || []).forEach(function (o) {
+      var d = String((o && o.desc) || '');
+      var re = /입금\s*([0-9][0-9,]*)\s*원/g;
+      var m;
+      while ((m = re.exec(d)) !== null) {
+        var n = Number(m[1].replace(/,/g, ''));
+        if (isFinite(n) && n > 0) sum += n;
+      }
+    });
+    return sum;
+  }
+
   function renderServerBanners() {
     var store = activeStore();
-    if (isGonjiamStation()) {
-      // v0.1.36: 곤지암 전용(및 v0.1.43 곤지암 전환) — 돌고래주유소 미입금 경고 배너·주문 확인 배너·팝업을 띄우지 않는다
-      if ($('unpaidAlertBanner')) $('unpaidAlertBanner').hidden = true;
-      if ($('pendingOrderBanner')) $('pendingOrderBanner').hidden = true;
-      return;
-    }
-    // 1) 미입금 경고 배너: 돌고래주유소 필요 입금액 > 0 (계산기 값 또는 서버 알림 중 큰 값)
+    var gonjiam = isGonjiamStation();
+    // 1) 입금 배너 (v0.1.74: 돌고래·곤지암 공통)
+    //    - 보류주문(보류·입금대기) 1건 이상 또는 서버 미입금 알림(unpaidAlert) 활성 → 기존 빨간 경고
+    //    - 보류주문 0건 → 빨간 경고를 걷어내고 차분한 초록 톤 `입금할 금액 없음`
     var banner = $('unpaidAlertBanner');
     if (banner) {
-      var computed = store.id === 'dolgorae' ? requiredDepositFor(store) : 0;
-      var alert = (serverState.unpaidAlert && serverState.unpaidAlert.active !== false) ? serverState.unpaidAlert : null;
+      var alert = (!gonjiam && serverState.unpaidAlert && serverState.unpaidAlert.active !== false) ? serverState.unpaidAlert : null;
+      var held = heldOrderList(store);
+      var heldCount = held.length;
+      if (!gonjiam && serverState.pendingOrder && serverState.pendingOrder.status === 'held') heldCount += 1;
+      var bd = depositBreakdown(store, 0);
+      var computed = Math.max(0, Number(bd.required) || 0);
       var alertAmount = alert ? (Number(alert.amount) || 0) : 0;
-      var amount = Math.max(computed, alertAmount);
-      if (amount > 0) {
+      var amount = Math.max(computed, alertAmount, heldOrderAmount(held));
+      if (heldCount > 0 || alert) {
         var due = (alert && alert.dueTime) ? alert.dueTime : '18:00';
-        banner.innerHTML = '<span class="banner-icon" aria-hidden="true">⚠️</span><span class="banner-text">입금 필요: <strong>' + fmt(amount) + '원</strong> · ' + esc(due) + ' 전</span>';
+        banner.classList.remove('is-calm');
+        if (amount > 0) {
+          banner.innerHTML = '<span class="banner-icon" aria-hidden="true">⚠️</span><span class="banner-text">입금 필요: <strong>' + fmt(amount) + '원</strong> · ' + esc(due) + ' 전</span>';
+        } else {
+          banner.innerHTML = '<span class="banner-icon" aria-hidden="true">⚠️</span><span class="banner-text">입금 필요 · 보류주문 ' + heldCount + '건</span>';
+        }
         banner.hidden = false;
       } else {
-        banner.hidden = true;
+        banner.classList.add('is-calm');
+        banner.innerHTML = '<span class="banner-icon" aria-hidden="true">✓</span><span class="banner-text"><strong>입금할 금액 없음</strong><span class="banner-sub">보류주문 0건 · 기존 채권잔액 ' + fmt(bd.ar) + '원</span></span>';
+        banner.hidden = false;
       }
     }
-    // 2) 주문 확인 대기 배너
+    // 2) 주문 확인 대기 배너 (돌고래 전용 — 곤지암 화면에는 돌고래 Worker pendingOrder 를 섞지 않는다)
     var ob = $('pendingOrderBanner');
     if (ob) {
-      var p = serverState.pendingOrder;
+      var p = gonjiam ? null : serverState.pendingOrder;
       if (p && p.status === 'pending') {
         var sub = p.arrivalDate || p.title || '';
         ob.innerHTML = '<span class="banner-icon" aria-hidden="true">🧾</span><span class="banner-text">오늘 주문 확인 대기' + (sub ? ' · ' + esc(sub) : '') + '</span><span class="banner-go">확인 ›</span>';

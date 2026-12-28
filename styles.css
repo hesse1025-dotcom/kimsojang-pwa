@@ -1170,6 +1170,23 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 }
 .alert-banner { background: #DC2626; }
 .alert-banner .banner-text strong { font-weight: 900; }
+/* v0.1.74: 보류주문 0건 — 빨간 경고 대신 차분한 초록 톤(입금할 금액 없음) */
+.alert-banner.is-calm {
+  background: var(--good-bg);
+  color: var(--good);
+  font-weight: 800;
+  box-shadow: none;
+  border: 0;
+}
+.alert-banner.is-calm .banner-icon { color: var(--good); }
+.alert-banner.is-calm .banner-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.35;
+}
 .order-banner { background: #006B3F; }
 :root[data-theme="dark"] .order-banner { background: #0E8A54; }
 .banner-icon { font-size: 17px; flex-shrink: 0; }
