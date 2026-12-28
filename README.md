@@ -110,6 +110,18 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.78 업데이트 (2026-12-28) — 📊 주간 수급보고 완료 팝업·이력 모달에 `판매량 분석 요약` 3줄 박스 추가
+
+- **지시**: 주간 유류 수급보고 완료 팝업·이력 모달 아래에 `insights` 배열 전용 **`📊 판매량 분석 요약`** 박스를 추가하고, 오늘 `52주차`(`oilreport-w52-20261228`) 보고에 실제 분석 요약 3줄을 반영.
+- **`index.html` · `gonjiam.html`**: `#rnKpis` 아래 · `#rnSubmitted` 위에 `<div id="rnInsights" class="rn-insights" hidden></div>` 추가.
+- **`app.js` `openReportNoticeModal()` (v0.1.78)**:
+  - `n.insights`가 문자열 배열이고 빈 줄을 뺀 항목이 1개 이상일 때만 표시 — 없거나 빈 배열이면 `hidden` + `innerHTML` 비움 · 최대 4줄.
+  - 헤더 `📊 판매량 분석 요약` + 불릿 리스트. 전용 보기(`?mode=s`) 금지 단어는 `reportSimpleTxt`로 거르고, 유종 이름은 `shortFuelLabel`로 2글자(`경유 · 무연 · 고급 · 등유`) 통일.
+  - v0.1.75 원칙 유지: `※ … 요약으로 정리했어요.` note 계속 숨김 · 사업자번호 괄호 제거 · `제출 2026-12-28 11:02 KST` 유지. 히어로·유종별 표·기초/총 입하/기말 3칸·이력 모달 그대로.
+- **`styles.css`**: 라이트 모드 차분한 연한 카드 `.rn-insights`(연한 그린 톤 `#F2F8F5` · 1px 테두리 · 13px 라운드) · `.rn-insights-head`(브랜드 그린 작은 헤더) · `.rn-insights-list`(불릿 리스트, 진한 글씨 `var(--text)` · `word-break: keep-all`). 큰 글씨 모드 오버라이드 포함.
+- **`data/live.json` 무수정**. **Worker v15**: `normalizeReportNotice()`에 `insights` 배열(최대 6개×220자) 저장 추가 — `POST /api/admin/set-report-notice`로 52주차 `reportNotice`·`reportHistory[0]`에 3줄 반영(기존 필드 전체 유지, `pendingOrder`·`unpaidAlert` 무변경).
+- **버전**: `APP_VERSION = 'v0.1.78'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.78'`, `app.js?v=91` · `styles.css?v=66` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).
+
 ### v0.1.77 업데이트 (2026-12-28) — 📊 일일 판매량 전체 내역 `7일 평균 대비` → `전주 같은 요일` · 4주 쌓이면 `4주 요일 평균` 자동 전환
 
 - **지시**: 2026-12-28 사용자(IMG_6460 캡처) “7일 평균 대비는 그닥 도움이 안 되는 거 같애… 주말에 많이 팔리고 월요일엔 적게 팔리고… 지난주에 같은 날 대비 +-가 오히려 의미 있는 수치… 나중에 4주 쌓이면 앞으로 4주치 평균으로만”.

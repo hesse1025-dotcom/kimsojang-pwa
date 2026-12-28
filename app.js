@@ -10,7 +10,15 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.77';
+  var APP_VERSION = 'v0.1.78';
+  /* v0.1.78: 📊 주간 수급보고 완료 팝업·이력 모달에 `판매량 분석 요약` 박스(#rnInsights) 추가 — Worker reportNotice.insights(문자열 배열) 전용
+     - 위치: 기초·총 입하·기말 3칸(rnKpis) 아래 · `제출 … KST`(rnSubmitted) 위. `index.html` · `gonjiam.html` 모두 `<div id="rnInsights" class="rn-insights" hidden></div>`.
+     - `openReportNoticeModal()`: `n.insights`가 배열이고 빈 줄을 뺀 항목이 1개 이상일 때만 표시(없거나 빈 배열 → hidden·innerHTML 비움) — 최대 4줄.
+       헤더 `📊 판매량 분석 요약` + 불릿 리스트. 기존 표시 규칙 유지: 전용 보기(?mode=s) 금지 단어는 reportSimpleTxt로 거르고, 유종 이름은 shortFuelLabel로 2글자(경유·무연·고급·등유) 통일.
+     - v0.1.75 원칙 유지: `※ … 요약으로 정리했어요.` note 계속 숨김 · 사업자번호 괄호 제거 · `제출 2026-12-28 11:02 KST` 유지.
+     - Worker `normalizeReportNotice()`에 `insights` 배열 저장 추가(v15 · 최대 6개×220자) — `POST /api/admin/set-report-notice`로 52주차 reportNotice에 3줄 반영.
+     - styles.css: 라이트 모드용 차분한 연한 카드 `.rn-insights`·`.rn-insights-head`·`.rn-insights-list` 추가.
+     - 캐시: APP_VERSION = 'v0.1.78', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.78', app.js?v=91 · styles.css?v=66 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json 무수정. */
   /* v0.1.77: 📊 일일 판매량 전체 내역 모달 비교 기준 — `7일 평균 대비` → 같은 요일 대비(전주 같은 요일, 4주 쌓이면 최근 4주 같은 요일 평균으로 자동 전환)
      - 2026-12-28 사용자 지시(IMG_6460): “7일 평균 대비는 그닥 도움이 안 되는 거 같애… 주말에 많이 팔리고 월요일엔 적게 팔리고… 지난주에 같은 날 대비 +-가 오히려 의미 있는 수치… 나중에 4주 쌓이면 앞으로 4주치 평균으로만”.
      - `salesPrevSameWeekday()`·`salesWeekdayCompare()`·`salesAllRowHtml()` 신설 — 해당 날짜(D) 이전 날짜 중 요일(getDay)이 같은 기록을 최신순 최대 4개 수집(전체·유종별 경유/무연/고급/등유 필터 모두 동일 적용).
@@ -3877,6 +3885,21 @@
     // v0.1.75: `※ ... 요약으로 정리했어요.` note 라인은 표시하지 않는다 (제출 시각은 그대로 유지)
     var noteEl = $('rnNote');
     if (noteEl) { noteEl.textContent = ''; noteEl.hidden = true; }
+
+    // v0.1.78: 📊 판매량 분석 요약 박스 — n.insights(문자열 배열)가 있을 때만 표시 · 없거나 빈 배열이면 hidden
+    var insEl = $('rnInsights');
+    if (insEl) {
+      var insLines = (Array.isArray(n.insights) ? n.insights : []).map(function (s) {
+        return shortFuelLabel(txt(s)).trim();
+      }).filter(function (s) { return !!s; }).slice(0, 4);
+      insEl.hidden = !insLines.length;
+      insEl.innerHTML = insLines.length
+        ? '<div class="rn-insights-head"><span aria-hidden="true">📊</span> 판매량 분석 요약</div>' +
+          '<ul class="rn-insights-list">' + insLines.map(function (line) {
+            return '<li>' + esc(line) + '</li>';
+          }).join('') + '</ul>'
+        : '';
+    }
 
     var submitted = txt(n.submittedAt);
     $('rnSubmitted').hidden = !submitted;

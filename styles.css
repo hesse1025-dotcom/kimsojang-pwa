@@ -1641,6 +1641,59 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .rn-kpi-accent span { color: var(--brand); }
 .rn-kpi-accent strong { color: var(--brand-strong); }
 :root[data-theme="dark"] .rn-kpi-accent strong { color: var(--brand); }
+/* v0.1.78: 📊 판매량 분석 요약 3줄 박스 — rnKpis 아래 · 제출 시각 위 */
+.rn-insights {
+  margin-top: 8px;
+  background: #F2F8F5;
+  border: 1px solid rgba(0, 107, 63, .16);
+  border-radius: 13px;
+  padding: 8px 12px 9px;
+}
+:root[data-theme="dark"] .rn-insights {
+  background: var(--surface-2);
+  border-color: rgba(52, 211, 153, .22);
+}
+.rn-insights-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--brand);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0 0 4px;
+}
+.rn-insights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.rn-insights-list li {
+  position: relative;
+  padding-left: 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.rn-insights-list li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--brand);
+  opacity: .7;
+}
 .rn-note {
   font-size: 12px;
   font-weight: 600;
@@ -2440,6 +2493,8 @@ html.font-large .report-hist-card { padding: 18px 14px; min-height: 96px; gap: 1
 html.font-large .rhc-title { font-size: 18px; }
 html.font-large .rhc-sub { font-size: 16px; letter-spacing: -0.02em; }
 html.font-large .rhc-go { font-size: 15px; min-height: 44px; padding: 0 8px; }
+html.font-large .rn-insights-head { font-size: 13.5px; }
+html.font-large .rn-insights-list li { font-size: 14px; }
 
 /* 주문·입금 — 필요 입금액 계산기 · 최근 주문 */
 html.font-large .result-label { font-size: 15.5px; }

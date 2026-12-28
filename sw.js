@@ -10,10 +10,11 @@
      앱(app.js)이 ?action=price-advice 팝업 · 주문 확인 · 업무지시 탭을 바로 처리한다.
      (iOS 홈 화면 PWA(Safari)는 WindowClient.navigate() 가 지원되지 않거나 조용히 실패해 앱만 열리던 버그)
    - navigate(targetUrl) 는 index.html ↔ gonjiam.html 처럼 페이지 자체가 다를 때만 시도하고, 열린 창이 없을 때는 기존대로 openWindow(targetUrl)
-   캐시 v0.1.77 (2026-12-28 일일 판매량 전체 내역 같은 요일 대비 — 전주 같은 요일 → 4주 같은 요일 평균 자동 전환 — styles.css?v=65 · app.js?v=90) */
+   캐시 v0.1.77 (2026-12-28 일일 판매량 전체 내역 같은 요일 대비 — 전주 같은 요일 → 4주 같은 요일 평균 자동 전환 — styles.css?v=65 · app.js?v=90)
+   캐시 v0.1.78 (2026-12-28 주간 수급보고 완료 팝업·이력 모달에 `📊 판매량 분석 요약` 박스(rnInsights, insights 배열 전용) 추가 — styles.css?v=66 · app.js?v=91) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.77';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.78';
 var APP_SHELL = [
   './',
   './index.html',
@@ -21,8 +22,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=65',
-  './app.js?v=90',
+  './styles.css?v=66',
+  './app.js?v=91',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
