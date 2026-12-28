@@ -124,17 +124,6 @@
           <div class="tank-alert" id="tankAlert" role="status" hidden></div>
         </div>
 
-        <!-- v0.1.90: 📹 실시간 CCTV 보기 (돌고래 전용 — 곤지암 미노출 · 탭을 열어도 iframe 은 미리 로드하지 않고 버튼을 눌렀을 때만 연다) -->
-        <div class="card cctv-entry-card dolgorae-only" id="cctvEntryCard">
-          <button class="cctv-entry-btn" id="cctvOpenBtn" type="button" aria-haspopup="dialog" aria-controls="cctvModal">
-            <span class="cctv-entry-main">
-              <strong class="cctv-entry-title">📹 실시간 CCTV 보기</strong>
-              <span class="cctv-entry-sub">돌고래주유소 매장 실시간 화면 · 9채널</span>
-            </span>
-            <span class="cctv-entry-go" aria-hidden="true">›</span>
-          </button>
-        </div>
-
         <!-- v0.1.46: 금일 현재까지 판매량 (돌고래·곤지암 공통 — 각 지점 자기 데이터만 표시 · 직전 14시 마감 이후 누적 순출고) -->
         <div class="card intraday-card" id="intradaySalesCard" hidden>
           <div class="card-head">
@@ -529,7 +518,23 @@
         </div>
       </section>
 
-      <!-- ================= 업무지시 (v0.1.49 · B안 카드형) ================= -->
+      <!-- ================= TAB 4: 📹 CCTV (v0.1.90 — 돌고래주유소 실시간 CCTV 전용 탭 · index.html 전용) =================
+           탭을 누를 때(data-tab="cctv")만 app.js 가 iframe 을 만들고, 다른 탭으로 옮기면 즉시 src 를 비우고 제거한다. -->
+      <section id="tab-cctv" class="tab-panel" role="tabpanel" aria-label="CCTV">
+        <div class="cctv-panel">
+          <div class="cctv-toolbar">
+            <h2 class="cctv-title" id="cctvTitle">돌고래 실시간 CCTV</h2>
+            <div class="cctv-tools">
+              <button class="cctv-tool-btn" type="button" id="cctvReloadBtn" aria-label="새로고침"><span aria-hidden="true">↻</span> 새로고침</button>
+              <a class="cctv-tool-btn" id="cctvOpenWindowLink" href="#" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> 전체화면/새 창</a>
+            </div>
+          </div>
+          <div class="cctv-stage" id="cctvStage"></div>
+          <p class="cctv-foot">PC 창을 최소화(_)하지 말고 뒤에 띄워 두세요. (주소 변경: 설정 탭)</p>
+        </div>
+      </section>
+
+      <!-- ================= 업무지시 (v0.1.49 · B안 카드형 · v0.1.90: 대표님 화면 하단 탭은 CCTV 로 교체 — 이 패널은 gonjiam.html 과 공용인 app.js 로직 보존용으로 남겨 두고 표시하지 않는다) ================= -->
       <section id="tab-orders" class="tab-panel" role="tabpanel" aria-label="업무지시">
         <div class="card orders-compose-card">
           <div class="card-head">
@@ -617,8 +622,8 @@
           </div>
         </div>
 
-        <!-- v0.1.90: 📹 CCTV 주소 설정 (돌고래 전용 — 곤지암 미노출) · 이 기기 localStorage ksj_cctv_url_dolgorae -->
-        <div class="card cctv-settings-card dolgorae-only" id="cctvSettingsCard">
+        <!-- v0.1.90: 📹 CCTV 주소 설정 (index.html 전용 — gonjiam.html 미노출) · 이 기기 localStorage ksj_cctv_url_dolgorae -->
+        <div class="card cctv-settings-card" id="cctvSettingsCard">
           <div class="card-head">
             <div>
               <h2 class="card-title">📹 CCTV 주소 설정</h2>
@@ -667,10 +672,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
       <span>손익·지출</span>
     </button>
-    <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-orders" data-tab="orders">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 12h6M9 16h4"/></svg>
-      <span>업무지시</span>
-      <span class="nav-badge" id="ordersNavBadge" aria-hidden="true" hidden></span>
+    <!-- v0.1.90: 대표님 화면 4번째 탭을 업무지시 → 📹 CCTV 전용 탭으로 교체 (업무지시 패널·JS 로직은 gonjiam.html 공용이라 그대로 보존, 하단 탭에서만 빠짐) -->
+    <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-cctv" data-tab="cctv">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h7A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 4 16.5z"/><path d="M16 10.5 21 7.5v9l-5-3"/></svg>
+      <span>CCTV</span>
     </button>
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-settings" data-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -964,22 +969,6 @@
       </div>
       <p class="pnl-msg" id="pnlPinModalMsg" role="alert" hidden></p>
       <div class="pnl-pad" id="pnlPinModalPad" role="group" aria-label="숫자 키패드"></div>
-    </div>
-  </div>
-
-  <!-- ===== 모달: 📹 돌고래 실시간 CCTV 전체화면 뷰어 (v0.1.90 — 버튼을 눌렀을 때만 iframe 생성 · 닫으면 즉시 제거) ===== -->
-  <div class="modal-backdrop cctv-backdrop" id="cctvModal" role="dialog" aria-modal="true" aria-labelledby="cctvModalTitle" hidden>
-    <div class="cctv-viewer">
-      <div class="cctv-toolbar">
-        <h2 class="cctv-title" id="cctvModalTitle">돌고래 실시간 CCTV</h2>
-        <div class="cctv-tools">
-          <button class="cctv-tool-btn" type="button" id="cctvReloadBtn" aria-label="새로고침"><span aria-hidden="true">↻</span> 새로고침</button>
-          <a class="cctv-tool-btn" id="cctvOpenWindowLink" href="#" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> 새 창으로 열기</a>
-          <button class="icon-btn cctv-close-btn" type="button" id="cctvCloseBtn" data-close="cctvModal" aria-label="닫기" title="닫기">✕</button>
-        </div>
-      </div>
-      <div class="cctv-stage" id="cctvStage"></div>
-      <p class="cctv-foot">PC 재부팅 후 주소가 바뀌면 설정 탭 → CCTV 주소에서 수정하세요.</p>
     </div>
   </div>
 

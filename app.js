@@ -11,11 +11,11 @@
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
   var APP_VERSION = 'v0.1.90';
-  /* v0.1.90: 📹 돌고래주유소 실시간 CCTV 화면 연동 (go2rtc PC 화면 중계 · trycloudflare 임시 터널)
-     - index.html(돌고래 전용): 현황 탭 `탱크별 재고` 바로 아래 `📹 실시간 CCTV 보기` 카드 · 전체화면 뷰어 모달(#cctvModal) · 설정 탭 `📹 CCTV 주소 설정` 카드. gonjiam.html 미노출.
-     - iframe 은 버튼을 눌렀을 때만 생성(미리 로드 없음) · 닫으면 src 를 about:blank 로 비우고 제거해 스트림을 즉시 끊는다.
+  /* v0.1.90: 📹 돌고래주유소 실시간 CCTV 전용 탭 (go2rtc PC 화면 중계 · trycloudflare 임시 터널)
+     - index.html(대표님 화면): 하단 4번째 탭 `업무지시` → `CCTV` 로 교체(현황|주문·입금|손익·지출|CCTV|설정). 업무지시 패널·JS 로직은 gonjiam.html 과 공용이라 그대로 보존. gonjiam.html 은 기존 `업무지시` 탭 그대로(미노출).
+     - `CCTV` 탭을 누를 때(activateTab('cctv'))만 iframe 생성 · 다른 탭으로 옮기면 src 를 about:blank 로 비우고 제거해 스트림을 즉시 끊는다. sessionStorage 탭 기억값에는 'cctv' 를 저장하지 않는다(앱을 다시 열 때 자동 로드 금지).
      - 스트림 URL = {base}/stream.html?src=screen · 기본값 https://fares-reliability-venice-acquire.trycloudflare.com · 기기별 localStorage 'ksj_cctv_url_dolgorae' 에 저장.
-     - 입력 주소는 끝의 `/` · `/stream.html?...` 경로를 떼고 base origin 으로 정규화(http/https 만 허용).
+     - 설정 탭 `📹 CCTV 주소 설정` — 입력 주소는 끝의 `/` · `/stream.html?...` 경로를 떼고 base origin 으로 정규화(http/https 만 허용).
      - 캐시: APP_VERSION = 'v0.1.90', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.90', styles.css?v=74 · app.js?v=103 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.89: 🟢 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 색상 → A안 · S-OIL 에메랄드 그린 (사용자 확정 — 시안 downloads/pill_color_mockups_390.png)
      - styles.css: 라이트(초록 헤더 #006B3F 위) 배경 rgba(6, 78, 59, 0.55) · 테두리 1px solid rgba(110, 231, 183, 0.55) · 글씨 #ecfdf5 (종전 흰 반투명 rgba(255,255,255,.16) / rgba(255,255,255,.34) / #f0fdf4).
@@ -1740,11 +1740,14 @@
     document.querySelectorAll('.tab-panel').forEach(function (p) {
       p.classList.toggle('active', p.id === 'tab-' + name);
     });
-    try { sessionStorage.setItem('kimsojang.tab', name); } catch (err) { /* ignore */ }
+    // v0.1.90: CCTV 탭은 앱을 다시 열었을 때 자동 재생되지 않도록 탭 기억값에 저장하지 않는다(다른 탭만 기억)
+    try { if (name !== 'cctv') sessionStorage.setItem('kimsojang.tab', name); } catch (err) { /* ignore */ }
     // v0.1.39: 손익·지출 탭 4자리 PIN 잠금 — 다른 탭으로 나가면 즉시 다시 잠그고, 들어오면 잠금/설정 패드를 띄운다
     pnlOnTabActivated(name);
     // v0.1.49: 업무지시 탭 — 들어가면 최신 목록을 불러오고 읽음 처리(+5초 폴링), 나가면 폴링 중지
     if (name === 'orders') ordersOnTabActivated(); else ordersOnTabDeactivated();
+    // v0.1.90: 📹 CCTV 탭 — 활성화됐을 때만 iframe 로드, 다른 탭으로 나가면 즉시 제거(데이터·배터리 0)
+    if (name === 'cctv') cctvOnTabActivated(); else cctvOnTabDeactivated();
     // v0.1.20: body가 아니라 내부 스크롤 영역(.wrap)을 맨 위로 올린다 (iOS PWA 하단 탭바 고정 셸)
     var scroller = document.querySelector('.wrap');
     if (scroller && scroller.scrollTo) { try { scroller.scrollTo(0, 0); } catch (err) { scroller.scrollTop = 0; } }
@@ -1787,8 +1790,6 @@
     if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
     // v0.1.63: 오늘의 가격 제안 팝업도 어떤 방식으로 닫든(확인·다시 보기 닫기·✕·배경·Escape) 그 지점의 오늘 날짜를 봤음으로 기록
     if (wasOpen && id === 'priceAdviceModal') { markPriceAdviceSeen(); priceAdviceDeepLinkActive = false; }
-    // v0.1.90: CCTV 전체화면 뷰어가 어떤 방식으로 닫혀도 iframe 을 제거해 스트림 전송을 즉시 끊는다
-    if (wasOpen && id === 'cctvModal') cctvStopStream();
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
     // v0.1.63: 다른 팝업(주간 수급보고·주문 확인 등)이 닫히면 오늘의 가격 제안 팝업을 이어서 띄운다
     if (wasOpen && id !== 'priceAdviceModal') setTimeout(function () { syncPriceAdviceModal(); }, 0);
@@ -1806,14 +1807,18 @@
   });
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.90: 📹 돌고래주유소 실시간 CCTV (go2rtc PC 화면 중계)            */
-  /*   - 현황 탭 `📹 실시간 CCTV 보기` 버튼을 눌렀을 때만 iframe 을 만든다. */
-  /*   - 닫으면 src 를 about:blank 로 비우고 제거해 스트림 전송을 즉시 끊는다. */
-  /*   - 주소는 이 기기 localStorage 'ksj_cctv_url_dolgorae' 에 저장한다.   */
+  /* v0.1.90: 📹 돌고래주유소 실시간 CCTV 전용 탭 (go2rtc PC 화면 중계)     */
+  /*   - `CCTV` 탭을 누를 때(활성화)만 iframe 을 만든다 — 다른 탭·앱 시작 시 미리 로드 없음 */
+  /*   - 다른 탭으로 옮기면 src 를 about:blank 로 비우고 제거해 스트림을 즉시 끊는다 */
+  /*   - 주소는 이 기기 localStorage 'ksj_cctv_url_dolgorae' 에 저장한다   */
   /* ------------------------------------------------------------------ */
   var CCTV_URL_STORAGE_KEY = 'ksj_cctv_url_dolgorae';
   var CCTV_URL_DEFAULT = 'https://fares-reliability-venice-acquire.trycloudflare.com';
   var CCTV_STREAM_PATH = '/stream.html?src=screen';
+  function cctvTabIsActive() {
+    var panel = $('tab-cctv');
+    return !!(panel && panel.classList && panel.classList.contains('active'));
+  }
 
   /* 입력 주소 정규화 — 끝의 `/` · `/stream.html?src=screen` 등 경로를 떼고 base origin 만 남긴다.
      스킴이 없으면 https:// 를 붙이고, http/https 가 아니거나 호스트가 없으면 빈 문자열을 돌려준다. */
@@ -1870,7 +1875,7 @@
     cctvSetUrlState('기본 주소로 복원했어요 · ' + CCTV_URL_DEFAULT, 'ok');
     toast('기본 주소로 복원했어요');
   }
-  /* 스트림 iframe 제거 — 닫기·새로고침·지점 전환 어느 경로든 이 함수 하나로 즉시 끊는다 */
+  /* 스트림 iframe 제거 — 탭 이동·새로고침 어느 경로든 이 함수 하나로 즉시 끊는다 */
   function cctvStopStream() {
     var stage = $('cctvStage');
     if (!stage) return;
@@ -1880,10 +1885,11 @@
     });
     stage.innerHTML = '';
   }
-  /* 버튼을 누른 순간에만 iframe 을 새로 만든다 (탭을 열거나 앱을 켤 때 미리 로드하지 않는다) */
+  /* CCTV 탭이 활성화된 순간에만 iframe 을 새로 만든다 (다른 탭·앱 시작 때는 미리 로드하지 않는다) */
   function cctvLoadStream() {
     var stage = $('cctvStage');
     if (!stage) return;
+    if (!cctvTabIsActive()) return;
     var url = cctvStreamUrl();
     cctvStopStream();
     var frame = document.createElement('iframe');
@@ -1896,16 +1902,16 @@
     var link = $('cctvOpenWindowLink');
     if (link) link.href = url;
   }
-  function cctvOpenViewer() {
-    if (isGonjiamStation()) return;
-    var modal = $('cctvModal');
-    if (!modal) return;
+  /* activateTab('cctv') 훅 — 탭에 들어오면 로드, 나가면 즉시 제거 */
+  function cctvOnTabActivated() {
+    var stage = $('cctvStage');
+    if (!stage) return;              // gonjiam.html 등 CCTV 탭이 없는 화면
     cctvLoadStream();
-    openModal('cctvModal');
+  }
+  function cctvOnTabDeactivated() {
+    cctvStopStream();
   }
   function initCctv() {
-    var openBtn = $('cctvOpenBtn');
-    if (openBtn) openBtn.addEventListener('click', cctvOpenViewer);
     var reloadBtn = $('cctvReloadBtn');
     if (reloadBtn) reloadBtn.addEventListener('click', function () { cctvLoadStream(); });
     if ($('cctvUrlInput')) cctvSyncSettingsInput();
@@ -3168,9 +3174,6 @@
     if (isGonjiamMode()) return;
     var gon = currentStationId() === 'gonjiam';
     if (document.body) document.body.classList.toggle('station-gonjiam', gon);
-    // v0.1.90: 곤지암으로 전환되면 돌고래 전용 CCTV 뷰어를 닫아 스트림을 끊는다
-    var cctvModalEl = $('cctvModal');
-    if (gon && cctvModalEl && !cctvModalEl.hidden) closeModal('cctvModal');
     // v0.1.61: 곤지암 11월 단일 유류 손익 카드(#gonjiamMonthlyPnlCard)는 📊 2026년 월별 손익 카드로 통합 — 항상 숨김
     var gmp = $('gonjiamMonthlyPnlCard');
     if (gmp) gmp.hidden = true;
