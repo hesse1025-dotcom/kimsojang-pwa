@@ -20,10 +20,11 @@
    캐시 v0.1.84 (2026-12-28 설정 탭 테스트 데이터 초기화 버튼(#resetDataBtn) 제거 — index.html · gonjiam.html · app.js?v=97)
    캐시 v0.1.85 (2026-12-28 상단 업장 배너 정리 — `현재 업장`·`실측 데이터` 배지·`업장 전환 ›` 제거 · 아이콘+업장명 한 줄 정적 배너 · styles.css?v=69 · app.js?v=98)
    캐시 v0.1.86 (2026-12-28 본문 업장 배너(#storeBanner) 제거 · 상단 헤더 `김소장 AI` 아래 작은 지점명 부제(#brandStoreName — 돌고래주유소 / 곤지암셀프) · styles.css?v=70 · app.js?v=99)
-   캐시 v0.1.87 (2026-12-28 상단 헤더 `● 온라인` 뱃지(#netPill) 제거 · 지점명 부제 → 타이틀 오른쪽 같은 줄 라운드 캡슐 뱃지(.brand-station-pill — 돌고래주유소 / 곤지암셀프) · styles.css?v=71 · app.js?v=100) */
+   캐시 v0.1.87 (2026-12-28 상단 헤더 `● 온라인` 뱃지(#netPill) 제거 · 지점명 부제 → 타이틀 오른쪽 같은 줄 라운드 캡슐 뱃지(.brand-station-pill — 돌고래주유소 / 곤지암셀프) · styles.css?v=71 · app.js?v=100)
+   캐시 v0.1.88 (2026-12-28 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 확대 — 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px·3.5px 10px · styles.css?v=72 · app.js?v=101) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.87';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.88';
 var APP_SHELL = [
   './',
   './index.html',
@@ -31,8 +32,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=71',
-  './app.js?v=100',
+  './styles.css?v=72',
+  './app.js?v=101',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

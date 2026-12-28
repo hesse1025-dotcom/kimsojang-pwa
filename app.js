@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.87';
+  var APP_VERSION = 'v0.1.88';
+  /* v0.1.88: ✨ 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 한 단계 확대 (사용자 지시 "조금 더 키워 주면 좋을 거 같은 데 각자의 주유소 명의 너무 작은 거 보다는")
+     - styles.css: .brand-station-pill 기본 14px · 700 · 4px 12px (종전 12px · 3px 10px) · 곤지암(gonjiam.html — 상단 지점 토글 없음) 14.5px · 4.5px 12px · html.font-large 15.5px · 4.5px 12px.
+     - ≤420px 모바일(.has-station-switch 포함): 캡슐 13px · 3.5px 10px (종전 11px · 2px 8px) · html.font-large + 지점 토글 13px · 제목 22px — 375px·390px 한 줄 유지.
+     - 캐시: APP_VERSION = 'v0.1.88', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.88', styles.css?v=72 · app.js?v=101 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.87: ✨ 상단 헤더 `● 온라인` 뱃지 제거 · 지점명 부제 → 타이틀 오른쪽 같은 줄 라운드 캡슐 뱃지(B안) (사용자 확정 "너무 주유소 이름이 너무 작아서 우측에 온라인이라는 거 없애도 되잖아" + "B안")
      - index.html · gonjiam.html: 헤더 .net-pill(#netPill/#netText — ● 온라인) 삭제 · .brand-text 안 <h1>김소장 AI</h1> 오른쪽에 <span class="brand-station-pill" id="brandStoreName"> (돌고래주유소 / 곤지암셀프) 같은 가로 줄 배치.
      - app.js: updateNet() 과 online/offline 리스너 · 시작 시 updateNet() 호출 삭제(온라인 상태 뱃지 미사용 — 남은 실시간 동기화 online 리스너는 유지). stationSubtitle()/renderStationSubtitle() 는 그대로 #brandStoreName 텍스트 갱신.
