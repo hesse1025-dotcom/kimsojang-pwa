@@ -110,6 +110,12 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.73 업데이트 (2026-12-28) — ✒️ 카드 제목 `⛽ 금일 현재까지 판매량` → `⛽ 금일 판매량`
+
+- **지시**: 2026-12-28 사용자 “금일 현재까지 판매량 워딩을 그냥 금일 판매량으로 쓰면 될 거 같애 현재까지는 빼버려”.
+- **`index.html` 117행 · `gonjiam.html` 112행**: `<h2 class="card-title">⛽ 금일 현재까지 판매량</h2>` → `<h2 class="card-title">⛽ 금일 판매량</h2>` (돌고래·곤지암 공통, 카드 안내 문구·수치는 그대로).
+- **버전**: `APP_VERSION = 'v0.1.73'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.73'`, `app.js?v=86` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `styles.css` · `data/live.json` · Worker 무수정.
+
 ### v0.1.72 업데이트 (2026-12-28) — 🔔 푸시 알림 클릭 시 가격 제안 팝업 열림 (iOS Safari PWA)
 
 - **증상**: 유가 모니터링 09:12 푸시(`./?action=price-advice` · `./gonjiam.html?action=price-advice`)를 눌러도 `💡 오늘의 가격 제안` 팝업 없이 앱만 열렸다. 원인은 `sw.js` `notificationclick` 이 열린 창에 `client.focus()` 후 `focused.navigate(targetUrl)` 만 호출한 것 — iOS 홈 화면 PWA(Safari)는 `WindowClient.navigate()` 가 지원되지 않거나 조용히 실패한다.

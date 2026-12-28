@@ -10,7 +10,9 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.72';
+  var APP_VERSION = 'v0.1.73';
+  /* v0.1.73: 카드 제목 워딩 `⛽ 금일 현재까지 판매량` → `⛽ 금일 판매량` (돌고래 index.html 117행 · 곤지암 gonjiam.html 112행, 2026-12-28 사용자 지시)
+     - 캐시: APP_VERSION = 'v0.1.73', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.73', app.js?v=86 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
   /* v0.1.72: 🔔 푸시 알림 클릭 팝업 수정 — iOS 홈 화면 PWA(Safari) 에서 알림을 누르면 `?action=price-advice` 팝업 없이 앱만 열리던 버그
      - 원인: sw.js notificationclick 이 이미 열린 창에 client.focus() 후 focused.navigate(targetUrl) 만 호출 → iOS 는 WindowClient.navigate() 미지원·조용한 실패
      - sw.js: 열린 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내고 focus. navigate(targetUrl) 는 index.html ↔ gonjiam.html 처럼 페이지 자체가 다를 때만 시도. 열린 창이 없으면 기존대로 openWindow(targetUrl)
