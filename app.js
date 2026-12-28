@@ -10,7 +10,14 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.78';
+  var APP_VERSION = 'v0.1.79';
+  /* v0.1.79: ⛽ 현황 카드 2개(금일 판매량 · 일일 판매량 추이)의 `7일 평균` 기준 → `전주 같은 요일` → `최근 4주 같은 요일 평균` 자동 전환으로 통일 (2026-12-28 사용자 확정 “그런 게 맞는 거 같애”)
+     - v0.1.77 헬퍼 salesPrevSameWeekday() · salesWeekdayCompare() 그대로 재사용.
+     - ⛽ 금일 판매량 카드 오른쪽 박스 & 진행률 바(intradaySameWeekdayTarget): 진행 중 영업일의 마감 예정일(baseAt + 1일) 요일과 같은 과거 마감 일자 최신순 최대 4개.
+       · 0개(곤지암 초기) → 기존 intradayAvgInfo() `7일 일평균` 폴백 · 1~3개 → `목표 170.0 드럼` + 작은 보조 라벨 `전주 월 기준` · 4개 이상 → `4주 월 평균 기준`. %·막대 게이지도 같은 목표 기준.
+     - 일일 판매량 추이 히어로 오른쪽 박스: `전주 일 대비` / `−31.7 드럼 · −17.9%` (그 날짜의 요일 자동) · 4개 이상이면 `4주 일 평균` · 0개면 `—`.
+     - index.html·gonjiam.html: #salesHeroDeltaLabel id · #intradayAvgSub 작은 보조 라벨 추가. styles.css: .intraday-avg-sub.
+     - 캐시: APP_VERSION = 'v0.1.79', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.79', app.js?v=92 · styles.css?v=67 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.78: 📊 주간 수급보고 완료 팝업·이력 모달에 `판매량 분석 요약` 박스(#rnInsights) 추가 — Worker reportNotice.insights(문자열 배열) 전용
      - 위치: 기초·총 입하·기말 3칸(rnKpis) 아래 · `제출 … KST`(rnSubmitted) 위. `index.html` · `gonjiam.html` 모두 `<div id="rnInsights" class="rn-insights" hidden></div>`.
      - `openReportNoticeModal()`: `n.insights`가 배열이고 빈 줄을 뺀 항목이 1개 이상일 때만 표시(없거나 빈 배열 → hidden·innerHTML 비움) — 최대 4줄.
@@ -1756,7 +1763,8 @@
   /*     T1+T2+T3 · 휘발유 T5+T6 · 고급 T4 · 등유 T7) — 완전히 분리     */
   /*   - 각 지점 카드에는 자기 지점 숫자만 그린다. gonjiam.intradaySales */
   /*     가 없으면 곤지암 화면에서는 카드를 숨긴다(돌고래 숫자 대체 금지).*/
-  /*   - 화면은 드럼 우선·리터 병기, 7일 일평균 대비 %·진행 바          */
+  /*   - 화면은 드럼 우선·리터 병기, 목표 대비 %·진행 바 (v0.1.79: 같은  */
+  /*     요일 기준 — 전주 같은 요일 → 4주 평균, 없을 때만 7일 일평균 폴백)*/
   /* ------------------------------------------------------------------ */
   /* v0.1.51: 마감 기준 시각 — 곤지암(gonjiam)은 13시, 돌고래(dolgorae)는 14시 마감으로 안내한다. */
   function intradayCloseHour(store) { return (store && store.id === 'gonjiam') ? '13' : '14'; }
@@ -1778,6 +1786,45 @@
       }
     }
     return { total: 0, label: '7일 일평균 없음' };
+  }
+
+  /* v0.1.79: 금일 판매량 카드의 목표 기준 — 진행 중인 영업일의 '마감 예정일'(baseAt + 1일)과 같은 요일의 과거 마감 일자를
+     최신순 최대 4개 모은다(v0.1.77 salesPrevSameWeekday · salesWeekdayCompare 재사용).
+     · 0개 → null (호출부에서 7일 일평균 폴백) · 1~3개 → 가장 최근 1개 `전주 월 기준` · 4개 이상 → 최근 4개 평균 `4주 월 평균 기준`
+     ※ 마감 일자(dailySalesHistory.date)는 영업일이 끝나는 날(14시/13시 마감일)이라 baseAt(직전 마감 시각) 다음 날이 그 영업일의 마감 일자다.
+       (예: 12/27 14:03 마감 이후 → 12/28 월 영업일 → 전주 같은 요일 12/21 월. 14시 마감 직후엔 baseAt 12/28 14:0x → 12/29 화 영업일.) */
+  function intradayCloseDateKey(data) {
+    var now = new Date(Date.now() + 9 * 3600 * 1000);   // KST
+    var y = now.getUTCFullYear();
+    var m = /^(\d{1,2})\/(\d{1,2})/.exec(String((data && data.baseAt) || ''));
+    if (m) {
+      var mm = Number(m[1]), dd = Number(m[2]);
+      var t = Date.UTC(y, mm - 1, dd);
+      if (t - Date.UTC(y, now.getUTCMonth(), now.getUTCDate()) > 36 * 3600 * 1000) t = Date.UTC(y - 1, mm - 1, dd);   // 연초 — 전년 12/31 baseAt
+      var c = new Date(t + 24 * 3600 * 1000);   // 마감 예정일 = baseAt 다음 날
+      return c.getUTCFullYear() + '-' + pad2(c.getUTCMonth() + 1) + '-' + pad2(c.getUTCDate());
+    }
+    return y + '-' + pad2(now.getUTCMonth() + 1) + '-' + pad2(now.getUTCDate());
+  }
+
+  function intradaySameWeekdayTarget(store, data) {
+    var hist = (store && Array.isArray(store.salesHistory) ? store.salesHistory : []).filter(function (e) {
+      return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+    }).slice().sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0; });
+    var dayKey = intradayCloseDateKey(data);
+    var probe = hist.filter(function (e) { return String(e.date) < dayKey; });
+    probe.push({ date: dayKey, diesel: 0, gasoline: 0, premium: 0, kerosene: 0, total: 0 });   // 오늘(마감 예정일) 자리 — v0.1.77 헬퍼 재사용용
+    var cmp = salesWeekdayCompare(probe, probe.length - 1, 'total');
+    if (!cmp) return null;
+    var wd = salesDateParts(dayKey).wd;
+    return {
+      targetDrums: cmp.baseD,
+      targetLiters: cmp.baseD * LITERS_PER_DRUM,
+      useAvg4: cmp.useAvg4,
+      wd: wd,
+      subLabel: cmp.useAvg4 ? '4주 ' + wd + ' 평균 기준' : '전주 ' + wd + ' 기준',
+      title: cmp.refTitle
+    };
   }
 
   function renderIntradaySales(store) {
@@ -1816,18 +1863,33 @@
     $('intradayHeroNum').innerHTML = esc(fmtDrums(total)) + '<span class="unit"> 드럼</span>';
     $('intradayHeroSub').textContent = '(' + fmt(total) + ' L)';
 
+    /* v0.1.79: 목표 기준 — 같은 요일(전주 같은 요일 → 4주 평균) 우선, 같은 요일 기록이 없을 때만 7일 일평균 폴백 */
+    var basis = intradaySameWeekdayTarget(store, data);
     var avgInfo = intradayAvgInfo(store);
-    var avgTotal = avgInfo.total;
-    var pct = avgTotal > 0 ? total / avgTotal * 100 : null;
+    var targetLiters = basis ? basis.targetLiters : avgInfo.total;
+    var targetLabel = basis ? ('목표 ' + fmt1(basis.targetDrums) + ' 드럼') : avgInfo.label;
+    var pct = targetLiters > 0 ? total / targetLiters * 100 : null;
     var avgBox = $('intradayAvg');
     var bar = $('intradayBar');
     if (avgBox) avgBox.hidden = pct == null;
     if (bar) bar.hidden = pct == null;
-    $('intradayAvgLabel').textContent = avgInfo.label;
+    $('intradayAvgLabel').textContent = targetLabel;
+    var avgSub = $('intradayAvgSub');
+    if (!avgSub && avgBox && avgBox.appendChild) {   // 과거 캐시 HTML 대비 — 없으면 만들어 붙인다
+      avgSub = document.createElement('span');
+      avgSub.id = 'intradayAvgSub';
+      avgSub.className = 'intraday-avg-sub';
+      avgBox.appendChild(avgSub);
+    }
+    if (avgSub) {
+      avgSub.textContent = basis ? basis.subLabel : '';
+      avgSub.hidden = !basis;
+    }
+    if (avgBox) avgBox.title = basis ? basis.title : (avgInfo.total > 0 ? avgInfo.label : '');
     $('intradayAvgVal').textContent = pct != null ? fmt1(pct) + '%' : '—';
     var fill = $('intradayBarFill');
     if (fill) fill.style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%';
-    if (bar) bar.setAttribute('aria-label', pct != null ? avgInfo.label + ' 대비 ' + fmt1(pct) + '% 진행' : '7일 일평균 없음');
+    if (bar) bar.setAttribute('aria-label', pct != null ? targetLabel + (basis ? ' (' + basis.subLabel + ')' : '') + ' 대비 ' + fmt1(pct) + '% 진행' : '목표 기준 없음');
 
     $('intradayGrid').innerHTML = FUEL_KEYS.map(function (f) {
       var liters = Math.max(0, Number(data[f]) || 0);
@@ -1912,16 +1974,23 @@
     $('salesHeroNum').innerHTML = fmtDrums(latestVal) + '<span class="unit"> 드럼</span>';
     $('salesHeroSub').innerHTML = esc(fmt(latestVal) + ' L') + (latest.period ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
 
-    var dparts = salesDeltaParts(latestVal, avgVal);
+    /* v0.1.79: 히어로 오른쪽 박스 — 7일 평균 대비 → 같은 요일 대비(전주 같은 요일 → 4주 쌓이면 4주 평균 자동 전환).
+       salesWeekdayCompare() 재사용 · 요일은 오늘이 아니라 이 날짜(최근 마감일)의 요일 · 비교 대상 0개면 — */
+    var wcmp = salesWeekdayCompare(hist, hist.length - 1, flt.key);
     var deltaBox = $('salesHeroDelta');
-    deltaBox.classList.toggle('is-up', !!dparts && dparts.diff > 0);
-    deltaBox.classList.toggle('is-down', !!dparts && dparts.diff < 0);
-    if (dparts) {
-      $('salesHeroDeltaVal').textContent = fmtDrumDelta(dparts.diff);
-      $('salesHeroDeltaPct').textContent = (dparts.pct > 0 ? '+' : dparts.pct < 0 ? '−' : '') + Math.abs(dparts.pct).toFixed(1) + '%';
+    var deltaLabel = $('salesHeroDeltaLabel') || (deltaBox.querySelector ? deltaBox.querySelector('.sales-delta-label') : null);
+    deltaBox.classList.toggle('is-up', !!wcmp && wcmp.diffD > 0);
+    deltaBox.classList.toggle('is-down', !!wcmp && wcmp.diffD < 0);
+    if (wcmp) {
+      if (deltaLabel) deltaLabel.textContent = wcmp.useAvg4 ? ('4주 ' + latestDate.wd + ' 평균') : ('전주 ' + latestDate.wd + ' 대비');
+      $('salesHeroDeltaVal').textContent = (wcmp.diffD > 0 ? '+' : wcmp.diffD < 0 ? '−' : '') + fmt1(Math.abs(wcmp.diffD)) + ' 드럼';
+      $('salesHeroDeltaPct').textContent = (wcmp.pct > 0 ? '+' : wcmp.pct < 0 ? '−' : '') + Math.abs(wcmp.pct).toFixed(1) + '%';
+      deltaBox.title = wcmp.refTitle;
     } else {
+      if (deltaLabel) deltaLabel.textContent = '비교 기준 없음';
       $('salesHeroDeltaVal').textContent = '—';
-      $('salesHeroDeltaPct').textContent = '일평균 없음';
+      $('salesHeroDeltaPct').textContent = '';
+      deltaBox.title = '';
     }
 
     var sum7 = recent.reduce(function (s, e) { return s + salesEntryVal(e, flt.key); }, 0);

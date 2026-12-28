@@ -1447,6 +1447,9 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .intraday-avg { flex-shrink: 0; text-align: right; background: var(--brand-soft); border-radius: 11px; padding: 6px 9px; }
 .intraday-avg-label { display: block; font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1.3; white-space: nowrap; }
 .intraday-avg-val { display: block; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+/* v0.1.79: 목표 기준 작은 보조 라벨 — 전주 월 기준 / 4주 월 평균 기준 */
+.intraday-avg-sub { display: block; font-size: 9.5px; font-weight: 700; color: var(--faint); line-height: 1.25; margin-top: 1px; white-space: nowrap; }
+.intraday-avg-sub[hidden] { display: none; }
 .intraday-bar { height: 7px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 10px; }
 .intraday-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--brand); width: 0; transition: width .35s ease; }
 .intraday-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }

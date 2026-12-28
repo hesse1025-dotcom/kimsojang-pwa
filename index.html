@@ -50,7 +50,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=66">
+  <link rel="stylesheet" href="styles.css?v=67">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -127,9 +127,10 @@
             <div class="intraday-avg" id="intradayAvg">
               <span class="intraday-avg-label" id="intradayAvgLabel">7일 일평균</span>
               <strong class="intraday-avg-val" id="intradayAvgVal">—</strong>
+              <span class="intraday-avg-sub" id="intradayAvgSub" hidden></span>
             </div>
           </div>
-          <div class="intraday-bar" id="intradayBar" role="img" aria-label="7일 일평균 대비 진행률"><span id="intradayBarFill"></span></div>
+          <div class="intraday-bar" id="intradayBar" role="img" aria-label="목표 대비 진행률"><span id="intradayBarFill"></span></div>
           <div class="intraday-grid" id="intradayGrid"></div>
         </div>
 
@@ -151,7 +152,7 @@
                 <span class="sales-hero-sub" id="salesHeroSub">—</span>
               </div>
               <div class="sales-hero-delta" id="salesHeroDelta">
-                <span class="sales-delta-label">7일 평균 대비</span>
+                <span class="sales-delta-label" id="salesHeroDeltaLabel">같은 요일 대비</span>
                 <strong class="sales-delta-val" id="salesHeroDeltaVal">—</strong>
                 <span class="sales-delta-pct" id="salesHeroDeltaPct">—</span>
               </div>
@@ -930,6 +931,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=91" defer></script>
+  <script src="app.js?v=92" defer></script>
 </body>
 </html>
