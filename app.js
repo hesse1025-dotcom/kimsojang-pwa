@@ -10,7 +10,11 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.81';
+  var APP_VERSION = 'v0.1.82';
+  /* v0.1.82: ✏️ 입고확인 문구 단순화 — `탱크 약 +N L 반영 (실출하 확인 전)` → `탱크 입고 확인 (실출하 확인 전)`
+     - 주문 제목에 이미 주문량(`28,000L`)이 있어 탱크 실측 차이 숫자(`+27,674 L`)가 "왜 덜 들어왔지?" 혼란을 준다는 피드백.
+     - `autoReceiveDesc()` 반환 문구만 변경(함수 시그니처 유지). 배지 `입고확인` · 매칭 로직 · Worker · data/live.json 무수정.
+     - 캐시: APP_VERSION = 'v0.1.82', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.82', app.js?v=95 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=67 무수정. */
   /* v0.1.81: ⚡ 10분 자동 입고확인 배지 — Worker v18 `hilevel:latest.autoDeliveries` 연동
      - Worker `syncHilevel` 이 10분마다 하이레벨 탱크에서 직전 정상값 대비 +5,000 L 이상 급증을 감지해
        `autoDeliveries: [{station, fuel, date, detectedAt, deltaLiters, tanks}]` 를 hilevel:latest 안에 기록한다(AI 사용량 0 · 별도 KV 쓰기 0).
@@ -902,7 +906,7 @@
   /*   hilevel:latest.autoDeliveries 에 { station, fuel, date, detectedAt,      */
   /*   deltaLiters, tanks } 로 남긴다. 앱은 같은 날짜·같은 유종의               */
   /*   배차대기/출하대기 주문만 `입고확인`(초록) +                              */
-  /*   `탱크 약 +27,700 L 반영 (실출하 확인 전)` 으로 바꿔 보여 준다.            */
+  /*   `탱크 입고 확인 (실출하 확인 전)` 으로 바꿔 보여 준다(v0.1.82 단순화).   */
   /*   live.json 이 입고완료(실출하량)로 갱신되면 그 표시가 우선한다.            */
   /* ------------------------------------------------------------------ */
   function normalizeAutoDeliveries(list) {
@@ -967,7 +971,8 @@
   }
 
   function autoReceiveDesc(deltaLiters) {
-    return '탱크 약 +' + fmt(deltaLiters) + ' L 반영 (실출하 확인 전)';
+    /* v0.1.82: 주문 제목의 주문량과 탱크 실측 차이 숫자가 부딪혀 헷갈린다는 피드백 → 숫자 없이 문구만 */
+    return '탱크 입고 확인 (실출하 확인 전)';
   }
 
   /* GET /api/hilevel/latest 최상위 autoDeliveries(양 지점) → 각 지점 store.autoDeliveries */
