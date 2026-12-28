@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=68">
+  <link rel="stylesheet" href="styles.css?v=69">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -108,15 +108,11 @@
     <button class="alert-banner" id="unpaidAlertBanner" type="button" hidden></button>
     <button class="order-banner" id="pendingOrderBanner" type="button" hidden></button>
 
-    <!-- 상단 업장 선택 배너 -->
-    <button class="store-banner" id="storeBanner" type="button" aria-haspopup="dialog" aria-controls="storeSheet">
+    <!-- 상단 업장 배너 (v0.1.85: 라벨·배지·전환 문구 제거 — 아이콘 + 업장명 한 줄 중앙 · 전환은 상단 헤더 [돌고래 | 곤지암] 토글) -->
+    <div class="store-banner" id="storeBanner">
       <span class="store-badge" aria-hidden="true">⛽</span>
-      <span class="store-info">
-        <span class="store-eyebrow">현재 업장 <em class="store-tag" id="storeTag">실측 데이터</em></span>
-        <span class="store-name" id="storeName">돌고래주유소</span>
-      </span>
-      <span class="store-switch">업장 전환 <span aria-hidden="true">›</span></span>
-    </button>
+      <span class="store-name" id="storeName">돌고래주유소</span>
+    </div>
 
     <main id="main">
       <!-- ================= TAB 1: 현황 ================= -->
@@ -621,7 +617,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.84</span>
+            <span class="quiet" id="appVersion">v0.1.85</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -952,6 +948,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=97" defer></script>
+  <script src="app.js?v=98" defer></script>
 </body>
 </html>

@@ -17,10 +17,11 @@
    캐시 v0.1.81 (2026-12-28 10분 자동 입고확인 배지 — Worker v18 hilevel:latest.autoDeliveries 로 배차대기/출하대기 주문을 `입고확인`+`탱크 약 +N L 반영 (실출하 확인 전)` 으로 전환 · app.js?v=94)
    캐시 v0.1.82 (2026-12-28 입고확인 문구 단순화 — `탱크 약 +N L 반영 (실출하 확인 전)` → `탱크 입고 확인 (실출하 확인 전)` · app.js?v=95)
    캐시 v0.1.83 (2026-12-28 설정 탭 화면 테마 [라이트 | 밤낮 자동 | 다크] — localStorage ksj_theme_mode · 한국 시각 06:00/18:00 자동 전환 · styles.css?v=68 · app.js?v=96)
-   캐시 v0.1.84 (2026-12-28 설정 탭 테스트 데이터 초기화 버튼(#resetDataBtn) 제거 — index.html · gonjiam.html · app.js?v=97) */
+   캐시 v0.1.84 (2026-12-28 설정 탭 테스트 데이터 초기화 버튼(#resetDataBtn) 제거 — index.html · gonjiam.html · app.js?v=97)
+   캐시 v0.1.85 (2026-12-28 상단 업장 배너 정리 — `현재 업장`·`실측 데이터` 배지·`업장 전환 ›` 제거 · 아이콘+업장명 한 줄 정적 배너 · styles.css?v=69 · app.js?v=98) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.84';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.85';
 var APP_SHELL = [
   './',
   './index.html',
@@ -28,8 +29,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=68',
-  './app.js?v=97',
+  './styles.css?v=69',
+  './app.js?v=98',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

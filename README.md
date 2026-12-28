@@ -9,7 +9,7 @@
 | 파일 | 설명 |
 | --- | --- |
 | `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·업무지시·설정), 업장 선택/추가/사전예약/재고 입력 모달 |
-| `styles.css` | 세이프 에어리어 대응, 상단 업장 선택 배너, 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
+| `styles.css` | 세이프 에어리어 대응, 상단 업장 배너(**v0.1.85**: 아이콘 + 업장명 한 줄 정적 배너), 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
@@ -38,7 +38,7 @@
 
 - **돌고래주유소** — `data/live.json` 에서 실시간으로 동기화되는 기본 업장(실측 데이터). 앱 실행 시와 백그라운드에서 돌아올 때, ↻ 버튼을 누를 때 자동으로 최신 값을 불러옵니다.
 - **곤지암 셀프 S-OIL** — 4탱크 샘플/입력 가능 템플릿. '재고 입력'으로 수치를 바꿔 볼 수 있습니다.
-- **새 주유소 추가 · 사전예약** — 상단 업장 배너 → '업장 전환' → '＋ 새 주유소 추가 · 사전예약'. 새 업장은 7탱크 또는 4탱크 템플릿으로 만들고, 사전예약은 이 기기에만 저장됩니다(테스트 단계, 서버 전송 없음).
+- **새 주유소 추가 · 사전예약** — **v0.1.85부터** 상단 업장 배너의 `업장 전환 ›` 문구가 사라지고 배너는 `⛽ + 업장명` 한 줄 정적 배너가 되어 배너 클릭으로는 열리지 않습니다(업장 전환은 상단 헤더 `[돌고래 | 곤지암]` 토글). `#storeSheet` · `#storeModal` 마크업과 로직(`switchStore` · `renderStoreList`)은 그대로 보존합니다. 새 업장은 7탱크 또는 4탱크 템플릿으로 만들고, 사전예약은 이 기기에만 저장됩니다(테스트 단계, 서버 전송 없음).
 
 ## 로컬 확인
 
@@ -109,6 +109,15 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.85 업데이트 (2026-12-28) — 🧹 상단 업장 배너 정리 — `현재 업장`·`실측 데이터` 배지·`업장 전환 ›` 제거 (v0.1.85)
+
+- **지시**: 주민호님 지시(IMG_6556 빨간 동그라미 2곳 — `현재 업장 실측 데이터` · `업장 전환 ›`) "현재 업장 실측 데이터 우측에 전환 버튼도 빼버려 위에 오른쪽 상단에 버튼으로 있잖아 어차피 업장 전환 하는 거" — 상단 헤더 `[돌고래 | 곤지암]` 토글이 이미 업장 전환을 담당하므로 배너 안 중복 문구·버튼을 제거.
+- **`index.html` · `gonjiam.html`**: 업장 배너를 `<button class="store-banner" …>` → 정적 `<div class="store-banner" id="storeBanner">`로 바꾸고 `⛽ + 업장명(#storeName)` 한 줄만 남김. `.store-eyebrow`(`현재 업장`), `#storeTag`(`실측 데이터` 배지), `.store-switch`(`업장 전환 ›`) 삭제. 상단 헤더 `#stationSwitch`(`[돌고래 | 곤지암]`)는 무수정. `styles.css?v=69` · `app.js?v=98` · `appVersion` v0.1.85.
+- **`app.js`**: `renderStoreBanner()` 는 `storeName`(및 `brandStoreName`)만 반영 — `#storeTag`·`#storeMeta` 갱신 코드 삭제 · 배너 클릭 리스너(`#storeSheet` 열기) 삭제 — `applyGonjiamUi()` 의 `.store-switch` 숨김 코드 삭제. `setActiveStation` · `switchStore` · 상단 스위처 클릭 핸들러는 그대로.
+- **`styles.css`**: `.store-banner` 를 `justify-content: center` 한 줄 정적 배너로 정리(커서·`:active` 눌림 효과 제거) — `.store-info` · `.store-eyebrow` · `.store-switch` · `.store-meta` 및 `body.gonjiam-mode` 전용 숨김 규칙 삭제. `.store-tag` 은 업장 목록(`#storeList`)에서 계속 사용.
+- **버전**: `APP_VERSION = 'v0.1.85'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.85'`, `styles.css?v=69` · `app.js?v=98` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `data/live.json` · Worker 무수정.
+- **검증**: `work/kimsojang-pwa-v0185-tests/test_banner_clean.py` PASS · `v0184` · `v0183` · `v0181` 테스트 PASS · 실배포 `index.html`(돌고래) · `gonjiam.html`(곤지암 · `?mode=ops`) 다크/라이트 화면에서 `현재 업장` · `실측 데이터` · `업장 전환` 0건, `⛽ + 업장명` 한 줄 가운데 정렬 확인(스크린샷 `downloads/kimsojang_v0185_header_clean.png`).
 
 ### v0.1.84 업데이트 (2026-12-28) — 🧹 설정 탭 `테스트 데이터 초기화` 버튼 제거 (v0.1.84)
 

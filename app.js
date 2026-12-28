@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.84';
+  var APP_VERSION = 'v0.1.85';
+  /* v0.1.85: 🧹 상단 업장 배너 정리 — `현재 업장` 라벨 · `실측 데이터` 배지 · 오른쪽 `업장 전환 ›` 제거 (사용자 지시 IMG_6556 "전환 버튼도 빼버려 위에 오른쪽 상단에 버튼으로 있잖아 어차피 업장 전환 하는 거")
+     - index.html · gonjiam.html: 업장 배너를 <button> → 정적 <div class="store-banner" id="storeBanner"> 로 바꾸고 안을 `⛽ + 업장명(#storeName)` 한 줄만 둔다. .store-eyebrow · #storeTag(실측 데이터/샘플 템플릿) · .store-switch 삭제.
+     - app.js: renderStoreBanner() 는 업장명만 반영(#storeTag · #storeMeta 갱신 코드 삭제) · 배너 클릭 리스너(#storeSheet 열기) 삭제 — 전환은 상단 헤더 [돌고래 | 곤지암] 토글이 담당 · applyGonjiamUi() 의 .store-switch 숨김 코드 삭제.
+     - styles.css: .store-banner 를 justify-content: center 한 줄 정적 배너로 정리(커서·눌림 효과 제거) · .store-info/.store-eyebrow/.store-switch/.store-meta 및 곤지암 전용 숨김 규칙 삭제. 상단 헤더 전환 스위처(#stationSwitch) · 업장 데이터/전환 로직(setActiveStation · switchStore) · 업장 선택 시트(#storeSheet) 마크업은 그대로 유지.
+     - 캐시: APP_VERSION = 'v0.1.85', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.85', styles.css?v=69 · app.js?v=98 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.84: 🧹 설정 탭 `테스트 데이터 초기화` 버튼(#resetDataBtn) 제거 — 사용자 지시 "초기화 버튼 없애는 게 나을 거 같은 데 초기화 시킬 일이 없잖아"
      - index.html · gonjiam.html: 설정 탭 `화면 · 앱 정보` 카드의 #resetDataBtn 버튼 삭제.
      - app.js: #resetDataBtn 클릭 리스너(테스트 데이터 초기화 핸들러 · 이제 안 쓰는 pnlPinRemove) 삭제 · applyGonjiamUi() 의 `이 기기 데이터 초기화` 텍스트 덮어쓰기 삭제 · 손익 비밀번호 잠금 화면 안내문에서 없어진 초기화 경로 문구 정리.
@@ -1785,18 +1790,10 @@
   /* 상단 업장 배너                                                       */
   /* ------------------------------------------------------------------ */
   function renderStoreBanner(store) {
+    // v0.1.85: 배너는 아이콘 + 업장명 한 줄만 표시 — `현재 업장` 라벨 · `실측 데이터` 배지(#storeTag) · 지역·탱크 수(meta) 갱신 제거
     $('storeName').textContent = store.name;
     // v0.1.28: 좌측 상단 헤더 타이틀 두 번째 줄도 현재 업장 이름을 따라간다
     if ($('brandStoreName')) $('brandStoreName').textContent = store.name;
-    var tag = $('storeTag');
-    tag.textContent = store.mode === 'live' ? '실측 데이터' : '샘플 템플릿';
-    tag.classList.toggle('is-live', store.mode === 'live');
-    var meta = '탱크 ' + store.tanks.length + '개';
-    meta += store.mode === 'live' ? ' · ' + store.updated + ' 기준' : ' · 직접 입력 가능';
-    if (store.region) meta = store.region + ' · ' + meta;
-    // v0.1.57: 배너 셋째 줄(지역·탱크 수·기준 시각) 제거 — 요소가 없어도 에러 없게
-    var metaEl = $('storeMeta');
-    if (metaEl) metaEl.textContent = meta;
   }
 
   /* ------------------------------------------------------------------ */
@@ -3156,12 +3153,8 @@
   /* ------------------------------------------------------------------ */
   /* 이벤트 바인딩                                                        */
   /* ------------------------------------------------------------------ */
-  // 업장 배너 / 시트
-  $('storeBanner').addEventListener('click', function () {
-    if (isGonjiamMode()) return;   // 곤지암 전용 진입에서는 업장 전환을 막는다
-    renderStoreList();
-    openModal('storeSheet');
-  });
+  // v0.1.85: 업장 배너는 정적 배너 — 배너 클릭으로 업장 선택 시트(#storeSheet)를 여는 동작 제거
+  //   (업장 전환은 바로 위 상단 헤더 [돌고래 | 곤지암] 토글 #stationSwitch 가 담당)
 
   // v0.1.43: 상단 헤더 지점 전환 스위처 (돌고래 | 곤지암) — index.html · ?mode=s 에서만 노출
   if ($('stationSwitch')) {
@@ -5456,8 +5449,7 @@
   function applyGonjiamUi() {
     // v0.1.51: 곤지암 전용 진입에서도 푸시 알림을 그대로 쓴다(구독 station 'gonjiam').
     //   푸시 카드 문구·버튼 활성화는 updatePushUI()가 담당하고, 여기서는 더 이상 막지 않는다.
-    var sw = document.querySelector('#storeBanner .store-switch');
-    if (sw) sw.hidden = true;
+    // v0.1.85: 업장 배너의 `업장 전환 ›`(.store-switch) 제거로 여기서 숨길 항목이 없다 — 빈 함수 유지
   }
 
   /* ------------------------------------------------------------------ */
