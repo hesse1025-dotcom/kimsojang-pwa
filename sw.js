@@ -5,10 +5,15 @@
    - 페이지 이동(HTML) · app.js · styles.css · data/live.json: network-first(cache: 'no-store') → 오프라인일 때만 캐시 폴백
    - 아이콘 · 매니페스트 등 정적 파일: cache-first (속도 유지)
    - data/pnl_history_2026.json: 기존처럼 network-only (캐시 금지)
-   캐시 v0.1.71 (2026-12-28 🔄 무인 자동 업데이트 — styles.css?v=63 · app.js?v=84) */
+   v0.1.72 푸시 클릭 팝업 수정:
+   - notificationclick: 이미 열린 같은 출처 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내
+     앱(app.js)이 ?action=price-advice 팝업 · 주문 확인 · 업무지시 탭을 바로 처리한다.
+     (iOS 홈 화면 PWA(Safari)는 WindowClient.navigate() 가 지원되지 않거나 조용히 실패해 앱만 열리던 버그)
+   - navigate(targetUrl) 는 index.html ↔ gonjiam.html 처럼 페이지 자체가 다를 때만 시도하고, 열린 창이 없을 때는 기존대로 openWindow(targetUrl)
+   캐시 v0.1.72 (2026-12-28 🔔 푸시 클릭 팝업 수정 — styles.css?v=63 · app.js?v=85) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.71';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.72';
 var APP_SHELL = [
   './',
   './index.html',
@@ -17,7 +22,7 @@ var APP_SHELL = [
   './gonjiam-manifest.json',
   './manual.html',
   './styles.css?v=63',
-  './app.js?v=84',
+  './app.js?v=85',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
@@ -197,6 +202,13 @@ self.addEventListener('push', function (event) {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+/* v0.1.72: 푸시 알림 클릭 → 열린 앱 창에서 해당 화면 열기
+   - iOS 홈 화면 PWA(Safari)는 WindowClient.navigate() 가 지원되지 않거나 조용히 실패해
+     알림을 눌러도 `?action=price-advice` 팝업 없이 앱만 열렸다.
+   - 같은 페이지 안에서 처리할 일(가격 제안 팝업 · 주문 확인 · 업무지시 탭)은 열린 창에
+     postMessage({ type: 'kimsojang-open-url', url }) 로 먼저 알려 app.js 가 바로 연다.
+   - navigate(targetUrl) 는 페이지 자체가 다를 때(index.html ↔ gonjiam.html)만 시도한다.
+   - 열린 창이 없으면 기존대로 openWindow(targetUrl). */
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var scope = self.registration.scope;
@@ -204,22 +216,53 @@ self.addEventListener('notificationclick', function (event) {
   var targetUrl;
   try { targetUrl = new URL(rawUrl, scope).href; } catch (err) { targetUrl = scope; }
 
+  // 같은 앱 페이지인지 비교하는 키 — scope 루트('./', '/kimsojang-pwa/') 와 'index.html' 은 같은 페이지
+  function pageKey(href) {
+    try {
+      var u = new URL(href, scope);
+      var sp = new URL(scope).pathname;
+      var p = u.pathname;
+      if (/\/$/.test(p)) p = p + 'index.html';
+      if (p === sp + 'index.html') return sp + 'index.html';
+      return p;
+    } catch (err) { return ''; }
+  }
+  var targetKey = pageKey(targetUrl);
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      var samePage = null;
+      var otherPage = null;
       for (var i = 0; i < clientList.length; i++) {
-        var client = clientList[i];
-        if (client.url && client.url.indexOf(scope) === 0 && 'focus' in client) {
-          // 열린 창으로 이동한 뒤 해당 URL로 보낸다 (같은 출처의 앱 창 안에서 처리)
-          return client.focus().then(function (focused) {
-            if (focused && 'navigate' in focused) {
-              return focused.navigate(targetUrl).catch(function () { return focused; });
-            }
-            return focused;
-          }).catch(function () { return client; });
-        }
+        var c = clientList[i];
+        if (!c || !c.url || c.url.indexOf(scope) !== 0) continue;
+        if (pageKey(c.url) === targetKey) { samePage = c; break; }
+        if (!otherPage) otherPage = c;
       }
-      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
-      return null;
+      var client = samePage || otherPage;
+      if (!client) {
+        if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+        return null;
+      }
+      var pageSwitch = pageKey(client.url) !== targetKey;
+      // 1) 앱에 먼저 알린다 — iOS 에서 navigate 가 안 되어도 postMessage 로 팝업·탭 전환이 열린다
+      try { client.postMessage({ type: 'kimsojang-open-url', url: targetUrl }); } catch (err) { /* ignore */ }
+      // 2) 창을 앞으로 가져온다
+      var focusPromise = null;
+      if ('focus' in client) {
+        try { focusPromise = client.focus(); } catch (err) { focusPromise = null; }
+      }
+      if (!focusPromise || typeof focusPromise.then !== 'function') focusPromise = Promise.resolve(client);
+      return focusPromise.then(function (focused) {
+        var fc = focused || client;
+        // 3) 다른 페이지(index ↔ gonjiam.html)로 옮겨야 할 때만 navigate 시도 — 실패해도 postMessage 를 받은 앱이 직접 이동한다
+        if (pageSwitch && fc && 'navigate' in fc) {
+          try {
+            return Promise.resolve(fc.navigate(targetUrl)).catch(function () { return fc; });
+          } catch (err) { /* ignore */ }
+        }
+        return fc;
+      }).catch(function () { return client; });
     })
   );
 });

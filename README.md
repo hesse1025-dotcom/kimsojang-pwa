@@ -110,6 +110,13 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.72 업데이트 (2026-12-28) — 🔔 푸시 알림 클릭 시 가격 제안 팝업 열림 (iOS Safari PWA)
+
+- **증상**: 유가 모니터링 09:12 푸시(`./?action=price-advice` · `./gonjiam.html?action=price-advice`)를 눌러도 `💡 오늘의 가격 제안` 팝업 없이 앱만 열렸다. 원인은 `sw.js` `notificationclick` 이 열린 창에 `client.focus()` 후 `focused.navigate(targetUrl)` 만 호출한 것 — iOS 홈 화면 PWA(Safari)는 `WindowClient.navigate()` 가 지원되지 않거나 조용히 실패한다.
+- **`sw.js` `notificationclick`**: 같은 페이지가 열려 있으면 그 창에 **`client.postMessage({ type: 'kimsojang-open-url', url: targetUrl })` 를 먼저 보내고** `client.focus()`. `navigate(targetUrl)` 는 페이지 자체가 다를 때(`index.html` ↔ `gonjiam.html`)만 시도한다. 여러 창이 있으면 같은 페이지 창을 우선, 열린 창이 없으면 기존대로 `openWindow(targetUrl)`.
+- **`app.js`**: `navigator.serviceWorker` `message` 리스너에 `kimsojang-open-url` 분기 추가(`handleServiceWorkerOpenUrl`) — `action=price-advice` → `priceAdviceDeepLinkPending = true` 후 `syncPriceAdviceModal()` (오늘 이미 본 `ksj_price_advice_seen_date_*` 무시 · `data/live.json` 로드 전이면 로드 후 열림) · `action=order-confirm` → 곤지암이 아니면 주문 탭 전환 + 대기 주문 있으면 주문 확인 팝업 · `chat=1` → 업무지시 탭 전환. 다른 페이지로 가야 하면 350ms 뒤 `location.assign(url)` 로 직접 이동한다.
+- **버전**: `APP_VERSION = 'v0.1.72'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.72'`, `app.js?v=85` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL). `styles.css` · `data/live.json` · Worker 무수정.
+
 ### v0.1.71 업데이트 (2026-12-28) — 🔄 무인 자동 업데이트 (앱을 껐다 켜지 않아도 새 배포 자동 반영)
 
 - **무인 자동 업데이트**: `sw.js` — `install` 시 `skipWaiting()` · `activate` 시 옛 캐시 삭제 + `clients.claim()`, HTML(navigation)·`app.js`·`styles.css`·`data/live.json` 은 network-first(`cache: 'no-store'`, 오프라인일 때만 캐시 폴백), 아이콘 등 정적 이미지·매니페스트는 cache-first 유지, `SKIP_WAITING` 메시지 리스너 추가. `app.js` — `register('./sw.js', { updateViaCache: 'none' })`, 앱 시작·`visibilitychange`(포그라운드 복귀)·30분 주기 `reg.update()`, `reg.waiting` 에 `SKIP_WAITING` 전송, `controllerchange` 시 첫 설치(이전 컨트롤러 없음)는 새로고침 금지 · 입력 중 `input`/`textarea` 값이 있으면 blur 후 · `sessionStorage` 10초 가드 후 자동 `location.reload()`(팝업·배너 없음). **캐시**: `APP_VERSION = 'v0.1.71'`, `sw.js` `CACHE_NAME = 'kimsojang-pwa-v0.1.71'`, `app.js?v=84`, `styles.css?v=63` (`index.html` · `gonjiam.html` · `sw.js` APP_SHELL).

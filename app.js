@@ -10,7 +10,16 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.71';
+  var APP_VERSION = 'v0.1.72';
+  /* v0.1.72: 🔔 푸시 알림 클릭 팝업 수정 — iOS 홈 화면 PWA(Safari) 에서 알림을 누르면 `?action=price-advice` 팝업 없이 앱만 열리던 버그
+     - 원인: sw.js notificationclick 이 이미 열린 창에 client.focus() 후 focused.navigate(targetUrl) 만 호출 → iOS 는 WindowClient.navigate() 미지원·조용한 실패
+     - sw.js: 열린 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내고 focus. navigate(targetUrl) 는 index.html ↔ gonjiam.html 처럼 페이지 자체가 다를 때만 시도. 열린 창이 없으면 기존대로 openWindow(targetUrl)
+     - app.js: navigator.serviceWorker message 리스너에 kimsojang-open-url 분기 추가 → handleServiceWorkerOpenUrl(url)
+       · action=price-advice → priceAdviceDeepLinkPending = true · syncPriceAdviceModal() (오늘 이미 봤어도 seen 무시, live.json 로드 전이면 로드 후 열림)
+       · action=order-confirm → !isGonjiamStation() 이면 주문 탭 전환 + 대기 주문 있으면 주문 확인 팝업 (openOrderConfirmFromPush)
+       · chat=1 → 업무지시 탭 전환 (activateTab('orders'))
+       · 다른 페이지(돌고래 ↔ 곤지암)면 그 주소로 이동 (sw.js navigate 가 실패해도 350ms 뒤 직접 location.assign)
+     - 캐시: APP_VERSION = 'v0.1.72', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.72', app.js?v=85 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
   /* v0.1.71: 🔄 무인 자동 업데이트 — 앱을 껐다 켜지 않아도 새 배포가 자동 반영
      - sw.js: install skipWaiting · activate clients.claim + 옛 캐시 삭제 · HTML(navigation)·app.js·styles.css·data/live.json 은 network-first(no-store, 오프라인일 때만 캐시 폴백)
      - app.js: register('./sw.js', { updateViaCache: 'none' }) · 시작/visibilitychange(포그라운드 복귀)/30분 주기 reg.update() · reg.waiting → SKIP_WAITING
@@ -3800,6 +3809,72 @@
     } catch (err) { /* ignore */ }
   }
 
+  /* v0.1.72: 🔔 푸시 알림 클릭 → 이미 열린 앱 창 처리 (sw.js notificationclick 이 보내는 kimsojang-open-url 메시지)
+     - iOS 홈 화면 PWA(Safari) 는 WindowClient.navigate() 가 지원되지 않거나 조용히 실패해, 알림을 눌러도
+       `?action=price-advice` 팝업이 열리지 않고 앱만 열렸다. sw.js 가 열린 창에 url 을 postMessage 로 보내면
+       그 url 을 화면 안에서 바로 처리한다 (전체 새로고침 없음).
+     - action=price-advice → 오늘 이미 봤어도(seen 무시) 가격 제안 팝업. data/live.json 로드 전이면 pending 으로 대기 → 로드 후 열림
+     - action=order-confirm → 곤지암이 아니면 주문 탭 전환 + 대기 주문이 있으면 주문 확인 팝업
+     - chat=1 → 업무지시 탭 전환
+     - 페이지 자체가 다르면(돌고래 index ↔ 곤지암 gonjiam.html) 그 주소로 이동한다 — sw.js 의 navigate 가 성공하면
+       화면이 이미 넘어가므로, 350ms 뒤에도 아직 같은 페이지일 때만 직접 이동한다. */
+  function pageKeyOfPathname(pathname) {
+    var p = String(pathname || '');
+    if (/\/$/.test(p)) p = p + 'index.html';   // scope 루트('./') 와 'index.html' 은 같은 페이지
+    return p;
+  }
+  function handleServiceWorkerOpenUrl(rawUrl) {
+    var u;
+    try { u = new URL(String(rawUrl || ''), location.href); } catch (err) { return; }
+    if (!u || u.origin !== location.origin) return;
+    var currentPath = location.pathname;
+    if (pageKeyOfPathname(u.pathname) !== pageKeyOfPathname(currentPath)) {
+      setTimeout(function () {
+        if (pageKeyOfPathname(location.pathname) === pageKeyOfPathname(currentPath)) location.assign(u.href);
+      }, 350);
+      return;
+    }
+    var action = '';
+    var chat = '';
+    try {
+      var q = new URLSearchParams(u.search || '');
+      action = q.get('action') || '';
+      chat = q.get('chat') || '';
+    } catch (err) { /* ignore */ }
+    if (action === 'price-advice') {
+      priceAdviceDeepLinkPending = true;
+      syncPriceAdviceModal();
+      return;
+    }
+    if (action === 'order-confirm') {
+      if (!isGonjiamStation()) openOrderConfirmFromPush();
+      return;
+    }
+    if (chat === '1') {
+      activateTab('orders');
+    }
+  }
+  /* v0.1.72: 푸시 「주문 확인」 클릭 — 주문 탭으로 전환하고 대기 주문이 있으면 주문 확인 팝업을 연다 (곤지암 제외) */
+  function openOrderConfirmFromPush() {
+    if (isGonjiamStation()) return;
+    activateTab('order');
+    function tryOpenPending() {
+      var po = serverState.pendingOrder;
+      if (po && po.status === 'pending') {
+        ocDismissedOrderId = null;
+        var m = $('orderConfirmModal');
+        if (m && m.hidden) openOrderModal();
+        return true;
+      }
+      return false;
+    }
+    if (tryOpenPending()) return;
+    // 서버 상태가 아직 없으면 한 번 새로 받아온 뒤 다시 확인한다
+    try {
+      fetchServerState().then(function () { tryOpenPending(); }).catch(function () { /* ignore */ });
+    } catch (err) { /* ignore */ }
+  }
+
   function paNum(v) {
     if (v == null || v === '') return null;
     var n = Number(String(v).replace(/−/g, '-').replace(/[^\d.\-+]/g, ''));
@@ -4778,7 +4853,10 @@
   if ($('pushTestBtn')) $('pushTestBtn').addEventListener('click', onPushTestClick);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function (ev) {
-      if (ev && ev.data && ev.data.type === 'kimsojang-push-resubscribe') initPush();
+      if (!ev || !ev.data) return;
+      if (ev.data.type === 'kimsojang-push-resubscribe') { initPush(); return; }
+      // v0.1.72: 푸시 알림 클릭 → 열린 창에서 가격 제안 팝업·주문 확인·업무지시 탭 바로 열기
+      if (ev.data.type === 'kimsojang-open-url') { handleServiceWorkerOpenUrl(ev.data.url); return; }
     });
   }
 
