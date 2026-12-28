@@ -14,7 +14,7 @@
   /* v0.1.87: ✨ 상단 헤더 `● 온라인` 뱃지 제거 · 지점명 부제 → 타이틀 오른쪽 같은 줄 라운드 캡슐 뱃지(B안) (사용자 확정 "너무 주유소 이름이 너무 작아서 우측에 온라인이라는 거 없애도 되잖아" + "B안")
      - index.html · gonjiam.html: 헤더 .net-pill(#netPill/#netText — ● 온라인) 삭제 · .brand-text 안 <h1>김소장 AI</h1> 오른쪽에 <span class="brand-station-pill" id="brandStoreName"> (돌고래주유소 / 곤지암셀프) 같은 가로 줄 배치.
      - app.js: updateNet() 과 online/offline 리스너 · 시작 시 updateNet() 호출 삭제(온라인 상태 뱃지 미사용 — 남은 실시간 동기화 online 리스너는 유지). stationSubtitle()/renderStationSubtitle() 는 그대로 #brandStoreName 텍스트 갱신.
-     - styles.css: .net-pill 계열 삭제 · .brand-text flex row · .brand-station-pill 캡슐(12px·700·3px 10px·999px·반투명 배경+테두리+밝은 글씨, 다크 #e0f2fe) · ≤420px 11px/2px 8px · html.font-large 13px.
+     - styles.css: .net-pill 계열 삭제 · .brand-text flex row · .brand-station-pill 캡슐(12px·700·3px 10px·999px·반투명 배경+테두리+밝은 글씨, 다크 #e0f2fe) · ≤420px 11px/2px 8px · html.font-large 13px · 375px+큰 글씨+지점 토글 22px/12px.
      - 캐시: APP_VERSION = 'v0.1.87', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.87', styles.css?v=71 · app.js?v=100 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.86: 🏷️ 본문 업장 배너(#storeBanner) 제거 · 상단 헤더 타이틀 아래 작은 지점명 부제 표시 (사용자 지시 "배너 아예 없애고 위에 김 소장 AI 밑에 쪼꼬맣게 돌고래 주유소 라고 쓸래 차라리 곤지암은 곤지암 셀프 라고 쓰고")
      - index.html · gonjiam.html: <div class="store-banner" id="storeBanner"> ⛽ + 업장명 삭제 · 헤더 .brand-text 의 <h1>김소장 AI</h1> 바로 아래 <p class="brand-sub" id="brandStoreName"> 추가 (돌고래주유소 / 곤지암셀프).
