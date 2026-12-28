@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.85';
+  var APP_VERSION = 'v0.1.86';
+  /* v0.1.86: 🏷️ 본문 업장 배너(#storeBanner) 제거 · 상단 헤더 타이틀 아래 작은 지점명 부제 표시 (사용자 지시 "배너 아예 없애고 위에 김 소장 AI 밑에 쪼꼬맣게 돌고래 주유소 라고 쓸래 차라리 곤지암은 곤지암 셀프 라고 쓰고")
+     - index.html · gonjiam.html: <div class="store-banner" id="storeBanner"> ⛽ + 업장명 삭제 · 헤더 .brand-text 의 <h1>김소장 AI</h1> 바로 아래 <p class="brand-sub" id="brandStoreName"> 추가 (돌고래주유소 / 곤지암셀프).
+     - app.js: renderStoreBanner() → renderStationSubtitle(store) 로 정리 — store.id 'gonjiam' → '곤지암셀프', 'dolgorae' → '돌고래주유소', 새 업장은 store.name. #storeName/#storeBanner 참조 제거. 지점 전환 토글(#stationSwitch)은 그대로.
+     - styles.css: .store-banner/.store-badge/.store-name 삭제 · .brand-sub (11.5px · 민트-그레이 · 한 줄 ellipsis · 헤더 배경 대비).
+     - 캐시: APP_VERSION = 'v0.1.86', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.86', styles.css?v=70 · app.js?v=99 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.85: 🧹 상단 업장 배너 정리 — `현재 업장` 라벨 · `실측 데이터` 배지 · 오른쪽 `업장 전환 ›` 제거 (사용자 지시 IMG_6556 "전환 버튼도 빼버려 위에 오른쪽 상단에 버튼으로 있잖아 어차피 업장 전환 하는 거")
      - index.html · gonjiam.html: 업장 배너를 <button> → 정적 <div class="store-banner" id="storeBanner"> 로 바꾸고 안을 `⛽ + 업장명(#storeName)` 한 줄만 둔다. .store-eyebrow · #storeTag(실측 데이터/샘플 템플릿) · .store-switch 삭제.
      - app.js: renderStoreBanner() 는 업장명만 반영(#storeTag · #storeMeta 갱신 코드 삭제) · 배너 클릭 리스너(#storeSheet 열기) 삭제 — 전환은 상단 헤더 [돌고래 | 곤지암] 토글이 담당 · applyGonjiamUi() 의 .store-switch 숨김 코드 삭제.
@@ -1787,13 +1792,18 @@
   });
 
   /* ------------------------------------------------------------------ */
-  /* 상단 업장 배너                                                       */
+  /* 상단 헤더 지점명 부제 (v0.1.86: 본문 업장 배너 제거)                  */
   /* ------------------------------------------------------------------ */
-  function renderStoreBanner(store) {
-    // v0.1.85: 배너는 아이콘 + 업장명 한 줄만 표시 — `현재 업장` 라벨 · `실측 데이터` 배지(#storeTag) · 지역·탱크 수(meta) 갱신 제거
-    $('storeName').textContent = store.name;
-    // v0.1.28: 좌측 상단 헤더 타이틀 두 번째 줄도 현재 업장 이름을 따라간다
-    if ($('brandStoreName')) $('brandStoreName').textContent = store.name;
+  function stationSubtitle(store) {
+    if (!store) return '';
+    // v0.1.86: 곤지암은 정식 업장명('곤지암 셀프 S-OIL') 대신 사용자 지시대로 '곤지암셀프' 로 짧게 표시
+    if (store.id === 'gonjiam') return '곤지암셀프';
+    if (store.id === 'dolgorae') return '돌고래주유소';
+    return store.name || '';
+  }
+  function renderStationSubtitle(store) {
+    var sub = $('brandStoreName');
+    if (sub) sub.textContent = stationSubtitle(store);
   }
 
   /* ------------------------------------------------------------------ */
@@ -3121,7 +3131,7 @@
     applyStationUi();
     renderStationSwitch();
     document.title = (isGonjiamMode() ? '김소장 AI 곤지암 · ' : '김소장 AI · ') + store.name;
-    renderStoreBanner(store);
+    renderStationSubtitle(store);
     if (!isGonjiamMode()) {
       populateRules(store);
       populateSettings(store);
@@ -3262,7 +3272,7 @@
     closeModal('tankModal');
     renderTanks(store);
     renderFuelSummary(store);
-    renderStoreBanner(store);
+    renderStationSubtitle(store);
     toast('탱크 재고를 저장했어요');
   });
 

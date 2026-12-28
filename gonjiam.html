@@ -77,7 +77,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=69">
+  <link rel="stylesheet" href="styles.css?v=70">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -89,6 +89,8 @@
         <img class="brand-icon" src="icons/header-avatar.png?v=2" alt="" width="42" height="42">
         <div class="brand-text">
           <h1>김소장 AI</h1>
+          <!-- v0.1.86: 본문 업장 배너 대신 상단 헤더 타이틀 아래 작은 지점명 부제 (곤지암셀프) -->
+          <p class="brand-sub" id="brandStoreName">곤지암셀프</p>
         </div>
       </div>
       <div class="net-pill" id="netPill" role="status" aria-live="polite">
@@ -102,12 +104,6 @@
     <!-- 서버 알림 배너: 미입금 경고 / 주문 확인 대기 -->
     <button class="alert-banner" id="unpaidAlertBanner" type="button" hidden></button>
     <button class="order-banner" id="pendingOrderBanner" type="button" hidden></button>
-
-    <!-- 상단 업장 배너 (v0.1.85: 라벨·배지·전환 문구 제거 — 아이콘 + 업장명 한 줄 중앙 · 곤지암 전용 진입이라 전환 없음) -->
-    <div class="store-banner" id="storeBanner">
-      <span class="store-badge" aria-hidden="true">⛽</span>
-      <span class="store-name" id="storeName">돌고래주유소</span>
-    </div>
 
     <main id="main">
       <!-- ================= TAB 1: 현황 ================= -->
@@ -609,7 +605,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.85</span>
+            <span class="quiet" id="appVersion">v0.1.86</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -941,6 +937,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=98" defer></script>
+  <script src="app.js?v=99" defer></script>
 </body>
 </html>
