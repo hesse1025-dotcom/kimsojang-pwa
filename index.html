@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=70">
+  <link rel="stylesheet" href="styles.css?v=71">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -88,15 +88,11 @@
         <img class="brand-icon" src="icons/header-avatar.png?v=2" alt="" width="42" height="42">
         <div class="brand-text">
           <h1>김소장 AI</h1>
-          <!-- v0.1.86: 본문 업장 배너 대신 상단 헤더 타이틀 아래 작은 지점명 부제 (돌고래주유소 ↔ 곤지암셀프) -->
-          <p class="brand-sub" id="brandStoreName">돌고래주유소</p>
+          <!-- v0.1.87: B안 — 타이틀 오른쪽 같은 줄에 지점명 라운드 캡슐 뱃지 (돌고래주유소 ↔ 곤지암셀프) · ● 온라인 뱃지 제거 -->
+          <span class="brand-station-pill" id="brandStoreName">돌고래주유소</span>
         </div>
       </div>
       <div class="header-tools">
-        <div class="net-pill" id="netPill" role="status" aria-live="polite">
-          <span class="dot" aria-hidden="true"></span>
-          <span id="netText">온라인</span>
-        </div>
         <div class="station-switch" id="stationSwitch" role="group" aria-label="지점 전환" hidden>
           <button type="button" class="station-seg is-active" data-station="dolgorae" aria-pressed="true">돌고래</button>
           <button type="button" class="station-seg" data-station="gonjiam" aria-pressed="false">곤지암</button>
@@ -613,7 +609,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.86</span>
+            <span class="quiet" id="appVersion">v0.1.87</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -944,6 +940,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=99" defer></script>
+  <script src="app.js?v=100" defer></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
 | 파일 | 설명 |
 | --- | --- |
 | `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·업무지시·설정), 업장 선택/추가/사전예약/재고 입력 모달 |
-| `styles.css` | 세이프 에어리어 대응, 상단 헤더 지점명 부제(**v0.1.86**: `김소장 AI` 아래 작은 글씨 `돌고래주유소` / `곤지암셀프` — 본문 업장 배너 제거), 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
+| `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.87** B안: `돌고래주유소` / `곤지암셀프`, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거), 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
@@ -109,6 +109,10 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.87 업데이트 (2026-12-28) — ✨ 상단 헤더 `● 온라인` 뱃지 제거 · `김소장 AI` 오른쪽 같은 줄 지점명 캡슐 뱃지(B안) (`돌고래주유소` / `곤지암셀프`)
+
+- **지시**: 주민호님 확정("너무 주유소 이름이 너무 작아서 우측에 온라인이라는 거 없애도 되잖아 온라인 필요 없잖아" + "B안") — `index.html`·`gonjiam.html` 헤더 `.net-pill`(`#netPill`·`#netText` `● 온라인`) 삭제 · `.brand-text` 안 `<h1>김소장 AI</h1>` 바로 오른쪽 `<span class="brand-station-pill" id="brandStoreName">` 캡슐 뱃지(돌고래 `돌고래주유소` / 곤지암 `곤지암셀프`, 헤더 `[돌고래 | 곤지암]` 토글 시 실시간 전환) · `app.js` `updateNet()`·online/offline 리스너 삭제(탱크별 재고 카드 `실시간 연동됨` 배지는 유지) · `styles.css` `.brand-text` flex row · `.brand-station-pill`(12px·700·3px 10px·999px·반투명 배경+얇은 테두리+밝은 글씨, 다크 `#e0f2fe`, ≤420px 11px·2px 8px, 큰 글씨 13px) · `.net-pill` 계열 삭제 · `styles.css?v=71` · `app.js?v=100` · `APP_VERSION='v0.1.87'` · `CACHE_NAME='kimsojang-pwa-v0.1.87'` · 검증: `work/kimsojang-pwa-v0187-tests/test_header_pill.py` PASS + 기존 v0181/v0183/v0184/v0185/v0186 PASS + 실배포 390px 스크린샷 `downloads/kimsojang_v0187_dolgorae_dark.png` · `downloads/kimsojang_v0187_gonjiam_light.png`.
 
 ### v0.1.86 업데이트 (2026-12-28) — 🏷️ 본문 업장 배너 제거 · 헤더 `김소장 AI` 아래 작은 지점명 부제(`돌고래주유소` / `곤지암셀프`) 표시 (v0.1.86)
 
