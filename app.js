@@ -2644,9 +2644,13 @@
       (bigs.length ? '<div class="award-bigs">' + bigs.map(awardChipHtml).join('') + '</div>' : '') +
       (chips.length ? '<div class="award-chips">' + chips.map(awardChipHtml).join('') + '</div>' : '');
 
-    var dec = awardsAutoDecision(res, awardsEnabledRead(), awardsSeenRead());
-    if (dec.changed) awardsSeenWrite(dec.seen);
-    if (dec.fire) showAwardCelebration(dec.fresh, { preview: false });
+    /* 자동 발동은 실시간 동기화가 한 번 끝난 뒤(liveSync.at) 최신 기록으로만 판정한다 —
+       시작 직후 저장돼 있던 어제 기록으로 먼저 울려 숫자가 묵은 값으로 보이는 것을 막는다. */
+    if (liveSync && liveSync.at != null) {
+      var dec = awardsAutoDecision(res, awardsEnabledRead(), awardsSeenRead());
+      if (dec.changed) awardsSeenWrite(dec.seen);
+      if (dec.fire) showAwardCelebration(dec.fresh, { preview: false });
+    }
   }
 
   /* ---------- 🎉 축하(컨페티) 오버레이 + Canvas 폭죽 (외부 라이브러리 없음) ---------- */
