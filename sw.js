@@ -26,12 +26,13 @@
    캐시 v0.1.90 (2026-12-29 돌고래주유소 실시간 CCTV 전용 탭 — 대표님 화면 하단 4번째 탭 `업무지시` → `CCTV` 교체(현황|주문·입금|손익·지출|CCTV|설정) · 탭을 누를 때만 iframe 생성 · 다른 탭으로 옮기면 제거 · 설정 탭 `📹 CCTV 주소 설정`(localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소) · gonjiam.html 은 `업무지시` 탭 그대로 · styles.css?v=74 · app.js?v=103)
    캐시 v0.1.91 (2026-12-29 CCTV 자동 주소 연동 — Worker v20 GET /api/cctv/url?station=dolgorae 를 CCTV 탭 활성화 · 새로고침 · 설정 탭 진입 시 비동기 조회(fetch cache:'no-store') · 우선순위: 직접 입력(ksj_cctv_url_dolgorae) > 자동 연동(streamUrl) > 기본값 trycloudflare 폴백 · 설정 카드 `자동 연동` 버튼으로 수동 저장 지우고 즉시 복귀 · 모드 뱃지(자동 연동 중/직접 입력) · 현재 적용 주소 표시 · gonjiam.html 미노출 · styles.css?v=75 · app.js?v=104)
    캐시 v0.1.92 (2026-12-29 돌고래주유소 CCTV 탭·설정 카드·JS/CSS 일괄 제거 → 하단 4탭 현황 | 주문·입금 | 손익·지출 | 설정 · #tab-cctv/#cctvSettingsCard/.cctv-* 삭제 · /api/cctv/url 호출 0건 · gonjiam.html 5탭(업무지시 포함) 그대로 · styles.css?v=76 · app.js?v=105)
+   캐시 v0.1.96 (2026-12-29 돌고래주유소 낮 시간(08:00~20:59 KST) 실시간 배지·축하 2종 — 🔥 마감 전 조기 돌파!(big · 폭죽 ON · 오늘 마감 전 누적 판매량이 지난주 같은 요일/어제 마감 초과 · 하루 1회 key YYYY-MM-DD:intraday-early-beat) · 💰 오늘 마진 좋아요!(chip · 폭죽 OFF · 실시간 추정 순마진 >= 18.0원/L) · 밤 21:00~07:59 KST 자동 무음 · 축하 팝업 헤드라인 `사장님, 축하해요!` · 설정 탭 미리보기 빅 어워드 6종 순차 큐 `미리보기 1/6`~`6/6` · gonjiam.html 5탭 그대로 · styles.css?v=80 · app.js?v=109)
    캐시 v0.1.95 (2026-12-29 돌고래주유소 판매 어워드 최종 확정 기준 — 🏆 이달 최고 신기록 초반 유예(1~7일 판정 안 함)·쿨다운(직전 당월 최고 +5% 이상) · 🎉 오늘 대박!(평소 일평균 +20% 이상 · big · 폭죽 ON · key YYYY-MM-DD:daily-big-20) · 💪 기세 좋은 날(+10% 이상 ~ +20% 미만 · chip · 폭죽 OFF) · 평소 일평균은 오늘 제외 직전 최대 30일·최소 7일 표본 · gonjiam.html 5탭 그대로 · styles.css?v=79 · app.js?v=108)
    캐시 v0.1.94 (2026-12-29 돌고래주유소 축하 팝업 확인 버튼 고정 — #awardCelebrate 자동 종료(3.8초) 제거 · 배경 탭 닫기 제거 · 확인 버튼(#awardCloseBtn)·Esc 로만 닫힘 · Canvas 컨페티만 자연 종료 후 rAF 루프 정지 · 미리보기·자동 발동 동일 · gonjiam.html 5탭 그대로 · styles.css?v=78 · app.js?v=107)
    캐시 v0.1.93 (2026-12-29 돌고래주유소 판매 어워드·축하 효과 — 일일 판매량 기반 어워드(현황 #awardCard) · Canvas 컨페티 + 김소장 말풍선(#awardCelebrate) · localStorage ksj_awards_seen_v1 1회 발동 · 설정 ON/OFF(#awardsToggle·ksj_awards_enabled_v1) + 미리보기(#awardsPreviewBtn) · gonjiam.html 5탭 그대로 · styles.css?v=77 · app.js?v=106) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.95';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.96';
 var APP_SHELL = [
   './',
   './index.html',
@@ -39,8 +40,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=79',
-  './app.js?v=108',
+  './styles.css?v=80',
+  './app.js?v=109',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

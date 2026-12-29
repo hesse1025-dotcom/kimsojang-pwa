@@ -10,7 +10,17 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.95';
+  var APP_VERSION = 'v0.1.96';
+  /* v0.1.96: 🔥 마감 전 조기 돌파! · 💰 오늘 마진 좋아요! — 돌고래 낮 시간(08:00~20:59 KST) 실시간 배지·축하 2종 + 축하 팝업 헤드라인 교체 + 미리보기 6종 순차 큐 (2026-12-29)
+     - 낮 시간대(08:00 <= KST hour < 21:00)만 활성 · 밤(21:00~07:59 KST)은 자동 발동·칩 표시 모두 조용히 생략.
+     - 🔥 마감 전 조기 돌파!(big · 폭죽 ON · 확인 눌러야 닫힘): 오늘 마감(돌고래 14시) 전 진행 중 누적 판매량(dolgorae.intradaySales.total)이 지난주 같은 요일 마감(date-7, 없으면 어제 마감 date-1)을 넘은 순간.
+       · detail 예: `12:40 기준 185.2드럼 · 지난주 화요일(181.6드럼) 추월!` · dedupe key YYYY-MM-DD:intraday-early-beat (하루 1회 자동 발동).
+     - 💰 오늘 마진 좋아요!(chip · 폭죽 OFF): 실시간 추정 순마진(dolgorae.liveMargin.weightedMarginPerL) >= 18.0원/L (마진 히스토리가 live.json 에 없어 절대 기준 — README v0.1.96 근거 참조).
+       · detail 예: `추정 평균 19.2원/L · 일 약 ○○○원` · 손익 PIN 잠금·간편 보기에서는 표시하지 않음(liveMarginAllowed).
+     - v0.1.95 확정 기준(어워드 5종 + 배지 3종 · 확인 버튼·Esc 로만 닫힘 · 설정 토글) 전부 그대로 유지 · gonjiam.html 은 버전·캐시버스터 3줄만.
+     - 축하 팝업 헤드라인 `사장님, 대박!` → `사장님, 축하해요!` (사용자 피드백: `오늘 대박!` 과 '대박' 중복).
+     - 설정 탭 `🎉 축하 효과 미리보기` → 빅 어워드 6종(역대 최고 · 이달 최고 · 지난달 돌파 · 3일 연속 · 오늘 대박 · 마감 전 조기 돌파)을 `미리보기 1/6` ~ `6/6` 태그로 하나씩 순차 표시 · `확인` 마다 다음 항목 + 새 컨페티 · `6/6` 확인·`Esc` 로 종료 · ksj_awards_seen_v1 미변경(preview:true).
+     - 캐시: APP_VERSION = 'v0.1.96', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.96', styles.css?v=80 · app.js?v=109 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.95: 🏆 판매 어워드 최종 확정 기준 적용 (2026-12-29)
      - 사용자 확정 기준: 폭죽 ON(빅 어워드) = 👑 역대 최고 신기록 · 🏆 이달 최고 신기록(초반 유예+쿨다운) · 🏆 지난달 기록 돌파! · 🔥 3일/5일 연속 돌파 · 🎉 오늘 대박!(신규)
        폭죽 OFF(현황 탭 배지 칩) = 📈 어제보다 상승 · 🔥 지난주 같은 요일 돌파 · 💪 기세 좋은 날(신규).
@@ -2038,8 +2048,8 @@
      · 0개 → null (호출부에서 7일 일평균 폴백) · 1~3개 → 가장 최근 1개 `전주 월 기준` · 4개 이상 → 최근 4개 평균 `4주 월 평균 기준`
      ※ 마감 일자(dailySalesHistory.date)는 영업일이 끝나는 날(14시/13시 마감일)이라 baseAt(직전 마감 시각) 다음 날이 그 영업일의 마감 일자다.
        (예: 12/27 14:03 마감 이후 → 12/28 월 영업일 → 전주 같은 요일 12/21 월. 14시 마감 직후엔 baseAt 12/28 14:0x → 12/29 화 영업일.) */
-  function intradayCloseDateKey(data) {
-    var now = new Date(Date.now() + 9 * 3600 * 1000);   // KST
+  function intradayCloseDateKey(data, nowMs) {
+    var now = new Date(((nowMs != null && isFinite(Number(nowMs))) ? Number(nowMs) : Date.now()) + 9 * 3600 * 1000);   // KST
     var y = now.getUTCFullYear();
     var m = /^(\d{1,2})\/(\d{1,2})/.exec(String((data && data.baseAt) || ''));
     if (m) {
@@ -2665,6 +2675,128 @@
     return { fire: true, fresh: fresh, seen: next, changed: true };
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.96: 낮 시간 실시간 배지·축하 2종 — 돌고래주유소 전용            */
+  /*   - 낮 시간대 08:00~20:59 KST 만 활성 · 밤 21:00~07:59 KST 자동 무음  */
+  /*   - 🔥 마감 전 조기 돌파!(big · 폭죽 ON · 하루 1회): 오늘 마감(14시)  */
+  /*     전 진행 중 누적 판매량이 지난주 같은 요일 마감(date-7, 없으면   */
+  /*     어제 마감 date-1)을 넘은 순간 · key YYYY-MM-DD:intraday-early-beat */
+  /*   - 💰 오늘 마진 좋아요!(chip · 폭죽 OFF): 실시간 추정 순마진        */
+  /*     (liveMargin.weightedMarginPerL) >= 18.0원/L                      */
+  /*     (live.json 에 마진 히스토리가 없어 절대 기준 · README v0.1.96 참조)*/
+  /* ------------------------------------------------------------------ */
+  var MARGIN_GOOD_MIN_PER_L = 18.0;
+
+  /* KST 시계(연·월·일·시·분) — nowMs 없으면 현재 시각 */
+  function awardKstClock(nowMs) {
+    var t = (nowMs != null && isFinite(Number(nowMs))) ? Number(nowMs) : Date.now();
+    var d = new Date(t + 9 * 3600 * 1000);
+    return {
+      y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(),
+      h: d.getUTCHours(), min: d.getUTCMinutes()
+    };
+  }
+  /* v0.1.96: 낮 시간대(08:00~20:59 KST) 활성 · 밤(21:00~07:59 KST) 무음 */
+  function awardsDaytimeKst(nowMs) {
+    var h = awardKstClock(nowMs).h;
+    return h >= 8 && h < 21;
+  }
+  function awardClockDateKey(nowMs) {
+    var c = awardKstClock(nowMs);
+    return c.y + '-' + pad2(c.m) + '-' + pad2(c.d);
+  }
+  function awardClockTimeLabel(nowMs) {
+    var c = awardKstClock(nowMs);
+    return pad2(c.h) + ':' + pad2(c.min);
+  }
+  /* '12/29 12:40' → '12:40' (없으면 현재 KST 시각) */
+  function awardAsOfTimeLabel(asOf, nowMs) {
+    var m = /(\d{1,2}):(\d{2})\s*$/.exec(String(asOf || ''));
+    if (m) return pad2(Number(m[1])) + ':' + m[2];
+    return awardClockTimeLabel(nowMs);
+  }
+
+  /* 🔥 마감 전 조기 돌파! — 순수 함수(돌고래 전용). 해당 없으면 null. */
+  function intradayEarlyBeatEvaluate(store, nowMs) {
+    if (!store || store.id !== 'dolgorae') return null;
+    if (!awardsDaytimeKst(nowMs)) return null;
+    var data = store.intradaySales;
+    if (!data || !data.baseAt) return null;
+    var total = Math.max(0, Number(data.total) || 0);
+    if (!(total > 0)) return null;
+    var closeKey = intradayCloseDateKey(data, nowMs);   // 진행 중 영업일의 마감 예정일(baseAt+1일)
+    /* 아직 오늘 마감이 끝나기 전(진행 중) = 이 집계의 마감 예정일이 오늘(KST) */
+    if (closeKey !== awardClockDateKey(nowMs)) return null;
+    var hist = (Array.isArray(store.salesHistory) ? store.salesHistory : []).filter(function (e) {
+      return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+    });
+    var byDate = {};
+    hist.forEach(function (e) { byDate[String(e.date)] = e; });
+    var cmpDate = awardDateShift(closeKey, -7);
+    var cmpSrc = 'lastweek';
+    var cmp = byDate[cmpDate];
+    if (!cmp || !(salesEntryVal(cmp, 'total') > 0)) {
+      cmpDate = awardDateShift(closeKey, -1);
+      cmpSrc = 'yesterday';
+      cmp = byDate[cmpDate];
+      if (!cmp || !(salesEntryVal(cmp, 'total') > 0)) return null;
+    }
+    var cmpTotal = salesEntryVal(cmp, 'total');
+    if (!(total > cmpTotal)) return null;
+    var cmpDp = salesDateParts(cmpDate);
+    var cmpLabel = (cmpSrc === 'lastweek') ? ('지난주 ' + cmpDp.wd + '요일') : '어제 마감';
+    return {
+      id: 'intraday-early-beat', tier: 'big', icon: '🔥',
+      label: '마감 전 조기 돌파!',
+      detail: awardAsOfTimeLabel(data.asOf, nowMs) + ' 기준 ' + fmt1(toDrums(total)) + '드럼 · ' +
+        cmpLabel + '(' + fmt1(toDrums(cmpTotal)) + '드럼) 추월!',
+      key: closeKey + ':intraday-early-beat',
+      value: total - cmpTotal,
+      dayKey: closeKey
+    };
+  }
+
+  /* 💰 오늘 마진 좋아요! — 순수 함수(돌고래 전용 · 폭죽 OFF 배지 칩).
+     live.json 에 마진 히스토리가 없어 절대 기준: weightedMarginPerL >= 18.0원/L. */
+  function marginGoodEvaluate(store, nowMs) {
+    if (!store || store.id !== 'dolgorae') return null;
+    if (!awardsDaytimeKst(nowMs)) return null;
+    var lm = store.liveMargin;
+    if (!lm || lm.weightedMarginPerL == null) return null;
+    var w = Number(lm.weightedMarginPerL);
+    if (!isFinite(w) || !(w >= MARGIN_GOOD_MIN_PER_L - 1e-9)) return null;
+    var detail = '추정 평균 ' + fmt1(w) + '원/L';
+    if (lm.dailyEstProfit != null && isFinite(Number(lm.dailyEstProfit))) {
+      var day = Number(lm.dailyEstProfit);
+      detail += ' · 일 약 ' + (day < 0 ? '−' : '') + fmt(Math.abs(day)) + '원';
+    }
+    return {
+      id: 'margin-good', tier: 'chip', icon: '💰',
+      label: '오늘 마진 좋아요!', detail: detail,
+      key: 'margin-good', value: w
+    };
+  }
+
+  /* 낮 시간 실시간 배지 묶음(돌고래 전용 · renderAwards 에서 사용).
+     margin 은 손익 PIN 잠금·간편 보기·곤지암에서는 노출하지 않는다(liveMarginAllowed). */
+  function liveAwardsEvaluate(store, nowMs) {
+    var out = { awards: [], liveDayKey: '' };
+    if (!store || store.id !== 'dolgorae') return out;
+    if (!awardsDaytimeKst(nowMs)) return out;
+    var eb = intradayEarlyBeatEvaluate(store, nowMs);
+    if (eb) { out.awards.push(eb); out.liveDayKey = eb.dayKey; }
+    var allowMargin = false;
+    try { allowMargin = (typeof liveMarginAllowed === 'function') && liveMarginAllowed(); } catch (err) { allowMargin = false; }
+    if (allowMargin) {
+      var mg = marginGoodEvaluate(store, nowMs);
+      if (mg) {
+        out.awards.push(mg);
+        if (!out.liveDayKey) out.liveDayKey = awardClockDateKey(nowMs);
+      }
+    }
+    return out;
+  }
+
   function awardChipHtml(a) {
     return '<div class="award-chip ' + (a.tier === 'big' ? 'is-big' : 'is-small') + '" data-award="' + esc(a.id) + '">' +
       '<span class="award-chip-icon" aria-hidden="true">' + esc(a.icon || '🏆') + '</span>' +
@@ -2675,7 +2807,7 @@
     '</div>';
   }
 
-  function renderAwards(store) {
+  function renderAwards(store, opts) {
     var card = $('awardCard');
     if (!card) return;   // gonjiam.html — 영역 자체가 없다 (곤지암 미노출)
     if (isGonjiamMode() || currentStationId() !== 'dolgorae' || !store || store.id !== 'dolgorae') {
@@ -2683,25 +2815,34 @@
       return;
     }
     var res = salesAwardsEvaluate(store.salesHistory, store.monthlyPnL);
+    var liveRes = liveAwardsEvaluate(store, Date.now());   // v0.1.96: 낮 시간대 실시간 배지 2종
+    var allAwards = (res.awards || []).concat(liveRes.awards || []);
     var latest = res.latest;
-    if (!latest || !res.awards.length) {
+    if (!latest && !allAwards.length) {
+      card.hidden = true;
+      $('awardList').innerHTML = '';
+      return;
+    }
+    if (!allAwards.length) {
       card.hidden = true;
       $('awardList').innerHTML = '';
       return;
     }
     card.hidden = false;
-    var dp = salesDateParts(latest.date);
-    $('awardDate').textContent = dp.md + (dp.wd ? ' (' + dp.wd + ')' : '') + ' 마감';
-    var bigs = res.awards.filter(function (a) { return a.tier === 'big'; });
-    var chips = res.awards.filter(function (a) { return a.tier !== 'big'; });
+    var headDate = liveRes.liveDayKey || (latest ? latest.date : '');
+    var dp = salesDateParts(headDate);
+    $('awardDate').textContent = dp.md + (dp.wd ? ' (' + dp.wd + ')' : '') + (liveRes.liveDayKey ? ' 진행 중' : ' 마감');
+    var bigs = allAwards.filter(function (a) { return a.tier === 'big'; });
+    var chips = allAwards.filter(function (a) { return a.tier !== 'big'; });
     $('awardList').innerHTML =
       (bigs.length ? '<div class="award-bigs">' + bigs.map(awardChipHtml).join('') + '</div>' : '') +
       (chips.length ? '<div class="award-chips">' + chips.map(awardChipHtml).join('') + '</div>' : '');
 
     /* 자동 발동은 실시간 동기화가 한 번 끝난 뒤(liveSync.at) 최신 기록으로만 판정한다 —
-       시작 직후 저장돼 있던 어제 기록으로 먼저 울려 숫자가 묵은 값으로 보이는 것을 막는다. */
-    if (liveSync && liveSync.at != null) {
-      var dec = awardsAutoDecision(res, awardsEnabledRead(), awardsSeenRead());
+       시작 직후 저장돼 있던 어제 기록으로 먼저 울려 숫자가 묵은 값으로 보이는 것을 막는다.
+       opts.noAuto: 손익 PIN 해제/잠금 때 카드만 다시 그릴 때(중복 발동 방지). */
+    if (liveSync && liveSync.at != null && !(opts && opts.noAuto)) {
+      var dec = awardsAutoDecision({ awards: allAwards }, awardsEnabledRead(), awardsSeenRead());
       if (dec.changed) awardsSeenWrite(dec.seen);
       if (dec.fire) showAwardCelebration(dec.fresh, { preview: false });
     }
@@ -2840,6 +2981,7 @@
     }).join('');
   }
   function awardClose() {
+    awardPreviewStop();   // v0.1.96: 미리보기 순차 큐도 함께 종료
     awardFxStop();
     var ov = $('awardCelebrate');
     if (ov) ov.hidden = true;
@@ -2851,11 +2993,14 @@
     var list = (Array.isArray(awards) ? awards : []).filter(function (a) { return a && a.label; });
     if (!list.length) return false;
     var title = $('awardCelebrateTitle');
-    if (title) title.textContent = '사장님, 대박!';
+    if (title) title.textContent = '사장님, 축하해요!';
     var host = $('awardBubbleList');
     if (host) host.innerHTML = awardCheerItemsHtml(list);
     var tag = $('awardPreviewTag');
-    if (tag) tag.hidden = !opts.preview;
+    if (tag) {
+      tag.hidden = !opts.preview;
+      tag.textContent = opts.preview ? (opts.previewLabel || '미리보기') : '미리보기';
+    }
     ov.hidden = false;
     awardFxStart();   // v0.1.94: 폭죽만 자연 종료 · 오버레이는 확인 버튼(·Esc)을 누를 때까지 유지
     return true;
@@ -2871,14 +3016,35 @@
     var st = $('awardsToggleState');
     if (st) st.textContent = on ? '새 기록을 세우면 폭죽으로 축하해요' : '축하 효과가 꺼져 있어요';
   }
+  /* v0.1.96: 🎉 축하 효과 미리보기 — 빅 어워드 6종을 확인 버튼으로 하나씩 순차 표시.
+     preview: true → ksj_awards_seen_v1 절대 건드리지 않음 · Esc 로 즉시 종료. */
+  var AWARD_PREVIEW_ITEMS = [
+    { icon: '👑', label: '역대 최고 신기록', detail: '255.4드럼 (51,077 L) · 역대 최고!' },
+    { icon: '🏆', label: '이달 최고 신기록', detail: '215.0드럼 (43,000 L) · 이전 최고 대비 +6.4%' },
+    { icon: '🏆', label: '지난달 기록 돌파!', detail: '12월 누적 ○○○ L · 101.6%' },
+    { icon: '🔥', label: '3일 연속 돌파', detail: '지난주 같은 요일보다 3일 연속 상승' },
+    { icon: '🎉', label: '오늘 대박!', detail: '평소 170.0드럼 대비 +23.5%' },
+    { icon: '🔥', label: '마감 전 조기 돌파!', detail: '12:40 기준 185.2드럼 · 지난주 화요일(181.6드럼) 추월!' }
+  ];
+  var awardPreview = { active: false, idx: 0 };
+  function awardPreviewStop() { awardPreview.active = false; awardPreview.idx = 0; }
+  function awardPreviewShow(idx) {
+    var item = AWARD_PREVIEW_ITEMS[idx];
+    if (!item) return false;
+    awardPreview.active = true;
+    awardPreview.idx = idx;
+    return showAwardCelebration([item], { preview: true, previewLabel: '미리보기 ' + (idx + 1) + '/' + AWARD_PREVIEW_ITEMS.length });
+  }
+  function awardPreviewNext() {
+    if (!awardPreview.active) return false;
+    var next = awardPreview.idx + 1;
+    if (next >= AWARD_PREVIEW_ITEMS.length) { awardClose(); return false; }
+    return awardPreviewShow(next);
+  }
   function awardsPreview() {
     if (isGonjiamMode() || currentStationId() !== 'dolgorae') return;
-    var store = activeStore();
-    var res = salesAwardsEvaluate(store && store.salesHistory, store && store.monthlyPnL);
-    var picks = (res.awards || []).filter(function (a) { return a.tier === 'big'; });
-    if (!picks.length) picks = res.awards || [];
-    if (!picks.length) picks = [{ icon: '🎉', label: '판매 신기록 축하', detail: '새 기록을 세우면 이렇게 축하해요' }];
-    showAwardCelebration(picks.slice(0, 2), { preview: true });   // preview — ksj_awards_seen_v1 에 저장하지 않는다
+    if (!$('awardCelebrate')) return;
+    awardPreviewShow(0);
   }
   function initAwards() {
     var chk = $('awardsToggle');
@@ -2891,9 +3057,13 @@
     }
     var pv = $('awardsPreviewBtn');
     if (pv) pv.addEventListener('click', awardsPreview);
-    /* v0.1.94: 배경(오버레이 빈 공간) 클릭으로는 닫지 않는다 — 확인 버튼·Esc 로만 닫힘 */
+    /* v0.1.94: 배경(오버레이 빈 공간) 클릭으로는 닫지 않는다 — 확인 버튼·Esc 로만 닫힘
+       v0.1.96: 미리보기 순차 큐에서는 확인 버튼 = 다음 항목(6/6 에서는 닫힘). Esc 는 언제나 즉시 종료. */
     var closeBtn = $('awardCloseBtn');
-    if (closeBtn) closeBtn.addEventListener('click', function () { awardClose(); });
+    if (closeBtn) closeBtn.addEventListener('click', function () {
+      if (awardPreview.active) { awardPreviewNext(); return; }
+      awardClose();
+    });
     document.addEventListener('keydown', function (e) {
       if ((e.key === 'Escape' || e.key === 'Esc') && awardCelebrationVisible()) awardClose();
     });
@@ -6369,6 +6539,8 @@
     var section = $('tab-profit');
     var gate = $('pnlPinGate');
     renderLiveMargin();   // v0.1.70: PIN 잠금 ↔ 해제에 따라 현황 탭의 💰 실시간 추정 마진 카드도 함께 숨김/표시
+    /* v0.1.96: 💰 오늘 마진 좋아요! 칩도 같은 잠금 상태를 따르므로 카드만 다시 그린다(자동 발동 없음) */
+    if (typeof activeStore === 'function' && $('awardCard')) renderAwards(activeStore(), { noAuto: true });
     if (!section || !gate) return;
     var locked = !pnlPinUnlocked;
     section.classList.toggle('pnl-locked', locked);
