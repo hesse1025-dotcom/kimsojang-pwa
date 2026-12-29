@@ -26,6 +26,7 @@
    캐시 v0.1.90 (2026-12-29 돌고래주유소 실시간 CCTV 전용 탭 — 대표님 화면 하단 4번째 탭 `업무지시` → `CCTV` 교체(현황|주문·입금|손익·지출|CCTV|설정) · 탭을 누를 때만 iframe 생성 · 다른 탭으로 옮기면 제거 · 설정 탭 `📹 CCTV 주소 설정`(localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소) · gonjiam.html 은 `업무지시` 탭 그대로 · styles.css?v=74 · app.js?v=103)
    캐시 v0.1.91 (2026-12-29 CCTV 자동 주소 연동 — Worker v20 GET /api/cctv/url?station=dolgorae 를 CCTV 탭 활성화 · 새로고침 · 설정 탭 진입 시 비동기 조회(fetch cache:'no-store') · 우선순위: 직접 입력(ksj_cctv_url_dolgorae) > 자동 연동(streamUrl) > 기본값 trycloudflare 폴백 · 설정 카드 `자동 연동` 버튼으로 수동 저장 지우고 즉시 복귀 · 모드 뱃지(자동 연동 중/직접 입력) · 현재 적용 주소 표시 · gonjiam.html 미노출 · styles.css?v=75 · app.js?v=104)
    캐시 v0.1.92 (2026-12-29 돌고래주유소 CCTV 탭·설정 카드·JS/CSS 일괄 제거 → 하단 4탭 현황 | 주문·입금 | 손익·지출 | 설정 · #tab-cctv/#cctvSettingsCard/.cctv-* 삭제 · /api/cctv/url 호출 0건 · gonjiam.html 5탭(업무지시 포함) 그대로 · styles.css?v=76 · app.js?v=105)
+   캐시 v0.1.100 (2026-12-29 돌고래주유소 판매 어워드 축하 팝업 — 🎉 오늘 대박! hero 를 오늘 판매 드럼 수(210.0 드럼 · 에메랄드)로 · sub `평소 170.0드럼 대비 +23.5%` · 🏆 지난달 기록 돌파! sub 에 누적 드럼 수 병기 `12월 누적 4,750드럼 (○○○ L)` · styles.css?v=84(내용 무수정) · app.js?v=113)
    캐시 v0.1.99 (2026-12-29 돌고래주유소 어워드 축하 팝업 — 각 어워드 주인공 숫자 hero(32px · 골드/에메랄드) 대왕 강조 · label(작은 제목)·hero·sub(보조 한 줄) 3단 구조 · 중복 문구 `역대 최고!` 제거 · 미리보기 6종과 실제 판정 객체 동일 구조 · styles.css?v=83 · app.js?v=112)
    캐시 v0.1.98 (2026-12-29 돌고래주유소 `🌍 국제유가 · 가격 신호` 카드에서 `총점 0점` 뱃지가 포함된 점수 행(`#msScoreRow` · `.ms-score-row`) 전체 제거(hidden) — 헤더+신호 뱃지+4칸 시세+핵심 요약 3줄만 · 같은 v0.1.98 돌고래 `금일 판매량` 카드 — 우측 목표 % 박스(`#intradayAvg`)는 계속 숨김, 초록 진행 바(`#intradayBar`)만 다시 표시(라벨 없는 게이지 바) · 곤지암(gonjiam.html·곤지암 업장)은 기존 그대로 · styles.css?v=82 · app.js?v=111)
    캐시 v0.1.97 (2026-12-29 돌고래주유소 `금일 판매량` 카드 우측 목표 % 비교 박스(목표 XXX.X 드럼 / XX.X% / 전주 ○ 기준)·목표 % 진행 바 제거 — 판매량 숫자 아래 유종별 4칸이 바로 이어짐 · index.html/store.id==='dolgorae' 에서만 숨김(hidden) · 같은 v0.1.97 돌고래 `일일 판매량 추이` 히어로 라벨 `최근 일일 판매량 · 전체` 문구 제거(전체는 `12/29 (화)`만 · 유종 필터는 `경유 · 12/29 (화)`) · 기간 줄 `12/28 14:03 → 12/29 14:03` 제거 · 같은 v0.1.97 돌고래 `🌍 국제유가 · 가격 신호` 카드 다이어트(부제 `시범 표시 · 1/9 주평 전환 대비` · 세부 점수 줄 `유가 −1 · 환율 +1 · 지정학 +2 · 수급 −1 · 국내 −1` · 초록 뱃지 `목표 재고 2.5~3.0일분` · 맨 아래 안내문 `업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동` 제거 → 헤더+신호 뱃지+4칸+`총점 X점` 뱃지+요약 불릿 3줄만) · 곤지암(gonjiam.html·곤지암 업장)은 기존 그대로 · styles.css?v=81 · app.js?v=110)
@@ -35,7 +36,7 @@
    캐시 v0.1.93 (2026-12-29 돌고래주유소 판매 어워드·축하 효과 — 일일 판매량 기반 어워드(현황 #awardCard) · Canvas 컨페티 + 김소장 말풍선(#awardCelebrate) · localStorage ksj_awards_seen_v1 1회 발동 · 설정 ON/OFF(#awardsToggle·ksj_awards_enabled_v1) + 미리보기(#awardsPreviewBtn) · gonjiam.html 5탭 그대로 · styles.css?v=77 · app.js?v=106) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.99';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.100';
 var APP_SHELL = [
   './',
   './index.html',
@@ -43,8 +44,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=83',
-  './app.js?v=112',
+  './styles.css?v=84',
+  './app.js?v=113',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',

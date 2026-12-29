@@ -110,6 +110,21 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.100 업데이트 (2026-12-29) — 🎉 오늘 대박! 드럼 수 강조 + 🏆 지난달 기록 돌파! 누적 드럼 병기
+
+- **사용자 지시**: `"이건 퍼센트만 나오자나"` (첨부 `IMG_6625` — `미리보기 5/6 · 오늘 대박! / +23.5% / 평소 170.0드럼 대비`) → 축하 팝업(`#awardCelebrate`) `🎉 오늘 대박!` 의 주인공 숫자(`hero`)가 퍼센트뿐이라 정작 **오늘 판매 드럼 수**가 빠져 있던 점을 바로잡고, `🏆 지난달 기록 돌파!` 보조 문구에도 누적 드럼 수를 병기.
+- **🎉 오늘 대박!** (실제 `salesAwardsEvaluate()` · 미리보기 5/6 둘 다):
+  - **hero**: 오늘 판매 드럼 수 **`210.0 드럼`** (실제 `curDrums + ' 드럼'` · 에메랄드 `tone: 'emerald'` 유지 · `170.0 × 1.235 = 209.95 ≈ 210.0 드럼`)
+  - **sub**: `평소 170.0드럼 대비 +23.5%` (실제 `'평소 ' + fmt1(toDrums(usual.avg)) + '드럼 대비 +' + usualPct.toFixed(1) + '%'`)
+- **🏆 지난달 기록 돌파!** (실제 `salesAwardsEvaluate()` · 미리보기 3/6 둘 다):
+  - **hero**: **`101.6%`** 유지
+  - **sub**: `12월 누적 4,750드럼 (○○○ L)` (실제 `awardMonthNum(curMonth) + '월 누적 ' + awardDrumCountText(monthSum) + '드럼 (' + fmt(monthSum) + ' L)'` · `awardDrumCountText()` = 누적 L ÷ 200 · 정수면 소수 없이 천 단위 콤마 / 아니면 소수 1자리)
+- **유지**: 다른 4종(`👑 역대 최고 신기록` `255.4 드럼` / `51,077 L` · `🏆 이달 최고 신기록` `215.0 드럼` / `이전 최고 대비 +6.4%` · `🔥 3일 연속 돌파` `3일 연속` / `지난주 같은 요일 대비 상승` · `🔥 마감 전 조기 돌파!` `185.2 드럼` / `12:40 기준 · 지난주 화요일(181.6드럼) 추월`)과 v0.1.99까지 확정한 UI·동작·현황 카드 `detail` 문자열 무변경. `gonjiam.html` 은 버전·캐시버스터 3줄만.
+- **실배포 검증 (PLACEHOLDER_TIME KST · https://hesse1025-dotcom.github.io/kimsojang-pwa/ · 390×844 iframe · 실배포 v0.1.100)**: PLACEHOLDER_VERIFY
+- **스크린샷**: `downloads/kimsojang_v01100_preview_5of6_dark.png` (🎉 오늘 대박! — 210.0 드럼 · 다크 모드) PLACEHOLDER_SHOTS
+- **테스트**: 갱신 `work/kimsojang-pwa-v0199-tests/test_award_hero_emphasis.py` PLACEHOLDER_TESTCOUNT. v0.1.99 스위트(v0192·v0193·v0194·v0195·v0196·v0197·v0198·v0199) 버전·기대값 갱신 + 기존 스위트(v0181·v0183~v0189) 전부 PASS.
+- **변경 파일**: `app.js`(v0.1.100 · `daily-big-20` hero/sub · `prev-month-100` sub · `awardDrumCountText` · `AWARD_PREVIEW_ITEMS` 3·5번) · `index.html`(v0.1.100 · `styles.css?v=84` · `app.js?v=113`) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.100'` · APP_SHELL `?v=84` · `?v=113` · 캐시 이력) · `gonjiam.html`(버전·캐시버스터 3줄만) · `README.md`. `styles.css` 내용 무수정(쿼리 버전만 `?v=84`) · `data/live.json` · Worker · `scheduled-actions/` 무수정.
+
 ### v0.1.99 업데이트 (2026-12-29) — 🎉 어워드 축하 팝업 주인공 숫자 `hero` 대왕 강조 + 중복 문구 제거
 
 - **사용자 지시**: `"역대 최고 신기록 이거는 255 드럼이 중요한 건데 그게 좀 강조가 되야지"`(첨부 `IMG_6624`) · `"강조가 되는 숫자가 있다면 그걸 강조 해야지"` → 축하 팝업(`#awardCelebrate`)의 각 어워드 항목을 **label(위쪽 작은 제목) · hero(주인공 큰 숫자 32px) · sub(아래 보조 한 줄)** 3단 구조로 개편.
