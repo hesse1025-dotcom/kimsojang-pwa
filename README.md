@@ -110,6 +110,24 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.101 업데이트 (2026-12-29) — 🏆 판매 어워드 · 🎉 폭죽 축하 팝업 · 낮 시간 배지 돌고래·곤지암 양 지점 정식 오픈
+
+- **사용자 지시**: `"그래 이제 테스트는 된 거 같애 인제 돌고래 랑 곤지암에 둘 다 정식으로 붙여서 돌려봐"` → 돌고래에서 시범 검증을 마친 판매 어워드·폭죽 축하 팝업·낮 시간 배지를 **돌고래(`index.html`)와 곤지암(`gonjiam.html` 및 `index.html` 지점 전환 곤지암) 양 지점에 정식 적용**.
+- **곤지암(`gonjiam.html`)에 어워드 DOM 3종 추가** (기존 5탭 `현황 · 주문·입금 · 손익·지출 · 업무지시 · 설정` · 큰 글씨 모드 · `⛽ 금일 판매량` 박스/진행 바 · `일일 판매량 추이` · `🌍 국제유가` 표시는 그대로):
+  - 현황 탭 `일일 판매량 추이` 아래 `#awardCard` (`🏆 판매 어워드` · `#awardDate` · `#awardList`, `index.html` 과 같은 구조 · `dolgorae-only` 없음).
+  - 설정 탭 `#awardsSettingCard` (`🏆 판매 축하 알림·효과` ON/OFF 스위치 `#awardsToggle` + `🎉 축하 효과 미리보기` 버튼 `#awardsPreviewBtn`, 푸시 알림 아래 · 화면·앱 정보 위).
+  - 본문 밖 `#awardCelebrate` 오버레이 (`사장님, 축하해요!` · `#awardBubbleList` · `확인` 버튼 · Canvas 컨페티 · 김소장 말풍선).
+  - `styles.css`: 곤지암 큰 글씨 모드(`html.font-large`)에서 어워드 카드·팝업도 함께 커지도록 보정(15~17px / hero 36px / 확인 버튼 48px).
+- **양 지점 독립 판정**: `intradayEarlyBeatEvaluate()` · `marginGoodEvaluate()` · `liveAwardsEvaluate()` · `renderAwards()` · `awardsPreview()` 의 돌고래 전용 가드 제거 → `store.id` 가 `dolgorae` / `gonjiam` 이면 각 지점의 `salesHistory` · `monthlyPnL` · `intradaySales` 로 판정한다(비교 자료가 없으면 조용히 생략 · 가짜/더미 숫자 없음). `index.html` 의 `#awardCard` · `#awardsSettingCard` 는 `.dolgorae-only` 를 떼어 지점 전환에서도 현재 지점 기준으로 보이며, `#liveMarginCard` 는 돌고래 전용 그대로.
+- **중복 방지 key 지점 분리**: `ksj_awards_seen_v1` key 에 지점 ID prefix — `dolgorae:2026-12-29:daily-big-20` · `gonjiam:2026-12-29:daily-big-20` · `gonjiam:2026-12:prev-month-100` (`awardScopedKey()`). 한 기기에서 돌고래·곤지암을 오가도 서로 폭죽을 막지 않으며, 돌고래는 예전 prefix 없는 key(`2026-12-29:monthly-high`)도 fallback 으로 확인해 업데이트 직후 중복 폭죽 0건.
+- **권한 가드 유지**: `💰 오늘 마진 좋아요!` 배지는 **`liveMarginAllowed()` 가 true 일 때만**(돌고래 · 대표 화면 · PIN 해제). `?mode=ops`(아버님·주시현님 곤지암) · `?mode=s`(안소현님) · `gonjiam.html` · 지점 전환 곤지암 · PIN 잠금에서는 마진/수익 배지를 절대 노출하지 않으며 `gonjiam.html` 에는 마진 카드 자체가 없다.
+- **실데이터(`data/live.json` · 2026-12-29 22:2x KST 기준) 결과**:
+  - **돌고래주유소**: 판매 어워드 0건 → 현황 `#awardCard` 숨김 · 폭죽 없음 · 낮 시간 배지 없음(밤).
+  - **곤지암셀프**: 3건 — `🏆 이달 최고 신기록` big(**`66.5 드럼`** / `이전 최고 대비 +13.4%`) · `👑 역대 최고 신기록` big(**`66.5 드럼`** / `13,293 L`) · `📈 어제보다 +7.9 드럼` chip. 첫 진입 시 빅 어워드 2종이 폭죽 팝업(`사장님, 축하해요!`)으로 1회 발동하고 `gonjiam:2026-12-29:monthly-high` · `gonjiam:2026-12-29:alltime-high` 로 기록된다. 결과는 곤지암 `dailySalesHistory` 최근 `12/29 13,293 L` > `12/28 11,723 L`(이전 최고) 기준.
+- **검증 · 배포**: 신규 `work/kimsojang-pwa-v01101-tests/test_both_stations_awards.py` — 양 지점 판정 · 6종 미리보기 큐 · dedupe 지점 분리 · 곤지암 `?mode=ops` 마진 배지 절대 미노출 · 곤지암 5탭·큰 글씨 무영향 검증. 실배포 `https://hesse1025-dotcom.github.io/kimsojang-pwa/` (390×844 iframe) — `gonjiam.html` 라이트 모드 `🎉 축하 효과 미리보기` `미리보기 1/6`(👑 역대 최고 신기록 `255.4 드럼` / `51,077 L`) · 설정 탭 `🏆 판매 축하 알림·효과` 토글 + 미리보기 버튼 · `gonjiam.html?mode=ops` 마진 배지 없음 · 곤지암 빈 화면 5탭·큰 글씨 유지 확인.
+- **스크린샷**: `downloads/kimsojang_v01101_gonjiam_preview_1of6.png` (`gonjiam.html` 라이트 모드 미리보기 1/6 폭죽 팝업) · `downloads/kimsojang_v01101_gonjiam_settings.png` (`gonjiam.html` 설정 탭 판매 축하 알림·효과 토글 + 미리보기 버튼) (모두 390×844).
+- **변경 파일**: `app.js`(v0.1.101 · `isAwardStationId` · `awardScopedKey` · `awardStationOf` · `awardsAutoDecision` stationId prefix · 양 지점 가드 제거 · `awardsPreview` 공통) · `gonjiam.html`(v0.1.101 · 어워드 DOM 3종 · `styles.css?v=85` · `app.js?v=114`) · `index.html`(v0.1.101 · 어워드 카드 `dolgorae-only` 제거 · `styles.css?v=85` · `app.js?v=114`) · `styles.css`(큰 글씨 어워드 보정) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.101'` · APP_SHELL `?v=85` · `?v=114` · 캐시 이력) · `README.md`. `data/live.json` · Worker · `scheduled-actions/` 무수정.
+
 ### v0.1.100 업데이트 (2026-12-29) — 🎉 오늘 대박! 드럼 수 강조 + 🏆 지난달 기록 돌파! 누적 드럼 병기
 
 - **사용자 지시**: `"이건 퍼센트만 나오자나"` (첨부 `IMG_6625` — `미리보기 5/6 · 오늘 대박! / +23.5% / 평소 170.0드럼 대비`) → 축하 팝업(`#awardCelebrate`) `🎉 오늘 대박!` 의 주인공 숫자(`hero`)가 퍼센트뿐이라 정작 **오늘 판매 드럼 수**가 빠져 있던 점을 바로잡고, `🏆 지난달 기록 돌파!` 보조 문구에도 누적 드럼 수를 병기.

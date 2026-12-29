@@ -2983,7 +2983,8 @@ html.font-large .pa-info-line { font-size: 13.5px; }
 :root[data-theme="dark"] .switch::after { background: #f8fafc; }
 
 /* ==========================================================================
-   v0.1.93: 🏆 판매 어워드 카드 · 🎉 축하(컨페티) 오버레이 — 돌고래주유소 전용
+   v0.1.93~101: 🏆 판매 어워드 카드 · 🎉 축하(컨페티) 오버레이 — 돌고래주유소 · 곤지암셀프
+   - v0.1.101: 양 지점 정식 오픈 · 곤지암 큰 글씨 모드(font-large) 보정 추가
    - 현황 탭 #awardCard: 일상 달성(chip) + 빅 어워드(big · 트로피) 배지
    - #awardCelebrate: 순수 Canvas 컨페티 + 김소장 말풍선 (라이트/다크 공통, v0.1.94 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음)
    ========================================================================== */
@@ -3122,6 +3123,17 @@ html.font-large .pa-info-line { font-size: 13.5px; }
   60% { opacity: 1; transform: scale(1.04) translateY(-2px); }
   100% { opacity: 1; transform: none; }
 }
+
+/* v0.1.101: 곤지암 큰 글씨 모드 — 어워드 카드·축하 팝업도 함께 키운다 */
+html.font-large .award-chip-label { font-size: 17px; }
+html.font-large .award-chip-detail { font-size: 14px; }
+html.font-large .award-chip.is-small .award-chip-label { font-size: 14.5px; }
+html.font-large .award-chip.is-small .award-chip-detail { font-size: 13px; }
+html.font-large .award-bubble-title { font-size: 24px; }
+html.font-large .award-cheer-label { font-size: 15px; }
+html.font-large .award-cheer-hero { font-size: 36px; }
+html.font-large .award-cheer-sub { font-size: 14px; }
+html.font-large .award-close-btn { font-size: 17px; min-height: 48px; }
 
 /* 다크 테마 보정 */
 :root[data-theme="dark"] .award-card { border-color: rgba(250, 204, 21, .35); }

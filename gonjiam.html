@@ -77,7 +77,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=84">
+  <link rel="stylesheet" href="styles.css?v=85">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -202,6 +202,17 @@
             <strong>아직 일일 판매량 기록이 없어요</strong>
             <p id="salesEmptyNote">13시 재고 실측이 쌓이면 여기에 표시돼요.</p>
           </div>
+        </div>
+
+        <!-- v0.1.101: 🏆 판매 어워드 (돌고래·곤지암 양 지점 공통 · 곤지암 일일 판매량 기록 기반) -->
+        <div class="card award-card" id="awardCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">🏆 판매 어워드</h2>
+            </div>
+            <span class="quiet award-date" id="awardDate">—</span>
+          </div>
+          <div class="award-list" id="awardList"></div>
         </div>
 
         <div class="card">
@@ -598,10 +609,22 @@
           </div>
         </div>
 
+        <!-- v0.1.101: 🏆 판매 축하 알림·효과 (돌고래·곤지암 양 지점 공통) -->
+        <div class="card" id="awardsSettingCard">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">🏆 판매 축하 알림·효과</h2>
+              <p class="quiet" id="awardsToggleState">새 기록을 세우면 폭죽으로 축하해요</p>
+            </div>
+            <input class="switch" type="checkbox" id="awardsToggle" role="switch" aria-checked="true" aria-label="판매 축하 알림·효과" checked>
+          </div>
+          <button class="btn btn-secondary btn-block" type="button" id="awardsPreviewBtn">🎉 축하 효과 미리보기</button>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.100</span>
+            <span class="quiet" id="appVersion">v0.1.101</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -930,9 +953,26 @@
     </div>
   </div>
 
+  <!-- v0.1.101: 🎉 판매 어워드 축하 오버레이 (돌고래·곤지암 공통 · 컨페티 + 김소장 말풍선 · 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음) -->
+  <div class="award-celebrate" id="awardCelebrate" role="dialog" aria-modal="true" aria-labelledby="awardCelebrateTitle" hidden>
+    <canvas class="award-canvas" id="awardCanvas" aria-hidden="true"></canvas>
+    <div class="award-bubble" id="awardBubble">
+      <img class="award-avatar" src="icons/header-avatar.png" alt="김소장">
+      <div class="award-bubble-body">
+        <div class="award-bubble-top">
+          <span class="award-bubble-name">김소장</span>
+          <span class="award-preview-tag" id="awardPreviewTag" hidden>미리보기</span>
+        </div>
+        <p class="award-bubble-title" id="awardCelebrateTitle">사장님, 축하해요!</p>
+        <div class="award-bubble-list" id="awardBubbleList"></div>
+        <button class="award-close-btn" type="button" id="awardCloseBtn">확인</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=113" defer></script>
+  <script src="app.js?v=114" defer></script>
 </body>
 </html>

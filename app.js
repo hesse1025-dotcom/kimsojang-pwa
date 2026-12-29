@@ -10,7 +10,14 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.100';
+  var APP_VERSION = 'v0.1.101';
+  /* v0.1.101: 🏆 판매 어워드 · 🎉 폭죽 축하 팝업 · 낮 시간 배지 — 돌고래주유소 + 곤지암셀프 양 지점 정식 오픈 (2026-12-29 · 사용자 지시 `"그래 이제 테스트는 된 거 같애 인제 돌고래 랑 곤지암에 둘 다 정식으로 붙여서 돌려봐"`)
+     - 곤지암(gonjiam.html)에도 어워드 DOM 추가: 현황 탭 `#awardCard`(일일 판매량 추이 아래) · 설정 탭 `#awardsSettingCard`(판매 축하 알림·효과 토글 + 미리보기 버튼) · `#awardCelebrate`(사장님, 축하해요! · 확인 · Canvas 컨페티). 곤지암 기존 5탭·큰 글씨 모드·금일 판매량·일일 판매량 추이·국제유가 그대로.
+     - 양 지점 독립 판정: `intradayEarlyBeatEvaluate()` · `marginGoodEvaluate()` · `liveAwardsEvaluate()` · `renderAwards()` · `awardsPreview()` 의 돌고래 전용 가드 제거 → `store.id` 가 `dolgorae` / `gonjiam` 이면 각자의 `salesHistory`·`monthlyPnL`·`intradaySales` 로 판정(자료가 없으면 조용히 생략 · 가짜/더미 숫자 없음).
+     - 중복 방지 key 지점 분리: `ksj_awards_seen_v1` key 에 지점 ID prefix — `dolgorae:2026-12-29:daily-big-20` · `gonjiam:2026-12-29:daily-big-20`(awardScopedKey). 돌고래는 예전 prefix 없는 key 도 fallback 으로 확인해 중복 폭죽 0건.
+     - 권한 가드 유지: 💰 오늘 마진 좋아요! 배지는 `liveMarginAllowed()` 가 true 일 때만(돌고래 · PIN 해제 · 대표 화면). `?mode=ops`(아버님·주시현님) · `?mode=s` · `gonjiam.html` · 지점 전환 곤지암 · PIN 잠금에서는 절대 노출하지 않는다.
+     - index.html: 돌고래 ↔ 곤지암 지점 전환에서도 `#awardCard`·`#awardsSettingCard` 가 그 지점 기준으로 보이도록 `.dolgorae-only` 제거(마진 카드는 그대로 돌고래 전용).
+     - 캐시: APP_VERSION = 'v0.1.101', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.101', styles.css?v=85(큰 글씨 어워드 보정) · app.js?v=114 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.100: 🎉 돌고래 판매 어워드 축하 팝업 — `오늘 대박!` hero 를 오늘 판매 드럼 수로 · `지난달 기록 돌파!` sub 에 누적 드럼 수 병기 (2026-12-29 · 사용자 지시 `"이건 퍼센트만 나오자나"` · 첨부 IMG_6625)
      - 🎉 오늘 대박!: hero `210.0 드럼`(실제 `curDrums + ' 드럼'` · 에메랄드 `tone: 'emerald'` 유지) / sub `평소 170.0드럼 대비 +23.5%`(실제 `'평소 ' + fmt1(toDrums(usual.avg)) + '드럼 대비 +' + usualPct.toFixed(1) + '%'`) — 미리보기 5/6 와 실제 판정 동일(170.0 × 1.235 = 209.95 ≈ 210.0 드럼).
      - 🏆 지난달 기록 돌파!: hero `101.6%` 유지 / sub `12월 누적 4,750드럼 (○○○ L)`(실제 `N월 누적 ` + `awardDrumCountText(monthSum)` + `드럼 (` + fmt(monthSum) + ` L)` · 당월 누적 L ÷ 200 · 반올림 소수 0~1자리).
@@ -2434,9 +2441,12 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.93~95: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용 */
-  /*   - dolgorae.dailySalesHistory(일일 판매량) + monthlyPnL(전월 판매량) */
-  /*     만으로 판정하고, 비교 자료가 없으면 조용히 생략한다.              */
+  /* v0.1.93~101: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래 + 곤지암 */
+  /*   - v0.1.101: 양 지점 정식 오픈 · 각 지점의 salesHistory(일일 판매량) */
+  /*     + monthlyPnL(전월 판매량) 만으로 판정하고, 비교 자료가 없으면     */
+  /*     조용히 생략한다(가짜·더미 수치 없음).                            */
+  /*   - 중복 방지 seen key 는 지점 ID prefix 포함(dolgorae:/gonjiam:) —  */
+  /*     한 기기에서 두 지점을 오가도 서로 막지 않는다.                   */
   /*   - 일상 달성(chip · 폭죽 OFF): 전주 같은 요일 돌파 · 어제보다 상승 ·  */
   /*     기세 좋은 날(+10% 이상 ~ +20% 미만) (v0.1.95)                      */
   /*   - 빅 어워드(big · 폭죽 ON): 이달 최고 신기록(8일째+ · +5% 이상) ·    */
@@ -2448,6 +2458,18 @@
   var AWARDS_ENABLED_KEY = 'ksj_awards_enabled_v1';
   var AWARDS_SEEN_KEY = 'ksj_awards_seen_v1';
   var AWARD_FX_COLORS = ['#006B3F', '#34D399', '#F5B800', '#FFD54A', '#EF4444', '#3B82F6', '#F472B6', '#FFFFFF'];
+
+  /* v0.1.101: 어워드 판정 대상 지점 — 돌고래주유소 / 곤지암셀프 (그 외 업장은 제외) */
+  function isAwardStationId(id) { return id === 'dolgorae' || id === 'gonjiam'; }
+  /* v0.1.101: ksj_awards_seen_v1 지점 분리 key — 예: dolgorae:2026-12-29:daily-big-20 · gonjiam:2026-12:prev-month-100 */
+  function awardScopedKey(stationId, key) {
+    var sid = (stationId === 'gonjiam') ? 'gonjiam' : 'dolgorae';
+    return sid + ':' + String(key == null ? '' : key);
+  }
+  function awardStationOf(store) {
+    if (store && isAwardStationId(store.id)) return store.id;
+    return currentStationId() === 'gonjiam' ? 'gonjiam' : 'dolgorae';
+  }
 
   function awardsEnabledRead() {
     try { return localStorage.getItem(AWARDS_ENABLED_KEY) !== '0'; } catch (err) { return true; }
@@ -2712,18 +2734,26 @@
   }
 
   /* 자동 발동 판정(순수 함수) — ON 이고, 아직 안 본 빅 어워드가 있을 때만 fire.
-     발동하면 현재 어워드 key 전부를 seen 에 넣어, 같은 기록은 다시 울리지 않는다. */
-  function awardsAutoDecision(res, enabled, seenMap) {
+     발동하면 현재 어워드 key 전부를 seen 에 넣어, 같은 기록은 다시 울리지 않는다.
+     v0.1.101: stationId 별 prefix(dolgorae:/gonjiam:) 로 분리 저장 · 돌고래는 예전
+     prefix 없는 key 도 fallback 으로 확인해 업데이트 직후 중복 폭죽 0건. */
+  function awardsAutoDecision(res, enabled, seenMap, stationId) {
     var seen = (seenMap && typeof seenMap === 'object') ? seenMap : {};
+    var sid = (stationId === 'gonjiam') ? 'gonjiam' : 'dolgorae';
     var next = {};
     Object.keys(seen).forEach(function (k) { next[k] = seen[k]; });
     if (!enabled || !res || !Array.isArray(res.awards) || !res.awards.length) {
       return { fire: false, fresh: [], seen: next, changed: false };
     }
+    function wasSeen(key) {
+      if (next[awardScopedKey(sid, key)]) return true;
+      if (sid === 'dolgorae' && next[key]) return true;   // v0.1.101: 구버전 prefix 없는 돌고래 key 호환
+      return false;
+    }
     var big = res.awards.filter(function (a) { return a.tier === 'big'; });
-    var fresh = big.filter(function (a) { return !next[a.key]; });
+    var fresh = big.filter(function (a) { return !wasSeen(a.key); });
     if (!fresh.length) return { fire: false, fresh: [], seen: next, changed: false };
-    res.awards.forEach(function (a) { next[a.key] = 1; });
+    res.awards.forEach(function (a) { next[awardScopedKey(sid, a.key)] = 1; });
     return { fire: true, fresh: fresh, seen: next, changed: true };
   }
 
@@ -2768,9 +2798,9 @@
     return awardClockTimeLabel(nowMs);
   }
 
-  /* 🔥 마감 전 조기 돌파! — 순수 함수(돌고래 전용). 해당 없으면 null. */
+  /* 🔥 마감 전 조기 돌파! — 순수 함수(돌고래·곤지암 공통). 해당 없으면 null. */
   function intradayEarlyBeatEvaluate(store, nowMs) {
-    if (!store || store.id !== 'dolgorae') return null;
+    if (!store || !isAwardStationId(store.id)) return null;
     if (!awardsDaytimeKst(nowMs)) return null;
     var data = store.intradaySales;
     if (!data || !data.baseAt) return null;
@@ -2811,10 +2841,11 @@
     };
   }
 
-  /* 💰 오늘 마진 좋아요! — 순수 함수(돌고래 전용 · 폭죽 OFF 배지 칩).
+  /* 💰 오늘 마진 좋아요! — 순수 함수(폭죽 OFF 배지 칩 · 호출부 liveAwardsEvaluate 에서
+     liveMarginAllowed() 가 true 일 때만 호출 — 곤지암·?mode=ops·?mode=s·PIN 잠금 절대 미노출).
      live.json 에 마진 히스토리가 없어 절대 기준: weightedMarginPerL >= 18.0원/L. */
   function marginGoodEvaluate(store, nowMs) {
-    if (!store || store.id !== 'dolgorae') return null;
+    if (!store || !isAwardStationId(store.id)) return null;
     if (!awardsDaytimeKst(nowMs)) return null;
     var lm = store.liveMargin;
     if (!lm || lm.weightedMarginPerL == null) return null;
@@ -2832,11 +2863,11 @@
     };
   }
 
-  /* 낮 시간 실시간 배지 묶음(돌고래 전용 · renderAwards 에서 사용).
-     margin 은 손익 PIN 잠금·간편 보기·곤지암에서는 노출하지 않는다(liveMarginAllowed). */
+  /* 낮 시간 실시간 배지 묶음(돌고래·곤지암 공통 · renderAwards 에서 사용).
+     margin 은 손익 PIN 잠금·간편 보기·?mode=ops·곤지암에서는 노출하지 않는다(liveMarginAllowed). */
   function liveAwardsEvaluate(store, nowMs) {
     var out = { awards: [], liveDayKey: '' };
-    if (!store || store.id !== 'dolgorae') return out;
+    if (!store || !isAwardStationId(store.id)) return out;
     if (!awardsDaytimeKst(nowMs)) return out;
     var eb = intradayEarlyBeatEvaluate(store, nowMs);
     if (eb) { out.awards.push(eb); out.liveDayKey = eb.dayKey; }
@@ -2864,11 +2895,14 @@
 
   function renderAwards(store, opts) {
     var card = $('awardCard');
-    if (!card) return;   // gonjiam.html — 영역 자체가 없다 (곤지암 미노출)
-    if (isGonjiamMode() || currentStationId() !== 'dolgorae' || !store || store.id !== 'dolgorae') {
+    if (!card) return;
+    /* v0.1.101: 돌고래·곤지암 양 지점 공통 — 현재 보고 있는 업장의 자료로 판정한다 */
+    if (!store || !isAwardStationId(store.id)) {
       card.hidden = true;
+      $('awardList').innerHTML = '';
       return;
     }
+    var stationId = awardStationOf(store);
     var res = salesAwardsEvaluate(store.salesHistory, store.monthlyPnL);
     var liveRes = liveAwardsEvaluate(store, Date.now());   // v0.1.96: 낮 시간대 실시간 배지 2종
     var allAwards = (res.awards || []).concat(liveRes.awards || []);
@@ -2897,7 +2931,7 @@
        시작 직후 저장돼 있던 어제 기록으로 먼저 울려 숫자가 묵은 값으로 보이는 것을 막는다.
        opts.noAuto: 손익 PIN 해제/잠금 때 카드만 다시 그릴 때(중복 발동 방지). */
     if (liveSync && liveSync.at != null && !(opts && opts.noAuto)) {
-      var dec = awardsAutoDecision({ awards: allAwards }, awardsEnabledRead(), awardsSeenRead());
+      var dec = awardsAutoDecision({ awards: allAwards }, awardsEnabledRead(), awardsSeenRead(), stationId);
       if (dec.changed) awardsSeenWrite(dec.seen);
       if (dec.fire) showAwardCelebration(dec.fresh, { preview: false });
     }
@@ -3101,7 +3135,7 @@
     return awardPreviewShow(next);
   }
   function awardsPreview() {
-    if (isGonjiamMode() || currentStationId() !== 'dolgorae') return;
+    /* v0.1.101: 돌고래·곤지암 양 지점 공통 — 미리보기 6종 순차 큐 (ksj_awards_seen_v1 미변경) */
     if (!$('awardCelebrate')) return;
     awardPreviewShow(0);
   }
@@ -3934,7 +3968,7 @@
     renderFuelSummary(store);
     renderIntradaySales(store);
     renderSales(store);
-    renderAwards(store);   // v0.1.93: 🏆 판매 어워드 (돌고래주유소 전용 · gonjiam.html 은 영역 없음 → no-op)
+    renderAwards(store);   // v0.1.101: 🏆 판매 어워드 (돌고래·곤지암 양 지점 공통)
     renderPrices(store);
     renderPriceAdviceEntry();
     renderConnections(store);
@@ -7346,7 +7380,7 @@
   applyNavCols();        // v0.1.92: 남은 하단 탭 버튼 수에 맞춰 열 수 적용 — 돌고래 index.html 4탭(nav-4) · 곤지암 5탭(nav-5)
   applyViewModeDom();
   initTheme();   // v0.1.83: 화면 테마 3단(라이트/밤낮 자동/다크) 적용 + 1분 재점검
-  initAwards();  // v0.1.93: 🏆 판매 축하 ON/OFF 토글 · 미리보기 버튼 · 축하 오버레이 닫기 바인딩 (돌고래 전용)
+  initAwards();  // v0.1.101: 🏆 판매 축하 ON/OFF 토글 · 미리보기 버튼 · 축하 오버레이 닫기 바인딩 (돌고래·곤지암 공통)
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   initPnlPin();
