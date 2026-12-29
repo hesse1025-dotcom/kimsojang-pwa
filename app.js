@@ -10,7 +10,15 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.94';
+  var APP_VERSION = 'v0.1.95';
+  /* v0.1.95: 🏆 판매 어워드 최종 확정 기준 적용 (2026-12-29)
+     - 사용자 확정 기준: 폭죽 ON(빅 어워드) = 👑 역대 최고 신기록 · 🏆 이달 최고 신기록(초반 유예+쿨다운) · 🏆 지난달 기록 돌파! · 🔥 3일/5일 연속 돌파 · 🎉 오늘 대박!(신규)
+       폭죽 OFF(현황 탭 배지 칩) = 📈 어제보다 상승 · 🔥 지난주 같은 요일 돌파 · 💪 기세 좋은 날(신규).
+     - 🏆 이달 최고 신기록: 매달 1~7일(day<=7)은 아예 판정하지 않고(초반 유예), 8일째부터 직전 당월 최고치 대비 +5% 이상일 때만 발동(쿨다운 · 살짝 넘은 날은 조용히 기록만 넘김).
+     - 🎉 오늘 대박!(big · 폭죽 ON): 오늘 제외 직전 일일 기록(최대 30일 · 최소 7일 표본)의 평소 일평균 대비 +20% 이상. dedupe key YYYY-MM-DD:daily-big-20 · 보조 텍스트 `평소 170.0드럼 대비 +23.5%`.
+     - 💪 기세 좋은 날(chip · 폭죽 OFF): 같은 평소 일평균 대비 +10% 이상 ~ +20% 미만 (+20% 이상은 🎉 오늘 대박!으로 승격해 중복 표시 안 함).
+     - 기존 확정 동작 유지: prev-month-50 없음 · #awardCelebrate 는 확인 버튼(·Esc)으로만 닫힘 · 설정 탭 토글/미리보기 유지 · gonjiam.html 5탭·동작 무변경.
+     - 캐시: APP_VERSION = 'v0.1.95', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.95', styles.css?v=79 · app.js?v=108 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.94: 🎉 축하 팝업 확인 버튼 고정 — 자동 종료 제거, 확인 버튼(·Esc)으로만 닫힘 (2026-12-29)
      - 사용자 지시: "폭죽 터지는 거 좋은데 그냥 사라지니까 어리둥절 하고 사라진 거 같애 확인을 눌러야지 사라지는 걸로 바꿨으면 좋겠어"
      - #awardCelebrate 자동 종료 타이머(3.8초 setTimeout → awardClose) 제거 · 오버레이 배경 탭 닫기도 제거 → 닫힘은 #awardCloseBtn(확인) 클릭 · Esc 키만.
@@ -2380,12 +2388,14 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.93: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용   */
+  /* v0.1.93~95: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용 */
   /*   - dolgorae.dailySalesHistory(일일 판매량) + monthlyPnL(전월 판매량) */
   /*     만으로 판정하고, 비교 자료가 없으면 조용히 생략한다.              */
-  /*   - 일상 달성(chip): 전주 같은 요일 돌파 · 어제보다 상승              */
-  /*   - 빅 어워드(big · 폭죽 발동): 이달 일일 최고 신기록 · 역대 최고      */
-  /*     신기록 · 3일/5일 연속 돌파 스트릭 · 당월 누적 전월 판매량 50/100%  */
+  /*   - 일상 달성(chip · 폭죽 OFF): 전주 같은 요일 돌파 · 어제보다 상승 ·  */
+  /*     기세 좋은 날(+10% 이상 ~ +20% 미만) (v0.1.95)                      */
+  /*   - 빅 어워드(big · 폭죽 ON): 이달 최고 신기록(8일째+ · +5% 이상) ·    */
+  /*     역대 최고 신기록 · 3일/5일 연속 돌파 · 당월 누적 전월 100% 돌파 ·  */
+  /*     오늘 대박!(+20% 이상) (v0.1.95)                                    */
   /*   - localStorage: ksj_awards_enabled_v1 ('0' = OFF · 기본 ON)         */
   /*                   ksj_awards_seen_v1 (발동한 award key — 딱 1회)       */
   /* ------------------------------------------------------------------ */
@@ -2471,6 +2481,19 @@
     return streak;
   }
 
+  /* 평소 일평균(순수 함수) — 오늘을 제외한 직전 일일 기록 최대 30일 · 최소 7일 표본.
+     표본이 7일 미만이면 null(판정 생략). */
+  function awardUsualDaily(list, lastIdx) {
+    var prior = list.slice(0, lastIdx).slice(-30);
+    var sum = 0, n = 0;
+    prior.forEach(function (e) {
+      var v = salesEntryVal(e, 'total');
+      if (v > 0) { sum += v; n++; }
+    });
+    if (n < 7) return null;
+    return { avg: sum / n, days: n };
+  }
+
   /* 판매 어워드 판정(순수 함수). 마지막(최신) 마감 기록 하나를 기준으로 계산하고,
      비교할 자료가 없는 항목은 만들지 않는다. 반환: { latest, awards[], streak, monthSum, prevMonthVolume, monthPct } */
   function salesAwardsEvaluate(hist, monthlyPnL) {
@@ -2523,10 +2546,42 @@
       }
     }
 
-    /* 3) 🏆 이달 일일 최고 신기록 — 같은 달 이전 기록이 있어야 '신기록' */
+    /* 3) 평소 일평균 대비 상승 (v0.1.95) — 오늘 제외 직전 최대 30일 · 최소 7일 표본
+          +20% 이상 → 🎉 오늘 대박! (big · 폭죽 ON) · +10% 이상 ~ +20% 미만 → 💪 기세 좋은 날 (chip · 폭죽 OFF) */
+    var usual = awardUsualDaily(list, lastIdx);
+    if (usual) {
+      var usualRaw = (curTotal - usual.avg) / usual.avg * 100;
+      var usualPct = Math.round(usualRaw * 10) / 10;
+      if (usualRaw >= 10 - 1e-9) {
+        var usualDetail = '평소 ' + fmt1(toDrums(usual.avg)) + '드럼 대비 +' + usualPct.toFixed(1) + '%';
+        if (usualRaw >= 20 - 1e-9) {
+          out.awards.push({
+            id: 'daily-big-20', tier: 'big', icon: '🎉',
+            label: '오늘 대박!',
+            detail: usualDetail,
+            key: curDate + ':daily-big-20',
+            value: usualPct
+          });
+        } else {
+          out.awards.push({
+            id: 'daily-good-10', tier: 'chip', icon: '💪',
+            label: '기세 좋은 날',
+            detail: usualDetail,
+            key: curDate + ':daily-good-10',
+            value: usualPct
+          });
+        }
+      }
+    }
+
+    /* 4) 🏆 이달 최고 신기록 (v0.1.95 최종 기준)
+          - 초반 유예: 매달 1~7일(day <= 7)은 아예 판정하지 않음(8일째부터)
+          - 쿨다운: 직전 당월 최고치 대비 +5% 이상 높을 때만 발동(살짝 넘은 날은 조용히 기록만 넘김) */
     var monthPrior = list.slice(0, lastIdx).filter(function (e) { return String(e.date).slice(0, 7) === curMonth; });
     var monthPriorMax = monthPrior.reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
-    if (monthPrior.length && curTotal > monthPriorMax) {
+    var curDayNum = Number(curDate.slice(8, 10));
+    var monthHighGain = (monthPriorMax > 0) ? (curTotal - monthPriorMax) / monthPriorMax * 100 : -1;
+    if (curDayNum >= 8 && monthPrior.length && monthHighGain >= 5 - 1e-9) {
       out.awards.push({
         id: 'monthly-high', tier: 'big', icon: '🏆',
         label: '이달 최고 신기록',
@@ -2536,7 +2591,7 @@
       });
     }
 
-    /* 4) 👑 역대 최고 신기록 — 보유 기록 전체(2일 이상) 중 최고 */
+    /* 5) 👑 역대 최고 신기록 — 보유 기록 전체(2일 이상) 중 최고 (날짜 무관 · 즉시 발동) */
     var allPriorMax = list.slice(0, lastIdx).reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
     if (list.length >= 2 && curTotal > allPriorMax) {
       out.awards.push({
@@ -2548,7 +2603,7 @@
       });
     }
 
-    /* 5) 🔥 3일 / 5일 연속 전주 같은 요일 돌파 스트릭 — 기준 key 는 그 마일스톤을
+    /* 6) 🔥 3일 / 5일 연속 전주 같은 요일 돌파 스트릭 — 기준 key 는 그 마일스톤을
           이룬 날(3일째·5일째)의 날짜라, 연속일이 더 늘어도 같은 기록으로 본다. */
     var streak = awardStreak(list);
     out.streak = streak;
@@ -2565,7 +2620,7 @@
       });
     }
 
-    /* 6) 🎯 당월 누적 판매량 — 전월 전체 판매량(monthlyPnL.volume)의 100% 돌파만.
+    /* 7) 🎯 당월 누적 판매량 — 전월 전체 판매량(monthlyPnL.volume)의 100% 돌파만.
           월별 일별 자료가 없어 '전월 동기간 대비'는 계산할 수 없다.
           v0.1.94: 전월 50% 돌파는 시기에 따라 기분이 갈릴 수 있다는 사용자 피드백으로 제거 — 100% 만 유지. */
     var monthEntries = list.filter(function (e) { return String(e.date).slice(0, 7) === curMonth; });
