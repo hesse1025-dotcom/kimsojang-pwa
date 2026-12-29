@@ -8,9 +8,9 @@
 
 | 파일 | 설명 |
 | --- | --- |
-| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), 5개 탭 화면(현황·주문·입금·손익·지출·업무지시·설정), 업장 선택/추가/사전예약/재고 입력 모달 · **v0.1.90** 대표님 화면 하단 4번째 탭을 `업무지시` → `CCTV` 전용 탭으로 교체(탭 활성화 때만 iframe 생성, 나가면 제거 — `#tab-cctv`) · 설정 CCTV 주소 입력 카드 |
-| `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.88** 확대 — v0.1.87 B안: `돌고래주유소` / `곤지암셀프` · 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거 · **v0.1.89** A안 S-OIL 에메랄드 그린 색상 — 다크 #0f4c36·테두리 #2dd494·글씨 #d1fae5 / 라이트 rgba(6,78,59,.55)·테두리 rgba(110,231,183,.55)·글씨 #ecfdf5), 하단 고정 5탭 네비게이션, 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
-| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 5개 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.90** 돌고래 실시간 CCTV 전용 탭(탭을 누를 때만 iframe 로드 · 다른 탭으로 옮기면 `about:blank` 후 제거) · **v0.1.91** CCTV 주소 Worker 자동 연동(`GET /api/cctv/url?station=dolgorae` · 직접 입력 `ksj_cctv_url_dolgorae` > 자동 > 기본값 폴백) |
+| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), **v0.1.92** 대표님 화면 하단 **4탭**(`현황 · 주문·입금 · 손익·지출 · 설정`) — v0.1.90 `CCTV` 탭·`#tab-cctv` 패널·v0.1.91 설정 탭 CCTV 주소 설정 카드는 전부 제거, 업장 선택/추가/사전예약/재고 입력 모달 |
+| `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.88** 확대 — v0.1.87 B안: `돌고래주유소` / `곤지암셀프` · 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거 · **v0.1.89** A안 S-OIL 에메랄드 그린 색상 — 다크 #0f4c36·테두리 #2dd494·글씨 #d1fae5 / 라이트 rgba(6,78,59,.55)·테두리 rgba(110,231,183,.55)·글씨 #ecfdf5), 하단 고정 네비게이션(대표님 `index.html` **v0.1.92** 4탭 · 곤지암 `gonjiam.html` 5탭), 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
+| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.92** 돌고래 CCTV 탭·`CCTV_API_URL`/`cctv*` 로직·`/api/cctv/url` 자동 조회 제거(4탭) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
@@ -24,9 +24,9 @@
 | `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `icons/favicon-32.png`, `icons/icon-maskable-512.png` | '김소장' 3D 캐릭터 마스코트 앱 아이콘 (Lanczos 리사이즈·언샤프 보정) |
 | `scripts/generate_icons.py` | 아이콘 재생성 스크립트 (`python3 scripts/generate_icons.py [원본 마스코트 PNG]`) |
 
-## 5개 탭
+## 하단 탭
 
-> **v0.1.49부터**: 하단 탭은 마스터(어머님 곤지암 · 대표님 · 안소현님) **현황 · 주문·입금 · 손익·지출 · 업무지시 · 설정**(5탭), 운영(`?mode=ops` — 아버님·동생분) **현황 · 주문·입금 · 업무지시 · 설정**(4탭)이다. **v0.1.90부터** 대표님 화면(index.html) 4번째 탭은 `업무지시` → `CCTV` 로 바뀐 **현황 · 주문·입금 · 손익·지출 · CCTV · 설정**(5탭) — 곤지암(`gonjiam.html` · `?mode=ops`)은 종전 `업무지시` 탭 그대로. 아래 4번 보관증은 v0.1.34에서 UI 숨김을 거쳐 **v0.1.67에서 앱(프론트엔드)에서 완전히 제거**했다(서버 Worker·보관증 데이터는 보존). 4번 자리에 **업무지시** 탭이 들어갔다.
+> **v0.1.49부터**: 하단 탭은 마스터(어머님 곤지암 · 대표님 · 안소현님) **현황 · 주문·입금 · 손익·지출 · 업무지시 · 설정**(5탭), 운영(`?mode=ops` — 아버님·동생분) **현황 · 주문·입금 · 업무지시 · 설정**(4탭)이다. **v0.1.90부터** 대표님 화면(index.html) 4번째 탭은 `업무지시` → `CCTV` 로 바뀌었고, **v0.1.92에서 `CCTV` 탭·설정 카드·관련 로직을 모두 제거**해 대표님 화면은 **현황 · 주문·입금 · 손익·지출 · 설정 (4탭)**이다 — 곤지암(`gonjiam.html` · `?mode=ops`)은 종전 **현황 · 주문·입금 · 손익·지출 · 업무지시 · 설정**(5탭) 그대로. 아래 4번 보관증은 v0.1.34에서 UI 숨김을 거쳐 **v0.1.67에서 앱(프론트엔드)에서 완전히 제거**했다(서버 Worker·보관증 데이터는 보존).
 
 1. **현황** — T1~T7 탱크별 재고 한 줄 7열 2D 세로 게이지, 유종별 합계와 잔여일수, ↻ 실시간 동기화 버튼과 상태 배지, **금일 현재까지 판매량**(v0.1.45~46 — 돌고래주유소·곤지암셀프 공통 · 직전 14시 마감 이후 누적 순출고를 드럼·리터·일평균 대비 %로 표시, 지점별 `dolgorae.intradaySales`·`gonjiam.intradaySales` 분리), **일일 판매량 추이**(v0.1.17~18 — 14:00→14:00 24시간 순출고 막대 차트 + 7일 일평균 점선, 유종 필터 전체/경유/휘발유/고급/등유, 최근 일일 판매량·7일 누적·일평균·최고 판매일 요약 — **v0.1.18부터 드럼(1드럼=200L) 우선·리터 보조 표시** — **v0.1.56부터 곤지암셀프도 `gonjiam.dailySalesHistory` 연결 · 13시 기준** — **v0.1.65부터 카드 안 '일자별 판매량 최근 7일' 표 제거, 전체 일자별 내역은 '전체 보기 ›' 모달에서**) , 오피넷 주변 유가 비교(최저가 표시·`실시간 API` 배지). 계정 연결 상태와 아이폰 푸시 알림 카드는 v0.1.23부터 설정 탭으로 이동.
 2. **주문·입금** — 매일 확인·입력하는 입금액 계산기(`채권잔액 + max(0, 출하대기 − 여신한도)`), 최근 주문·입고 대조(**v0.1.81**: `배차대기`/`출하대기` 주문이 Worker v18 10분 자동 입고 감지(`autoDeliveries`)와 같은 날짜·유종으로 맞으면 배지 `입고확인` + `탱크 입고 확인 (실출하 확인 전)` — **v0.1.82** 문구 단순화).
@@ -109,6 +109,16 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.92 업데이트 (2026-12-29) — 🧹 돌고래주유소 CCTV 탭·설정 카드 제거 · 하단 4탭 정리
+
+- **사용자 결정**: "CCTV 별로인거 같애 그냥 KT텔레캅 토탈 앱으로 보면 마음대로 조절 할 수 있고 더 좋은 거 같애" → 김소장 AI 앱의 CCTV 기능 철수. "원래 필요 없다 하셨던 업무지시까지 같이 빼서 **4탭(현황 · 주문·입금 · 손익·지출 · 설정)**으로 정리" 승인.
+- **index.html (대표님 화면)**: 하단 네비게이션에서 `CCTV` 탭 버튼 삭제 → **4탭 `현황 | 주문·입금 | 손익·지출 | 설정`** 균등 배치(`nav-4`). 본문 `#tab-cctv` 패널 삭제 · 설정 탭 `#cctvSettingsCard`(`📹 CCTV 주소 설정`) 카드 전체 삭제. 숨김 상태의 `#tab-orders`(업무지시) 패널은 `gonjiam.html` 공용 `app.js` 로직 보존용으로 종전처럼 표시하지 않는다.
+- **app.js**: `CCTV_API_URL` · `CCTV_URL_STORAGE_KEY`(`ksj_cctv_url_dolgorae`) · `CCTV_URL_DEFAULT` · `CCTV_STREAM_PATH` · `cctv*` 상태/함수/이벤트 리스너 · `initCctv()` · `activateTab` 의 CCTV/설정 탭 자동 조회 훅 · `cctvFitPanel` 높이 보정 호출 모두 제거 → **`/api/cctv/url` fetch 0건**. `tab-orders`·손익·설정 등 나머지 탭 동작 무수정.
+- **styles.css**: `.cctv-*` 전용 스타일(`#tab-cctv.active` · `.cctv-panel` · `.cctv-toolbar` · `.cctv-stage` · `.cctv-frame` · `.cctv-settings-card` · `.cctv-current-row` · `.cctv-url-input` 등) 전부 삭제.
+- **gonjiam.html**: 기존 5탭(`업무지시` 포함) 100% 유지 — 버전(`v0.1.92`)·캐시버스터(`styles.css?v=76` · `app.js?v=105`)만 변경.
+- 캐시 · 버전: `APP_VERSION='v0.1.92'` · `CACHE_NAME='kimsojang-pwa-v0.1.92'` · `styles.css?v=76` · `app.js?v=105` · Worker · `data/live.json` 무수정.
+- 검증: `work/kimsojang-pwa-v0192-tests/test_four_tabs_no_cctv.py` PASS + 기존 v0183~v0189 PASS (v0190/v0191 CCTV 전용 테스트는 대상 기능 삭제로 보관·스킵) + 실배포 390×844 스크린샷 `downloads/kimsojang_v0192_dolgorae_4tabs.png` · `downloads/kimsojang_v0192_dolgorae_settings.png`.
 
 ### v0.1.91 업데이트 (2026-12-29) — 🔗 CCTV 주소 자동 연동 (Worker v20 `GET /api/cctv/url?station=dolgorae`)
 

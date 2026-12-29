@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=75">
+  <link rel="stylesheet" href="styles.css?v=76">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -518,23 +518,7 @@
         </div>
       </section>
 
-      <!-- ================= TAB 4: 📹 CCTV (v0.1.91 — 돌고래주유소 실시간 CCTV 전용 탭 · Worker 자동 주소 연동 · index.html 전용) =================
-           탭을 누를 때(data-tab="cctv")만 app.js 가 iframe 을 만들고, 다른 탭으로 옮기면 즉시 src 를 비우고 제거한다. -->
-      <section id="tab-cctv" class="tab-panel" role="tabpanel" aria-label="CCTV">
-        <div class="cctv-panel">
-          <div class="cctv-toolbar">
-            <h2 class="cctv-title" id="cctvTitle">돌고래 실시간 CCTV</h2>
-            <div class="cctv-tools">
-              <button class="cctv-tool-btn" type="button" id="cctvReloadBtn" aria-label="새로고침"><span aria-hidden="true">↻</span> 새로고침</button>
-              <a class="cctv-tool-btn" id="cctvOpenWindowLink" href="#" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> 전체화면/새 창</a>
-            </div>
-          </div>
-          <div class="cctv-stage" id="cctvStage"></div>
-          <p class="cctv-foot">PC 창을 최소화(_)하지 말고 뒤에 띄워 두세요. (주소 변경: 설정 탭)</p>
-        </div>
-      </section>
-
-      <!-- ================= 업무지시 (v0.1.49 · B안 카드형 · v0.1.90: 대표님 화면 하단 탭은 CCTV 로 교체 — 이 패널은 gonjiam.html 과 공용인 app.js 로직 보존용으로 남겨 두고 표시하지 않는다) ================= -->
+      <!-- ================= 업무지시 (v0.1.49 · B안 카드형 · v0.1.90: 대표님 화면 하단 탭에서 제외 · v0.1.92: 하단 4탭 — 이 패널은 gonjiam.html 과 공용인 app.js 로직 보존용으로 남겨 두고 표시하지 않는다) ================= -->
       <section id="tab-orders" class="tab-panel" role="tabpanel" aria-label="업무지시">
         <div class="card orders-compose-card">
           <div class="card-head">
@@ -622,33 +606,10 @@
           </div>
         </div>
 
-        <!-- v0.1.91: 📹 CCTV 주소 설정 (index.html 전용 — gonjiam.html 미노출) · Worker v20 자동 주소 연동 + 이 기기 직접 입력 ksj_cctv_url_dolgorae -->
-        <div class="card cctv-settings-card" id="cctvSettingsCard">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">📹 CCTV 주소 설정</h2>
-              <p class="quiet">PC 재부팅 후에도 최신 주소를 자동으로 가져와요.</p>
-            </div>
-            <span class="tag tag-ok" id="cctvUrlModeTag">자동 연동 중</span>
-          </div>
-          <div class="cctv-current-row">
-            <span class="field-label">현재 적용 주소</span>
-            <span class="cctv-current-url" id="cctvCurrentUrl">https://fares-reliability-venice-acquire.trycloudflare.com</span>
-          </div>
-          <label class="field-label cctv-url-label" for="cctvUrlInput">직접 입력 (바꿀 때만)</label>
-          <input class="inp cctv-url-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" id="cctvUrlInput" placeholder="https://... (비워 두면 자동 연동)" value="">
-          <p class="cctv-url-state" id="cctvUrlState" role="status" hidden></p>
-          <div class="btn-row">
-            <button class="btn btn-secondary" type="button" id="cctvUrlResetBtn">자동 연동</button>
-            <button class="btn btn-primary" type="button" id="cctvUrlSaveBtn">저장</button>
-          </div>
-          <p class="footnote">직접 입력한 주소는 이 기기에만 보관돼요.</p>
-        </div>
-
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.91</span>
+            <span class="quiet" id="appVersion">v0.1.92</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -663,7 +624,7 @@
     </main>
   </div>
 
-  <!-- 하단 고정 5탭 네비게이션 -->
+  <!-- 하단 고정 4탭 네비게이션 (v0.1.92 — 현황 | 주문·입금 | 손익·지출 | 설정) -->
   <nav class="bottom-nav" role="tablist" aria-label="김소장 AI 메뉴">
     <button class="nav-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-status" data-tab="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M15 9h3a1 1 0 0 1 1 1v6a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M3 20h14"/></svg>
@@ -676,11 +637,6 @@
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-profit" data-tab="profit">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
       <span>손익·지출</span>
-    </button>
-    <!-- v0.1.90: 대표님 화면 4번째 탭을 업무지시 → 📹 CCTV 전용 탭으로 교체 (업무지시 패널·JS 로직은 gonjiam.html 공용이라 그대로 보존, 하단 탭에서만 빠짐) -->
-    <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-cctv" data-tab="cctv">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h7A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 4 16.5z"/><path d="M16 10.5 21 7.5v9l-5-3"/></svg>
-      <span>CCTV</span>
     </button>
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-settings" data-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -979,6 +935,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=104" defer></script>
+  <script src="app.js?v=105" defer></script>
 </body>
 </html>
