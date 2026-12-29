@@ -10,7 +10,13 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.102';
+  var APP_VERSION = 'v0.1.103';
+  /* v0.1.103: 🧹 주문·입금 탭 입고완료 내역 부제 정리 + 탱크 배분 표시 (2026-12-30 · 사용자 지시 `"이것도 필요 없는 정보야"` → `"심지어 위 위에 실출혈량이 있잖아 성남 이만 8000 주문 이렇게만 있으면 됐겠다 밑에 작은 글씨는"` → `"분할 입고 된 거만 아니면은 몇 번 탱크에 들어간 거를 얼마 들어 갔다는 거를 조금만 글씨로 알려 주는 것도 좋을 거 같은 데"` → 정정 `"그거는 정확히 알 수는 없지 정확한 수치는 몇 번째 그 얼마 들어갔다"`)
+     - 입고완료 항목 부제에서 실출하량 중복(`실출하량 28,280L`) · 탱크 반영 로그(`06:03~07:03 T2 반영 완료 (21434897)` · `14:03 탱크 반영 완료` · `탱크 반영 완료`) · 주문번호 꼬리 제거.
+     - 최종 표시: `성남 · 28,000L 주문 · T2`(단일 탱크) · `성남 · 28,000L 주문 · T1·T6 분할`(분할 입고 — 탱크별 리터는 입고 중 주유로 정확히 알 수 없어 숫자 없이 탱크 번호+`분할`만) · 탱크 정보 없으면 `성남 · 28,000L 주문` / 주문량도 없으면 `성남`. 온산·인천 등 다른 출하지도 동일.
+     - 탱크 정보 출처: order.tanks(배열/문자열) · order.note · desc 의 반영 로그 T번호 (`inboundTankIds` · `inboundTankText`).
+     - 표시 함수 `cleanInboundDesc(desc, status, order)`(cleanOrderDesc · renderRecentOrders 에서 호출) 전용 — data/live.json 원본 · 다른 상태(보류·입금대기·취소됨·배차대기·출하완료) 문구 무수정.
+     - 캐시: APP_VERSION = 'v0.1.103', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.103', styles.css?v=87 · app.js?v=116 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.102: 🧹 축하 효과 미리보기 버튼 제거 (2026-12-29 · 사용자 지시 `"이제 돌고래 도 미리 보기 축하했지 미리 보기는 버튼 없애도 되잖아"`)
      - 어워드 정식 오픈(v0.1.101) 이후 — index.html · gonjiam.html 설정 탭 `#awardsSettingCard` 에서 `🎉 축하 효과 미리보기` 버튼(#awardsPreviewBtn) 제거. `🏆 판매 축하 알림·효과` ON/OFF 토글과 설명 한 줄은 그대로.
      - app.js: 미리보기 전용 코드(AWARD_PREVIEW_ITEMS · awardPreview · awardPreviewStop/Show/Next · awardsPreview · 버튼 바인딩) 제거 · showAwardCelebration 에서 미리보기 태그 처리 제거 → 실제 발동 판정 · 폭죽 팝업 · hero/sub 렌더링 · 지점별 dedupe key · `?mode=ops` 보안 가드는 그대로.
@@ -1280,9 +1286,11 @@
       store.recentOrders = live.orders.filter(function (o) { return o && o.title; }).map(function (o) {
         return {
           title: String(o.title),
-          desc: cleanOrderDesc(o.desc != null ? String(o.desc) : '', o.status != null ? String(o.status) : ''),
+          desc: cleanOrderDesc(o.desc != null ? String(o.desc) : '', o.status != null ? String(o.status) : '', o),
           status: o.status != null ? String(o.status) : '',
-          cls: o.cls || 'tag-neutral'
+          cls: o.cls || 'tag-neutral',
+          tanks: o.tanks,
+          note: o.note
         };
       });
       applied = true;
@@ -1466,9 +1474,11 @@
       store.recentOrders = live.orders.filter(function (o) { return o && o.title; }).map(function (o) {
         return {
           title: String(o.title),
-          desc: cleanOrderDesc(o.desc != null ? String(o.desc) : '', o.status != null ? String(o.status) : ''),
+          desc: cleanOrderDesc(o.desc != null ? String(o.desc) : '', o.status != null ? String(o.status) : '', o),
           status: o.status != null ? String(o.status) : '',
-          cls: o.cls || 'tag-neutral'
+          cls: o.cls || 'tag-neutral',
+          tanks: o.tanks,
+          note: o.note
         };
       });
       applied = true;
@@ -3237,9 +3247,72 @@
     return shortFuelLabel(s).trim();
   }
 
-  function cleanOrderDesc(desc, status) {
+  /* v0.1.103: 입고완료 내역 부제(작은 글씨)를 한 줄로 단순화 — 제목에 이미 실출하량이 있으므로
+     부제는 `출하지 · 주문량 주문 · 탱크` 만 남긴다 (표시 계층 전용 · data/live.json 원본은 그대로).
+     예) '성남 · 실출하량 28,280L (주문 28,000L) · 06:03~07:03 T2 반영 완료 (21434897)' → '성남 · 28,000L 주문 · T2'
+         '성남 · 실출하량 28,154L · 14:03 탱크 반영 완료 (21434896)' → '성남'
+         '성남 · 실출하량 28,288L (주문 28,000L) · 08:09~09:09 T5·T6 반영 완료' → '성남 · 28,000L 주문 · T5·T6 분할'
+         '인천 06:30 적재 · 실출하량 · 08:09~09:09 탱크 반영 완료' → '인천'
+     탱크별 리터 수는 입고 중 주유로 정확히 알 수 없어 표시하지 않는다(탱크 번호만 · 2개 이상은 `분할`).
+     입고완료가 아닌 다른 상태(보류·입금대기·취소됨·배차대기·출하완료 등)는 손대지 않는다. */
+  function inboundTankIds(order, desc) {
+    var ids = [];
+    function addText(v) {
+      var re = /T\d+/g, m;
+      while ((m = re.exec(String(v == null ? '' : v))) !== null) {
+        if (ids.indexOf(m[0]) === -1) ids.push(m[0]);
+      }
+    }
+    function addVal(v) {
+      if (v == null || v === '') return;
+      if (typeof v === 'object') {
+        addText(v.id != null ? v.id : (v.tank != null ? v.tank : (v.name != null ? v.name : v.label)));
+      } else {
+        addText(v);
+      }
+    }
+    if (order && order.tanks != null && order.tanks !== '') {
+      if (Object.prototype.toString.call(order.tanks) === '[object Array]') {
+        for (var i = 0; i < order.tanks.length; i++) addVal(order.tanks[i]);
+      } else {
+        addText(order.tanks);
+      }
+    }
+    if (!ids.length && order && order.note != null && /T\d+/.test(String(order.note))) addText(order.note);
+    if (!ids.length) addText(desc);
+    return ids;
+  }
+  function inboundTankText(order, desc) {
+    var ids = inboundTankIds(order, desc);
+    if (!ids.length) return '';
+    if (ids.length === 1) return ids[0];
+    return ids.join('·') + ' 분할';
+  }
+
+  function cleanInboundDesc(desc, status, order) {
     var s = desc == null ? '' : String(desc);
-    if (status !== '배차대기' && s.indexOf('배차대기') === -1) return s;
+    if (!s) return '';
+    var st = status == null ? '' : String(status);
+    if (st.indexOf('입고완료') === -1) return s;
+    /* 주문량: '(주문 28,000L)' 또는 '주문 28,000L' 에서 숫자만 뽑는다 */
+    var orderM = s.match(/주문\s*([0-9][0-9,]*)\s*L/) || s.match(/([0-9][0-9,]*)\s*L\s*주문/);
+    /* 출하지: 첫 ' · ' 구간에서 뒤에 붙은 시각·적재 문구를 떼고 이름만 (예: '인천 06:30 적재' → '인천') */
+    var first = s.split(/\s+·\s+/)[0].replace(/\s*\d{1,2}:\d{2}.*$/, '').trim();
+    if (/실출하량|반영|탱크/.test(first)) first = '';
+    var parts = [];
+    if (first) parts.push(first);
+    if (orderM) parts.push(orderM[1] + 'L 주문');
+    var tankText = inboundTankText(order, s);
+    if (tankText) parts.push(tankText);
+    if (parts.length) return parts.join(' · ');
+    /* 출하지·주문량을 못 찾은 예외 형식은 탱크 반영 로그·주문번호 꼬리만 걷어내고 원문 유지 */
+    var t = s.replace(/\s*·?\s*(?:(?:\d{1,2}\/\d{1,2}\s+)?\d{1,2}:\d{2}(?:\s*~\s*\d{1,2}:\d{2})?\s*)?(?:(?:탱크|T\d+)(?:\s*[·,]\s*T\d+)*\s*)?반영\s*완료\s*(?:\(\s*\d{5,}\s*\))?/g, '');
+    return t.replace(/\s*\(\s*\d{5,}\s*\)\s*$/g, '').replace(/\s*·\s*$/g, '').trim();
+  }
+
+  function cleanOrderDesc(desc, status, order) {
+    var s = desc == null ? '' : String(desc);
+    if (status !== '배차대기' && s.indexOf('배차대기') === -1) return cleanInboundDesc(s, status, order);
     s = s.replace(/e-Biz\s*배차대기/g, '');
     s = s.replace(/\(([^()]*)\)/g, function (_, inner) {
       var m = inner.match(/\d{5,}/);
@@ -3261,7 +3334,8 @@
       var m = autoReceiveMatch(o, autoList);
       var status = m ? m.status : o.status;
       var cls = m ? m.cls : (o.cls || 'tag-neutral');
-      var desc = m ? autoReceiveDesc(m.deltaLiters) : o.desc;
+      /* v0.1.103: 입고완료 내역 부제 정리 — 실출하량 중복 · 탱크 반영 로그 · 주문번호 제거 + 탱크 배분 표시 */
+      var desc = m ? autoReceiveDesc(m.deltaLiters) : cleanInboundDesc(o.desc, status, o);
       return '<div class="row-item">' +
         '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(desc)) + '</div></div>' +
         '<span class="tag ' + esc(cls) + '">' + esc(status) + '</span>' +
