@@ -77,7 +77,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=89">
+  <link rel="stylesheet" href="styles.css?v=90">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -308,21 +308,23 @@
 
       <!-- ================= TAB 3: 손익·지출 ================= -->
       <section id="tab-profit" class="tab-panel" role="tabpanel" aria-label="손익·지출">
-        <!-- v0.1.39: 손익·지출 4자리 PIN 잠금 게이트 (잠금 상태에서는 아래 카드들이 가려진다) -->
+        <!-- v0.1.106: 🔒 손익 서버 잠금 게이트 — 보관증 PIN(서버 검증) → pn_ 토큰 7일 · 잠금 상태에서는 아래 카드들이 가려진다 -->
         <div class="card pnl-gate" id="pnlPinGate" hidden>
           <div class="pnl-gate-head">
-            <h2 class="pnl-gate-title" id="pnlPinGateTitle">🔒 손익 비밀번호 설정</h2>
-            <p class="pnl-gate-sub" id="pnlPinGateSub">4자리 숫자를 입력해 주세요</p>
+            <h2 class="pnl-gate-title" id="pnlPinGateTitle">🔒 손익 잠금</h2>
+            <p class="pnl-gate-sub" id="pnlPinGateSub">보관증 비밀번호를 입력해 주세요</p>
           </div>
           <button class="btn btn-secondary pnl-bio-unlock" type="button" id="pnlPinBioBtn" hidden>Face ID · 지문으로 열기</button>
           <div class="pnl-dots" id="pnlPinGateDots" aria-hidden="true">
-            <span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span>
+            <span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span>
           </div>
           <p class="pnl-msg" id="pnlPinGateMsg" role="alert" hidden></p>
           <div class="pnl-pad" id="pnlPinGatePad" role="group" aria-label="숫자 키패드"></div>
+          <button class="btn btn-primary btn-block pnl-confirm-btn" type="button" id="pnlPinConfirmBtn" disabled>확인</button>
+          <p class="pnl-gate-foot" id="pnlPinGateFoot"></p>
         </div>
 
-        <!-- v0.1.60: 2026년 1~11월 월별 손익 추이 (돌고래·곤지암) — data/pnl_history_2026.json -->
+        <!-- v0.1.106: 월별 손익 추이 (돌고래·곤지암) — Worker /api/pnl/history (잠금 해제 뒤에만 조회) -->
         <div class="card pnl-hist-card" id="pnlHistCard" hidden>
           <div class="card-head">
             <div>
@@ -569,16 +571,16 @@
           </div>
         </div>
 
-        <!-- v0.1.39: 손익·지출 4자리 PIN 잠금 관리 -->
+        <!-- v0.1.106: 🔒 손익 잠금 관리 — 보관증 PIN(서버 검증) · 지금 잠그기 -->
         <div class="card" id="pnlPinCard">
           <div class="card-head">
             <div>
-              <h2 class="card-title">🔒 손익 비밀번호</h2>
-              <p class="quiet" id="pnlPinStatus">아직 설정되지 않았어요</p>
+              <h2 class="card-title">🔒 손익 잠금</h2>
+              <p class="quiet" id="pnlPinStatus">잠겨 있음 · 손익·지출 탭에서 보관증 비밀번호로 열어요</p>
             </div>
-            <span class="tag tag-neutral" id="pnlPinTag">미설정</span>
+            <span class="tag tag-neutral" id="pnlPinTag">잠김</span>
           </div>
-          <button class="btn btn-primary btn-block" type="button" id="pnlPinActionBtn">설정하기</button>
+          <button class="btn btn-primary btn-block" type="button" id="pnlPinActionBtn" disabled>지금 잠그기</button>
           <!-- v0.1.41: 손익·지출 생체인증(Face ID · 지문, WebAuthn) 잠금 해제 — PIN이 설정된 기기에서만 표시 -->
           <div class="pnl-bio" id="pnlBioRow" hidden>
             <div class="pnl-bio-head">
@@ -623,7 +625,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.105</span>
+            <span class="quiet" id="appVersion">v0.1.106</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -935,22 +937,6 @@
     </div>
   </div>
 
-  <!-- ===== 모달: 손익 비밀번호 변경 (v0.1.39 — 현재 4자리 확인 → 새 4자리 2회) ===== -->
-  <div class="modal-backdrop pnl-pin-backdrop" id="pnlPinModal" role="dialog" aria-modal="true" aria-labelledby="pnlPinModalTitle" hidden>
-    <div class="sheet pnl-pin-sheet">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-head">
-        <h2 id="pnlPinModalTitle">손익 비밀번호 변경</h2>
-        <button class="icon-btn" type="button" data-close="pnlPinModal" aria-label="닫기">✕</button>
-      </div>
-      <p class="sheet-desc pnl-pin-desc" id="pnlPinModalDesc">현재 4자리 비밀번호를 입력해 주세요</p>
-      <div class="pnl-dots" id="pnlPinModalDots" aria-hidden="true">
-        <span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span><span class="pnl-dot"></span>
-      </div>
-      <p class="pnl-msg" id="pnlPinModalMsg" role="alert" hidden></p>
-      <div class="pnl-pad" id="pnlPinModalPad" role="group" aria-label="숫자 키패드"></div>
-    </div>
-  </div>
 
   <!-- v0.1.101: 🎉 판매 어워드 축하 오버레이 (돌고래·곤지암 공통 · 컨페티 + 김소장 말풍선 · 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음) -->
   <div class="award-celebrate" id="awardCelebrate" role="dialog" aria-modal="true" aria-labelledby="awardCelebrateTitle" hidden>
@@ -971,6 +957,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=118" defer></script>
+  <script src="app.js?v=119" defer></script>
 </body>
 </html>

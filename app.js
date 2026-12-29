@@ -10,343 +10,343 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.105';
-  /* v0.1.105: 🎨 김소장 새 3D 캐릭터 적용 — 돌고래주유소 전용 앱 아이콘 + 헤더 아바타 + 어워드 축하 팝업 캐릭터 3종 (2026-12-30 · 사용자 확정 — 연노랑+주유건·엄지척 1번 = 앱 아이콘 전체 + 헤더 원형 골드링 아바타 · 연민트+엄지척 2번 = `N일 연속 돌파` · 진한 초록+윙크·황금 게이지 3번 = `역대 최고 신기록`/`이달 최고 신기록`/`오늘 대박!` · 연노랑+황금 게이지·엄지척 4번 = `지난달 기록 돌파!`/`마감 전 조기 돌파!` · 사용자 지시로 돌고래만 변경 · 곤지암은 기존 아이콘·아바타·팝업 그대로)
-     - 4종 원본의 오른쪽 아래 4각 별 워터마크를 배경 그라데이션으로 복원해 제거 → 돌고래 전용 `icons/dolgorae-icon-512·192·apple-touch-icon·favicon-32·maskable-512·192` · `icons/dolgorae-header-avatar.png`(얼굴 중심 크롭) · `icons/ksj-char-*.png`(256px) 생성. 곤지암이 쓰는 기존 `icons/icon-*.png` · `header-avatar.png` 무수정.
-     - `index.html` · `manifest.json` 만 `dolgorae-*` 를 가리킨다. `gonjiam.html` · `gonjiam-manifest.json` 은 기존 아이콘·헤더 아바타(`header-avatar.png?v=2`) 그대로.
-     - `showAwardCelebration()`: 돌고래(`!isGonjiamStation()`)일 때만 어워드 id 에 따라 `#awardAvatar` 를 `ksj-char-green-wink.png` / `ksj-char-yellow-gauge.png` / `ksj-char-mint-thumb.png` 로 자동 전환하고 오버레이에 `is-dolgorae-char` 클래스(아바타 60px)를 붙인다. 곤지암은 기존 `header-avatar.png` · 46px 그대로. label·hero·sub·`확인` 버튼·Esc 닫힘·자동 종료 없음·dedupe 로직은 그대로.
-     - 캐시: APP_VERSION = 'v0.1.105', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.105', styles.css?v=89 · app.js?v=118 · 돌고래 아이콘/아바타 ?v=1 · 어워드 캐릭터 ?v=1. data/live.json · Worker 무수정. */
-  /* v0.1.104: 👑🏆 판매 어워드 — 역대 최고·이달 최고 신기록 중복 표시 제거 (2026-12-30 · 사용자 지시 `"두 개가 중복 되니까 좀 조금 어색하긴 해"` · IMG_6632 곤지암 `판매 어워드` 카드에서 `이달 최고 신기록 66.5 드럼` + `역대 최고 신기록 66.5 드럼` 동시 표시 지적)
-     - salesAwardsEvaluate(): 같은 마감일에 `alltime-high`(👑 역대 최고 신기록)가 달성된 날에는 `monthly-high`(🏆 이달 최고 신기록)를 추가하지 않음 — 상위 기록인 👑 역대 최고 1개만 표시(현황 카드·폭죽 팝업 둘 다).
-     - `alltime-high` 가 아닌 보통의 `monthly-high` 달성(8일째 이후 · 직전 당월 최고 대비 +5% 이상 · 역대 최고 미달)은 그대로 정상 표시.
-     - 다른 어워드(prev-month-100 · streak · daily-big-20 · daily-good-10 · weekday-beat · day-up · 조기 돌파 · 마진 배지) 판정·문구 무수정.
-     - 같은 v0.1.104 — 과거 입고 내역 주문량·탱크 번호 보강 (사용자 지시 `"내가 표시한 것처럼 저렇게 정보가 들어가야 되는데 밑에는 하나도 정보가 왜 안 들어간 거야?"` · IMG_6633): notes.md · e-Biz · 하이레벨 검증 기록으로 100% 확인된 data/live.json 보강 — 돌고래 12/27(21434896) `(주문 28,000L)` + `T1` · 12/25(21434899·21434900) 경유·휘발유 각 28,000L 주문 · 경유 T1·T6 / 휘발유 T2·T5 · 12/24(21431954·21431955) 경유·휘발유 각 28,000L 주문 · 경유 T1·T4 / 휘발유 T2·T5 · 곤지암 12/26(21434507·21434509) 경유 24,000L · 등유 4,000L 주문 · 경유 T2·T3 / 등유 T7 (`tanks` + `tanksByFuel`).
-     - cleanInboundDesc 복합 표기 지원: `inboundOrderQtyText`(단일 `28,000L 주문` · 같은 값 2개 `각 28,000L 주문` · 다른 값 2개 `경유 24,000·등유 4,000L 주문`) · `inboundTankGroups`/`inboundTankText`(`tanksByFuel` 묶음 → `T1·T6 · T2·T5 분할` / `T2·T3 · T7` · 모든 묶음이 2탱크 이상일 때만 끝에 ` 분할`). 멱등(정리된 문구를 다시 넣어도 동일) · 단순 1유종 형식 무변경 · order 정규화에 `tanksByFuel` 보존.
-     - 캐시: APP_VERSION = 'v0.1.104', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.104', styles.css?v=88(내용 무수정) · app.js?v=117 (index.html · gonjiam.html · sw.js APP_SHELL). Worker 무수정. */
-  /* v0.1.103: 🧹 주문·입금 탭 입고완료 내역 부제 정리 + 탱크 배분 표시 (2026-12-30 · 사용자 지시 `"이것도 필요 없는 정보야"` → `"심지어 위 위에 실출혈량이 있잖아 성남 이만 8000 주문 이렇게만 있으면 됐겠다 밑에 작은 글씨는"` → `"분할 입고 된 거만 아니면은 몇 번 탱크에 들어간 거를 얼마 들어 갔다는 거를 조금만 글씨로 알려 주는 것도 좋을 거 같은 데"` → 정정 `"그거는 정확히 알 수는 없지 정확한 수치는 몇 번째 그 얼마 들어갔다"`)
-     - 입고완료 항목 부제에서 실출하량 중복(`실출하량 28,280L`) · 탱크 반영 로그(`06:03~07:03 T2 반영 완료 (21434897)` · `14:03 탱크 반영 완료` · `탱크 반영 완료`) · 주문번호 꼬리 제거.
-     - 최종 표시: `성남 · 28,000L 주문 · T2`(단일 탱크) · `성남 · 28,000L 주문 · T1·T6 분할`(분할 입고 — 탱크별 리터는 입고 중 주유로 정확히 알 수 없어 숫자 없이 탱크 번호+`분할`만) · 탱크 정보 없으면 `성남 · 28,000L 주문` / 주문량도 없으면 `성남`. 온산·인천 등 다른 출하지도 동일.
-     - 탱크 정보 출처: order.tanks(배열/문자열) · order.note · desc 의 반영 로그 T번호 (`inboundTankIds` · `inboundTankText`).
-     - 표시 함수 `cleanInboundDesc(desc, status, order)`(cleanOrderDesc · renderRecentOrders 에서 호출) 전용 — data/live.json 원본 · 다른 상태(보류·입금대기·취소됨·배차대기·출하완료) 문구 무수정.
-     - 목록 필터(사용자 지시 `"취소 된 건 보여주지 말고 입고 된 것만 으로 하자 그리고 더 보기로 하면 7일 이상 쌓인 데이터 더 볼 수 있게 하면 좋을 거 같애"`): `취소됨`(취소·cancel) 건 숨김 · 오늘(KST) 포함 최근 7일(오늘~6일 전) + 예정(미래) 건만 기본 노출(`recentOrderDayDiffKst`) · 7일 초과 비취소 건은 목록 아래 `더 보기 (N건)` 버튼(`#recentOrdersMoreBtn`) → 펼치면 `접기` 토글(`recentOrdersShowAll`). data/live.json 원본 보존.
-     - 곤지암 동일 적용(사용자 지시 `"아까 삭제하라고 지시한 짜잘한 이런 글들 곤지암 셀프는 삭제 안했어?"`): v0.1.97/98 미니멀 UI 를 돌고래 전용 가드(`!isGonjiamMode() && store.id === 'dolgorae'` · `cleanMarket = !gon`) 제거 → 양 지점 공통 — ① 국제유가 카드: 부제·#msScoreRow 총점·#msAxes 5축·#msTarget 목표재고·#msFoot 안내문 hidden(헤더+4칸+핵심 3줄만) ② 금일 판매량: #intradayAvg 목표 % 박스 숨김 + 초록 바 #intradayBar·4유종만 ③ 일일 판매량 추이: 라벨 `12/29 (화)` 만(유종 필터 `경유 · 12/29 (화)`) + 기간 줄(.sales-hero-period) 제거. gonjiam.html `.ms-score-row` 에 id="msScoreRow" 추가. 곤지암 5탭·큰 글씨·?mode=ops 마진 비노출·어워드는 그대로.
-     - 캐시: APP_VERSION = 'v0.1.103', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.103', styles.css?v=87 · app.js?v=116 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.102: 🧹 축하 효과 미리보기 버튼 제거 (2026-12-29 · 사용자 지시 `"이제 돌고래 도 미리 보기 축하했지 미리 보기는 버튼 없애도 되잖아"`)
-     - 어워드 정식 오픈(v0.1.101) 이후 — index.html · gonjiam.html 설정 탭 `#awardsSettingCard` 에서 `🎉 축하 효과 미리보기` 버튼(#awardsPreviewBtn) 제거. `🏆 판매 축하 알림·효과` ON/OFF 토글과 설명 한 줄은 그대로.
-     - app.js: 미리보기 전용 코드(AWARD_PREVIEW_ITEMS · awardPreview · awardPreviewStop/Show/Next · awardsPreview · 버튼 바인딩) 제거 · showAwardCelebration 에서 미리보기 태그 처리 제거 → 실제 발동 판정 · 폭죽 팝업 · hero/sub 렌더링 · 지점별 dedupe key · `?mode=ops` 보안 가드는 그대로.
-     - index.html · gonjiam.html: `#awardsPreviewBtn` · `#awardPreviewTag` 제거. styles.css: `.award-preview-tag` 규칙 제거.
-     - 캐시: APP_VERSION = 'v0.1.102', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.102', styles.css?v=86 · app.js?v=115 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.101: 🏆 판매 어워드 · 🎉 폭죽 축하 팝업 · 낮 시간 배지 — 돌고래주유소 + 곤지암셀프 양 지점 정식 오픈 (2026-12-29 · 사용자 지시 `"그래 이제 테스트는 된 거 같애 인제 돌고래 랑 곤지암에 둘 다 정식으로 붙여서 돌려봐"`)
-     - 곤지암(gonjiam.html)에도 어워드 DOM 추가: 현황 탭 `#awardCard`(일일 판매량 추이 아래) · 설정 탭 `#awardsSettingCard`(판매 축하 알림·효과 토글 + 미리보기 버튼) · `#awardCelebrate`(사장님, 축하해요! · 확인 · Canvas 컨페티). 곤지암 기존 5탭·큰 글씨 모드·금일 판매량·일일 판매량 추이·국제유가 그대로.
-     - 양 지점 독립 판정: `intradayEarlyBeatEvaluate()` · `marginGoodEvaluate()` · `liveAwardsEvaluate()` · `renderAwards()` · `awardsPreview()` 의 돌고래 전용 가드 제거 → `store.id` 가 `dolgorae` / `gonjiam` 이면 각자의 `salesHistory`·`monthlyPnL`·`intradaySales` 로 판정(자료가 없으면 조용히 생략 · 가짜/더미 숫자 없음).
-     - 중복 방지 key 지점 분리: `ksj_awards_seen_v1` key 에 지점 ID prefix — `dolgorae:2026-12-29:daily-big-20` · `gonjiam:2026-12-29:daily-big-20`(awardScopedKey). 돌고래는 예전 prefix 없는 key 도 fallback 으로 확인해 중복 폭죽 0건.
-     - 권한 가드 유지: 💰 오늘 마진 좋아요! 배지는 `liveMarginAllowed()` 가 true 일 때만(돌고래 · PIN 해제 · 대표 화면). `?mode=ops`(아버님·주시현님) · `?mode=s` · `gonjiam.html` · 지점 전환 곤지암 · PIN 잠금에서는 절대 노출하지 않는다.
-     - index.html: 돌고래 ↔ 곤지암 지점 전환에서도 `#awardCard`·`#awardsSettingCard` 가 그 지점 기준으로 보이도록 `.dolgorae-only` 제거(마진 카드는 그대로 돌고래 전용).
-     - 캐시: APP_VERSION = 'v0.1.101', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.101', styles.css?v=85(큰 글씨 어워드 보정) · app.js?v=114 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.100: 🎉 돌고래 판매 어워드 축하 팝업 — `오늘 대박!` hero 를 오늘 판매 드럼 수로 · `지난달 기록 돌파!` sub 에 누적 드럼 수 병기 (2026-12-29 · 사용자 지시 `"이건 퍼센트만 나오자나"` · 첨부 IMG_6625)
-     - 🎉 오늘 대박!: hero `210.0 드럼`(실제 `curDrums + ' 드럼'` · 에메랄드 `tone: 'emerald'` 유지) / sub `평소 170.0드럼 대비 +23.5%`(실제 `'평소 ' + fmt1(toDrums(usual.avg)) + '드럼 대비 +' + usualPct.toFixed(1) + '%'`) — 미리보기 5/6 와 실제 판정 동일(170.0 × 1.235 = 209.95 ≈ 210.0 드럼).
-     - 🏆 지난달 기록 돌파!: hero `101.6%` 유지 / sub `12월 누적 4,750드럼 (○○○ L)`(실제 `N월 누적 ` + `awardDrumCountText(monthSum)` + `드럼 (` + fmt(monthSum) + ` L)` · 당월 누적 L ÷ 200 · 반올림 소수 0~1자리).
-     - 다른 4종(역대 최고 · 이달 최고 · 3일 연속 · 마감 전 조기 돌파!)과 v0.1.99까지 확정한 모든 UI·동작 유지. 현황 카드 detail 무변경.
-     - 캐시: APP_VERSION = 'v0.1.100', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.100', styles.css?v=84(내용 무수정) · app.js?v=113 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.99: 🎉 어워드 축하 팝업 — 주인공 숫자 `hero` 대왕 강조 + 중복 문구 제거 (2026-12-29 · 사용자 지시 `"역대 최고 신기록 이거는 255 드럼이 중요한 건데 그게 좀 강조가 되야지"` · `"강조가 되는 숫자가 있다면 그걸 강조 해야지"`)
-     - 각 어워드 항목을 label(위쪽 작은 제목) · hero(중앙 큰 주인공 숫자 32px · 골드/에메랄드) · sub(아래 보조 한 줄) 3단 구조로 개편.
-     - 6종: 👑 역대 최고(`255.4 드럼` / 리터 환산 `L` · `역대 최고!` 중복 삭제) · 🏆 이달 최고(`215.0 드럼` / `이전 최고 대비 +6.4%`) · 🏆 지난달 기록 돌파!(`101.6%` / `12월 누적 ○○○ L`) · 🔥 N일 연속 돌파(`N일 연속` / `지난주 같은 요일 대비 상승`) · 🎉 오늘 대박!(`+23.5%` / `평소 170.0드럼 대비` · 에메랄드) · 🔥 마감 전 조기 돌파!(`185.2 드럼` / `12:40 기준 · 지난주 화요일(181.6드럼) 추월`).
-     - AWARD_PREVIEW_ITEMS(미리보기 6종 큐)와 실제 salesAwardsEvaluate() / intradayEarlyBeatEvaluate() 판정 객체 모두 같은 hero · sub 를 채운다(현황 카드용 detail 은 그대로 유지).
-     - awardCheerItemsHtml: label → hero → sub 순서로 렌더 · hero 없으면 기존 detail 로 폴백 · `tone: 'emerald'` 는 `.is-emerald`.
-     - v0.1.98까지 확정한 동작 유지(확인·Esc 닫힘 · 컨페티 자연 소멸 · 헤드라인 `사장님, 축하해요!` · 낮/밤 게이트 · gonjiam.html 무수정 · 금일 판매량 초록 바 · 국제유가 총점 숨김).
-     - 캐시: APP_VERSION = 'v0.1.99', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.99', styles.css?v=83 · app.js?v=112 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.98: 🧹 돌고래주유소(index.html) `🌍 국제유가 · 가격 신호` 카드 — `총점 0점` 뱃지가 포함된 점수 행(`.ms-score-row`) 전체를 hidden 처리 (2026-12-29 · 사용자 지시 `"국제 유가에서 총점 영 점도 삭제해버려"`).
-     - 남는 구성: 헤더(`🌍 국제유가 · 가격 신호` + `─ 보합 · 유지`) + 4칸 시세(WTI · 브렌트 · 두바이 · 원/달러) + 핵심 요약 3줄.
-     - `#msScoreRow`(index.html 신규 id) hidden + `#msScore` hidden·빈 문자열 · 과거 캐시 HTML(id 없는 경우)는 `#msScore` 부모 행 폴백 · `!isGonjiamStation()` 전용 · 곤지암 무수정 · 뒷단 점수 계산(live.json)은 그대로.
-     - 같은 v0.1.98: 돌고래 `⛽ 금일 판매량` 카드 — `목표 XXX.X 드럼 / XX.X%` 우측 박스(`#intradayAvg`)는 계속 숨김, 그 아래 초록 진행 바(`#intradayBar`)만 다시 표시(라벨 없는 게이지 바 · `intradaySameWeekdayTarget()` 기준 너비 그대로). 사용자: `"금일 판매량에서 밑에 그래프 에너지 채워 주는 거는 없으니까 좀 심심하네"`.
-     - 캐시: APP_VERSION = 'v0.1.98', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.98', styles.css?v=82 · app.js?v=111 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.97: 🧹 돌고래주유소(index.html) `금일 판매량` 카드 — 우측 상단 목표 % 비교 박스(`목표 XXX.X 드럼 / XX.X% / 전주 ○ 기준`)와
-     그 아래 목표 % 진행 바 제거 (2026-12-29 · 사용자 지시 `"금일 판매량에 전주 기준% 카드는 빼 버리자"` + 빨간 동그라미 캡처로 진행 바까지 제거 확정).
-     - 판매량 큰 숫자(`XX.X 드럼 (XX,XXX L)`) 바로 아래 유종별 4칸(경유 · 무연 · 고급 · 등유)이 깔끔하게 이어짐 · `#intradaySalesCard.is-clean`.
-     - `!isGonjiamMode() && store.id === 'dolgorae'` 에서만 숨김 — gonjiam.html · 곤지암 업장 표시는 기존 그대로(목표 % 박스·진행 바 유지).
-     - DOM 요소(#intradayAvg · #intradayBar)는 남겨 두고 hidden 처리 · 어워드 판정(dailySalesHistory 직접 참조) 무영향 · intradaySameWeekdayTarget 등 계산 함수 유지.
-     - 같은 v0.1.97: 돌고래 `일일 판매량 추이` 히어로 문구 정리 — 라벨 `최근 일일 판매량 · 전체 · 12/29 (화)` → `12/29 (화)` (유종 필터는 `경유 · 12/29 (화)` 유지) · 리터 아래 기간 줄(`12/28 14:03 → 12/29 14:03`) 제거(store.id === 'dolgorae' 전용 · 곤지암 무수정).
-     - 같은 v0.1.97: 돌고래 `🌍 국제유가 · 가격 신호` 카드 다이어트 — 부제(`시범 표시 · 1/9 주평 전환 대비`) · 세부 점수 줄(`유가 −1 · 환율 +1 · 지정학 +2 · 수급 −1 · 국내 −1`) · 초록 뱃지(`목표 재고 2.5~3.0일분`) · 맨 아래 안내문(`업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`) 제거. 헤더 + 우측 신호 뱃지 + 4칸(WTI · 브렌트 · 두바이 · 원/달러) + `총점 X점` 뱃지 + 요약 불릿 3줄만 남김(!isGonjiamStation() 전용 · 곤지암 무수정 · `#marketSignalCard.is-clean`).
-     - 캐시: APP_VERSION = 'v0.1.97', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.97', styles.css?v=81 · app.js?v=110 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.96: 🔥 마감 전 조기 돌파! · 💰 오늘 마진 좋아요! — 돌고래 낮 시간(08:00~20:59 KST) 실시간 배지·축하 2종 + 축하 팝업 헤드라인 교체 + 미리보기 6종 순차 큐 (2026-12-29)
-     - 낮 시간대(08:00 <= KST hour < 21:00)만 활성 · 밤(21:00~07:59 KST)은 자동 발동·칩 표시 모두 조용히 생략.
-     - 🔥 마감 전 조기 돌파!(big · 폭죽 ON · 확인 눌러야 닫힘): 오늘 마감(돌고래 14시) 전 진행 중 누적 판매량(dolgorae.intradaySales.total)이 지난주 같은 요일 마감(date-7, 없으면 어제 마감 date-1)을 넘은 순간.
-       · detail 예: `12:40 기준 185.2드럼 · 지난주 화요일(181.6드럼) 추월!` · dedupe key YYYY-MM-DD:intraday-early-beat (하루 1회 자동 발동).
-     - 💰 오늘 마진 좋아요!(chip · 폭죽 OFF): 실시간 추정 순마진(dolgorae.liveMargin.weightedMarginPerL) >= 18.0원/L (마진 히스토리가 live.json 에 없어 절대 기준 — README v0.1.96 근거 참조).
-       · detail 예: `추정 평균 19.2원/L · 일 약 ○○○원` · 손익 PIN 잠금·간편 보기에서는 표시하지 않음(liveMarginAllowed).
-     - v0.1.95 확정 기준(어워드 5종 + 배지 3종 · 확인 버튼·Esc 로만 닫힘 · 설정 토글) 전부 그대로 유지 · gonjiam.html 은 버전·캐시버스터 3줄만.
-     - 축하 팝업 헤드라인 `사장님, 대박!` → `사장님, 축하해요!` (사용자 피드백: `오늘 대박!` 과 '대박' 중복).
-     - 설정 탭 `🎉 축하 효과 미리보기` → 빅 어워드 6종(역대 최고 · 이달 최고 · 지난달 돌파 · 3일 연속 · 오늘 대박 · 마감 전 조기 돌파)을 `미리보기 1/6` ~ `6/6` 태그로 하나씩 순차 표시 · `확인` 마다 다음 항목 + 새 컨페티 · `6/6` 확인·`Esc` 로 종료 · ksj_awards_seen_v1 미변경(preview:true).
-     - 캐시: APP_VERSION = 'v0.1.96', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.96', styles.css?v=80 · app.js?v=109 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.95: 🏆 판매 어워드 최종 확정 기준 적용 (2026-12-29)
-     - 사용자 확정 기준: 폭죽 ON(빅 어워드) = 👑 역대 최고 신기록 · 🏆 이달 최고 신기록(초반 유예+쿨다운) · 🏆 지난달 기록 돌파! · 🔥 3일/5일 연속 돌파 · 🎉 오늘 대박!(신규)
-       폭죽 OFF(현황 탭 배지 칩) = 📈 어제보다 상승 · 🔥 지난주 같은 요일 돌파 · 💪 기세 좋은 날(신규).
-     - 🏆 이달 최고 신기록: 매달 1~7일(day<=7)은 아예 판정하지 않고(초반 유예), 8일째부터 직전 당월 최고치 대비 +5% 이상일 때만 발동(쿨다운 · 살짝 넘은 날은 조용히 기록만 넘김).
-     - 🎉 오늘 대박!(big · 폭죽 ON): 오늘 제외 직전 일일 기록(최대 30일 · 최소 7일 표본)의 평소 일평균 대비 +20% 이상. dedupe key YYYY-MM-DD:daily-big-20 · 보조 텍스트 `평소 170.0드럼 대비 +23.5%`.
-     - 💪 기세 좋은 날(chip · 폭죽 OFF): 같은 평소 일평균 대비 +10% 이상 ~ +20% 미만 (+20% 이상은 🎉 오늘 대박!으로 승격해 중복 표시 안 함).
-     - 기존 확정 동작 유지: prev-month-50 없음 · #awardCelebrate 는 확인 버튼(·Esc)으로만 닫힘 · 설정 탭 토글/미리보기 유지 · gonjiam.html 5탭·동작 무변경.
-     - 캐시: APP_VERSION = 'v0.1.95', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.95', styles.css?v=79 · app.js?v=108 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.94: 🎉 축하 팝업 확인 버튼 고정 — 자동 종료 제거, 확인 버튼(·Esc)으로만 닫힘 (2026-12-29)
-     - 사용자 지시: "폭죽 터지는 거 좋은데 그냥 사라지니까 어리둥절 하고 사라진 거 같애 확인을 눌러야지 사라지는 걸로 바꿨으면 좋겠어"
-     - #awardCelebrate 자동 종료 타이머(3.8초 setTimeout → awardClose) 제거 · 오버레이 배경 탭 닫기도 제거 → 닫힘은 #awardCloseBtn(확인) 클릭 · Esc 키만.
-     - Canvas 컨페티 파티클은 각자 ttl(2.2~3.6초)이 끝나면 자연스럽게 사라지고, 파티클·예약 버스트가 모두 끝나면 requestAnimationFrame 루프를 스스로 멈춰 캔버스를 비운다(CPU 절약). 말풍선 카드는 확인 버튼을 누를 때까지 그대로 유지.
-     - 미리보기(preview:true)와 실제 자동 발동 모두 동일 동작. gonjiam.html · 곤지암 5탭·동작 무변경.
-     - 판매 어워드 규정 정정(사용자 피드백): "전월 판매량 50% 돌파는 시기에 따라 다르잖아. 50%를 언제 돌파하느냐에 따라 기분이 좋고 안 좋을 수 있는데" → prev-month-50 어워드 완전 제거 · prev-month-100(전월 판매량 100% 돌파)만 빅 어워드로 유지 — 문구는 제목 `지난달 기록 돌파!` · 아이콘 🏆 (보조 텍스트 `N월 누적 XXX,XXX L · N%` 유지). 현 실데이터(전월 100% 미만)는 어워드 0건 → 현황 #awardCard 숨김(미리보기는 기본 축하 문구로 정상 동작).
-     - 캐시: APP_VERSION = 'v0.1.94', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.94', styles.css?v=78 · app.js?v=107 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.93: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용 시범 (2026-12-29)
-     - 사용자 의도: "오늘 어제 보다 더 많이 팔았다 하면 푸시알림으로 축하합니다 ... 이번 달 최고 매출 달성 빠빵 하고 뭔가가 터진다 ... 앱에 들어가면 축하해 준다" → "그래 돌고래 먼저 1번 해 보자"
-     - 데이터: data/live.json dolgorae.dailySalesHistory(일일 판매량 L) + dolgorae.monthlyPnL(전월 판매량 volume)만으로 판정. 비교 자료가 없는 항목은 조용히 생략(가짜·더미 수치 없음).
-     - 일상 달성(chip): 🔥 지난주 같은 요일 돌파 · 📈 어제보다 +N.N 드럼
-     - 빅 어워드(big · 폭죽 발동): 🏆 이달 일일 최고 신기록 · 👑 역대 최고 신기록 · 🔥 3일/5일 연속 돌파 · 🎯 당월 누적 전월 판매량 50%/100% 돌파
-     - 현황 탭 #awardCard(돌고래 전용 · .dolgorae-only) + Canvas 컨페티 오버레이(#awardCelebrate · 김소장 말풍선 icons/header-avatar.png · 3.8초 자동 종료 · 탭/버튼 닫기)
-     - 중복 방지: localStorage ksj_awards_seen_v1 에 발동 award key(예: 2026-12-29:monthly-high · 2026-12:prev-month-50) 저장 → 동일 기록 딱 1회 자동 발동. 미리보기(preview)는 저장 안 함.
-     - 설정 탭 #awardsSettingCard: 판매 축하 알림·효과 ON/OFF(#awardsToggle · ksj_awards_enabled_v1 · 기본 ON) + 🎉 축하 효과 미리보기(#awardsPreviewBtn)
-     - gonjiam.html · 곤지암 5탭·동작 무변경(마크업 없음 → 앱은 곤지암에서 비노출).
-     - 캐시: APP_VERSION = 'v0.1.93', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.93', styles.css?v=77 · app.js?v=106 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.92: 🧹 돌고래주유소 CCTV 탭·설정 카드·관련 로직 전부 제거 → 하단 4탭 (현황 | 주문·입금 | 손익·지출 | 설정)
-     - 사용자 결정: "CCTV 별로인거 같애 그냥 KT텔레캅 토탈 앱으로 보면 마음대로 조절 할 수 있고 더 좋은 거 같애" → CCTV 기능 철수.
-     - index.html: 하단 `CCTV` 탭 버튼 · `#tab-cctv` 패널 · 설정 탭 `#cctvSettingsCard`(📹 CCTV 주소 설정) 삭제. 업무지시 패널은 gonjiam.html 공용이라 종전처럼 숨김 유지.
-     - app.js: CCTV_API_URL · cctv* 상태/함수/리스너 · initCctv · activateTab 의 cctv/설정 탭 fetch 훅 · cctvFitPanel 호출 제거 → /api/cctv/url 호출 0건.
-     - styles.css: .cctv-* 전용 스타일 전부 삭제. gonjiam.html 은 5탭(업무지시 포함) 그대로.
-     - 캐시: APP_VERSION = 'v0.1.92', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.92', styles.css?v=76 · app.js?v=105 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.91: 🔗 CCTV 주소 자동 연동 — Worker v20 GET /api/cctv/url?station=dolgorae
-     - CCTV 탭 활성화 · 새로고침 버튼 · 설정 탭 진입 · 앱 시작 시 Worker 를 비동기 조회(fetch cache:'no-store')해 최신 주소를 가져온다.
-     - 우선순위: ① 설정 탭에서 직접 입력 저장한 주소(localStorage ksj_cctv_url_dolgorae) > ② Worker 응답 streamUrl(없으면 url + /stream.html?src= + stream) > ③ 기본값 trycloudflare(Worker 실패·오프라인·url:null 폴백).
-     - 설정 카드 `📹 CCTV 주소 설정`: 안내 `PC 재부팅 후에도 최신 주소를 자동으로 가져와요.` · 모드 뱃지(자동 연동 중 / 직접 입력) · 현재 적용 주소 · `자동 연동` 버튼(수동 저장 지우고 Worker 최신 주소로 즉시 복귀).
-     - 캐시: APP_VERSION = 'v0.1.91', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.91', styles.css?v=75 · app.js?v=104 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.90: 📹 돌고래주유소 실시간 CCTV 전용 탭 (go2rtc PC 화면 중계 · trycloudflare 임시 터널)
-     - index.html(대표님 화면): 하단 4번째 탭 `업무지시` → `CCTV` 로 교체(현황|주문·입금|손익·지출|CCTV|설정). 업무지시 패널·JS 로직은 gonjiam.html 과 공용이라 그대로 보존. gonjiam.html 은 기존 `업무지시` 탭 그대로(미노출).
-     - `CCTV` 탭을 누를 때(activateTab('cctv'))만 iframe 생성 · 다른 탭으로 옮기면 src 를 about:blank 로 비우고 제거해 스트림을 즉시 끊는다. sessionStorage 탭 기억값에는 'cctv' 를 저장하지 않는다(앱을 다시 열 때 자동 로드 금지).
-     - 스트림 URL = {base}/stream.html?src=screen · 기본값 https://fares-reliability-venice-acquire.trycloudflare.com · 기기별 localStorage 'ksj_cctv_url_dolgorae' 에 저장.
-     - 설정 탭 `📹 CCTV 주소 설정` — 입력 주소는 끝의 `/` · `/stream.html?...` 경로를 떼고 base origin 으로 정규화(http/https 만 허용).
-     - 캐시: APP_VERSION = 'v0.1.90', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.90', styles.css?v=74 · app.js?v=103 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.89: 🟢 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 색상 → A안 · S-OIL 에메랄드 그린 (사용자 확정 — 시안 downloads/pill_color_mockups_390.png)
-     - styles.css: 라이트(초록 헤더 #006B3F 위) 배경 rgba(6, 78, 59, 0.55) · 테두리 1px solid rgba(110, 231, 183, 0.55) · 글씨 #ecfdf5 (종전 흰 반투명 rgba(255,255,255,.16) / rgba(255,255,255,.34) / #f0fdf4).
-     - 다크(슬레이트 헤더 #0f172a 위): 배경 #0f4c36 · 테두리 1px solid #2dd494 · 글씨 #d1fae5 (종전 rgba(224,242,254,.12) / .30 / #e0f2fe).
-     - 크기·패딩·레이아웃은 v0.1.88 그대로 (기본 14px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px).
-     - 캐시: APP_VERSION = 'v0.1.89', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.89', styles.css?v=73 · app.js?v=102 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.88: ✨ 상단 헤더 주유소명 캡슐 뱃지(.brand-station-pill) 한 단계 확대 (사용자 지시 "조금 더 키워 주면 좋을 거 같은 데 각자의 주유소 명의 너무 작은 거 보다는")
-     - styles.css: .brand-station-pill 기본 14px · 700 · 4px 12px (종전 12px · 3px 10px) · 곤지암(gonjiam.html — 상단 지점 토글 없음) 14.5px · 4.5px 12px · html.font-large 15.5px · 4.5px 12px.
-     - ≤420px 모바일(.has-station-switch 포함): 캡슐 13px · 3.5px 10px (종전 11px · 2px 8px) · html.font-large + 지점 토글 13px · 제목 22px — 375px·390px 한 줄 유지.
-     - 캐시: APP_VERSION = 'v0.1.88', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.88', styles.css?v=72 · app.js?v=101 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.87: ✨ 상단 헤더 `● 온라인` 뱃지 제거 · 지점명 부제 → 타이틀 오른쪽 같은 줄 라운드 캡슐 뱃지(B안) (사용자 확정 "너무 주유소 이름이 너무 작아서 우측에 온라인이라는 거 없애도 되잖아" + "B안")
-     - index.html · gonjiam.html: 헤더 .net-pill(#netPill/#netText — ● 온라인) 삭제 · .brand-text 안 <h1>김소장 AI</h1> 오른쪽에 <span class="brand-station-pill" id="brandStoreName"> (돌고래주유소 / 곤지암셀프) 같은 가로 줄 배치.
-     - app.js: updateNet() 과 online/offline 리스너 · 시작 시 updateNet() 호출 삭제(온라인 상태 뱃지 미사용 — 남은 실시간 동기화 online 리스너는 유지). stationSubtitle()/renderStationSubtitle() 는 그대로 #brandStoreName 텍스트 갱신.
-     - styles.css: .net-pill 계열 삭제 · .brand-text flex row · .brand-station-pill 캡슐(12px·700·3px 10px·999px·반투명 배경+테두리+밝은 글씨, 다크 #e0f2fe) · ≤420px 11px/2px 8px · html.font-large 13px · 375px+큰 글씨+지점 토글 22px/12px.
-     - 캐시: APP_VERSION = 'v0.1.87', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.87', styles.css?v=71 · app.js?v=100 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.86: 🏷️ 본문 업장 배너(#storeBanner) 제거 · 상단 헤더 타이틀 아래 작은 지점명 부제 표시 (사용자 지시 "배너 아예 없애고 위에 김 소장 AI 밑에 쪼꼬맣게 돌고래 주유소 라고 쓸래 차라리 곤지암은 곤지암 셀프 라고 쓰고")
-     - index.html · gonjiam.html: <div class="store-banner" id="storeBanner"> ⛽ + 업장명 삭제 · 헤더 .brand-text 의 <h1>김소장 AI</h1> 바로 아래 <p class="brand-sub" id="brandStoreName"> 추가 (돌고래주유소 / 곤지암셀프).
-     - app.js: renderStoreBanner() → renderStationSubtitle(store) 로 정리 — store.id 'gonjiam' → '곤지암셀프', 'dolgorae' → '돌고래주유소', 새 업장은 store.name. #storeName/#storeBanner 참조 제거. 지점 전환 토글(#stationSwitch)은 그대로.
-     - styles.css: .store-banner/.store-badge/.store-name 삭제 · .brand-sub (11.5px · 민트-그레이 · 한 줄 ellipsis · 헤더 배경 대비).
-     - 캐시: APP_VERSION = 'v0.1.86', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.86', styles.css?v=70 · app.js?v=99 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.85: 🧹 상단 업장 배너 정리 — `현재 업장` 라벨 · `실측 데이터` 배지 · 오른쪽 `업장 전환 ›` 제거 (사용자 지시 IMG_6556 "전환 버튼도 빼버려 위에 오른쪽 상단에 버튼으로 있잖아 어차피 업장 전환 하는 거")
-     - index.html · gonjiam.html: 업장 배너를 <button> → 정적 <div class="store-banner" id="storeBanner"> 로 바꾸고 안을 `⛽ + 업장명(#storeName)` 한 줄만 둔다. .store-eyebrow · #storeTag(실측 데이터/샘플 템플릿) · .store-switch 삭제.
-     - app.js: renderStoreBanner() 는 업장명만 반영(#storeTag · #storeMeta 갱신 코드 삭제) · 배너 클릭 리스너(#storeSheet 열기) 삭제 — 전환은 상단 헤더 [돌고래 | 곤지암] 토글이 담당 · applyGonjiamUi() 의 .store-switch 숨김 코드 삭제.
-     - styles.css: .store-banner 를 justify-content: center 한 줄 정적 배너로 정리(커서·눌림 효과 제거) · .store-info/.store-eyebrow/.store-switch/.store-meta 및 곤지암 전용 숨김 규칙 삭제. 상단 헤더 전환 스위처(#stationSwitch) · 업장 데이터/전환 로직(setActiveStation · switchStore) · 업장 선택 시트(#storeSheet) 마크업은 그대로 유지.
-     - 캐시: APP_VERSION = 'v0.1.85', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.85', styles.css?v=69 · app.js?v=98 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.84: 🧹 설정 탭 `테스트 데이터 초기화` 버튼(#resetDataBtn) 제거 — 사용자 지시 "초기화 버튼 없애는 게 나을 거 같은 데 초기화 시킬 일이 없잖아"
-     - index.html · gonjiam.html: 설정 탭 `화면 · 앱 정보` 카드의 #resetDataBtn 버튼 삭제.
-     - app.js: #resetDataBtn 클릭 리스너(테스트 데이터 초기화 핸들러 · 이제 안 쓰는 pnlPinRemove) 삭제 · applyGonjiamUi() 의 `이 기기 데이터 초기화` 텍스트 덮어쓰기 삭제 · 손익 비밀번호 잠금 화면 안내문에서 없어진 초기화 경로 문구 정리.
-     - manual.html: 데이터 초기화 버튼을 안내하던 FAQ 2곳 정리. 다른 설정(손익 비밀번호 · Face ID · 푸시 · 화면 테마 · 글자 크기 · 튜토리얼)은 그대로.
-     - 캐시: APP_VERSION = 'v0.1.84', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.84', app.js?v=97 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=68 · data/live.json · Worker 무수정. */
-  /* v0.1.83: 🌙 설정 탭 화면 테마 3단 — [라이트 | 밤낮 자동 | 다크]
-     - 기기별 localStorage `ksj_theme_mode`(기본 'light' — 기존 어머님·가족 화면 그대로).
-       · 'light' → <html data-theme="light"> · 'dark' → <html data-theme="dark">
-       · 'auto' → 한국 시각(Asia/Seoul, UTC+9 고정) 기준 06:00 <= 시 < 18:00 라이트 · 18:00~06:00 다크.
-         1분마다 재점검(setInterval 60초) + 화면 복귀 시 재적용 → 06:00 / 18:00 경계에서 실시간 전환.
-     - index.html · gonjiam.html <head> 인라인 스크립트가 같은 규칙으로 첫 페인트 전에 적용(FOUC 없음).
-     - 기존 상태 저장본(state.theme === 'dark')만 ksj_theme_mode 가 없을 때 다크로 이어 받는다.
-     - 검증용 헬퍼: ksjThemeModeNormalize · ksjSeoulHour · ksjResolveTheme · ksjThemeModeRead · ksjThemeModeWrite · applyTheme · initTheme.
-     - 캐시: APP_VERSION = 'v0.1.83', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.83', app.js?v=96, styles.css?v=68 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.82: ✏️ 입고확인 문구 단순화 — `탱크 약 +N L 반영 (실출하 확인 전)` → `탱크 입고 확인 (실출하 확인 전)`
-     - 주문 제목에 이미 주문량(`28,000L`)이 있어 탱크 실측 차이 숫자(`+27,674 L`)가 "왜 덜 들어왔지?" 혼란을 준다는 피드백.
-     - `autoReceiveDesc()` 반환 문구만 변경(함수 시그니처 유지). 배지 `입고확인` · 매칭 로직 · Worker · data/live.json 무수정.
-     - 캐시: APP_VERSION = 'v0.1.82', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.82', app.js?v=95 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=67 무수정. */
-  /* v0.1.81: ⚡ 10분 자동 입고확인 배지 — Worker v18 `hilevel:latest.autoDeliveries` 연동
-     - Worker `syncHilevel` 이 10분마다 하이레벨 탱크에서 직전 정상값 대비 +5,000 L 이상 급증을 감지해
-       `autoDeliveries: [{station, fuel, date, detectedAt, deltaLiters, tanks}]` 를 hilevel:latest 안에 기록한다(AI 사용량 0 · 별도 KV 쓰기 0).
-     - `applyHilevelLatest()` → `applyHilevelAutoDeliveries()` 가 GET /api/hilevel/latest 의 autoDeliveries 를 지점별로 store.autoDeliveries 에 반영.
-     - `renderRecentOrders()`: `주문·입금` 탭 `최근 주문 · 입고 대조` 카드에서 상태가 **배차대기/출하대기**인 주문이
-       같은 날짜(M/D)·같은 유종의 autoDeliveries 와 매칭되면 배지를 **`입고확인`(초록 `tag-ok`)** 으로,
-       설명 줄을 **`탱크 약 +27,700 L 반영 (실출하 확인 전)`** 으로 바꿔 표시한다.
-       → live.json 이 그 주문을 `입고완료` + 정확한 실출하량으로 갱신하면 기존 표시가 그대로 우선한다(대기 상태에서만 전환).
-     - `autoOrderFuels()` · `autoOrderMonthDay()` · `autoReceiveMatch()` · `autoReceiveDesc()` · `normalizeAutoDeliveries()` 신설.
-     - defaultDolgorae/gonjiam·loadState 에 `autoDeliveries: []` 기본값.
-     - 캐시: APP_VERSION = 'v0.1.81', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.81', app.js?v=94 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=67 · data/live.json 무수정. */
-  /* v0.1.80: 🧹 설정 탭 → 푸시 알림 카드에서 `테스트 알림 보내기` 버튼(#pushTestBtn) · onPushTestClick 핸들러 · 관련 안내 문구 제거 — 일반 사용자에게는 `알림 켜기 / 알림 끄기` 토글과 상태 표시만 남긴다.
-     - index.html · gonjiam.html: #pushTestBtn 버튼 삭제 · manual.html 의 테스트 알림 안내 삭제 · 알림을 켠 직후 toast `알림을 켰어요!` 로 변경.
-     - 알림 구독/해제(POST /api/push/subscribe · /api/push/unsubscribe) 로직은 그대로 유지. Worker `/api/admin/push` · `/api/push/test` 엔드포인트는 무수정.
-     - 캐시: APP_VERSION = 'v0.1.80', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.80', app.js?v=93 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=67 · data/live.json · Worker 무수정. */
-  /* v0.1.79: ⛽ 현황 카드 2개(금일 판매량 · 일일 판매량 추이)의 `7일 평균` 기준 → `전주 같은 요일` → `최근 4주 같은 요일 평균` 자동 전환으로 통일 (2026-12-28 사용자 확정 “그런 게 맞는 거 같애”)
-     - v0.1.77 헬퍼 salesPrevSameWeekday() · salesWeekdayCompare() 그대로 재사용.
-     - ⛽ 금일 판매량 카드 오른쪽 박스 & 진행률 바(intradaySameWeekdayTarget): 진행 중 영업일의 마감 예정일(baseAt + 1일) 요일과 같은 과거 마감 일자 최신순 최대 4개.
-       · 0개(곤지암 초기) → 기존 intradayAvgInfo() `7일 일평균` 폴백 · 1~3개 → `목표 170.0 드럼` + 작은 보조 라벨 `전주 월 기준` · 4개 이상 → `4주 월 평균 기준`. %·막대 게이지도 같은 목표 기준.
-     - 일일 판매량 추이 히어로 오른쪽 박스: `전주 일 대비` / `−31.7 드럼 · −17.9%` (그 날짜의 요일 자동) · 4개 이상이면 `4주 일 평균` · 0개면 `—`.
-     - index.html·gonjiam.html: #salesHeroDeltaLabel id · #intradayAvgSub 작은 보조 라벨 추가. styles.css: .intraday-avg-sub.
-     - 캐시: APP_VERSION = 'v0.1.79', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.79', app.js?v=92 · styles.css?v=67 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.78: 📊 주간 수급보고 완료 팝업·이력 모달에 `판매량 분석 요약` 박스(#rnInsights) 추가 — Worker reportNotice.insights(문자열 배열) 전용
-     - 위치: 기초·총 입하·기말 3칸(rnKpis) 아래 · `제출 … KST`(rnSubmitted) 위. `index.html` · `gonjiam.html` 모두 `<div id="rnInsights" class="rn-insights" hidden></div>`.
-     - `openReportNoticeModal()`: `n.insights`가 배열이고 빈 줄을 뺀 항목이 1개 이상일 때만 표시(없거나 빈 배열 → hidden·innerHTML 비움) — 최대 4줄.
-       헤더 `📊 판매량 분석 요약` + 불릿 리스트. 기존 표시 규칙 유지: 전용 보기(?mode=s) 금지 단어는 reportSimpleTxt로 거르고, 유종 이름은 shortFuelLabel로 2글자(경유·무연·고급·등유) 통일.
-     - v0.1.75 원칙 유지: `※ … 요약으로 정리했어요.` note 계속 숨김 · 사업자번호 괄호 제거 · `제출 2026-12-28 11:02 KST` 유지.
-     - Worker `normalizeReportNotice()`에 `insights` 배열 저장 추가(v15 · 최대 6개×220자) — `POST /api/admin/set-report-notice`로 52주차 reportNotice에 3줄 반영.
-     - styles.css: 라이트 모드용 차분한 연한 카드 `.rn-insights`·`.rn-insights-head`·`.rn-insights-list` 추가.
-     - 캐시: APP_VERSION = 'v0.1.78', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.78', app.js?v=91 · styles.css?v=66 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json 무수정. */
-  /* v0.1.77: 📊 일일 판매량 전체 내역 모달 비교 기준 — `7일 평균 대비` → 같은 요일 대비(전주 같은 요일, 4주 쌓이면 최근 4주 같은 요일 평균으로 자동 전환)
-     - 2026-12-28 사용자 지시(IMG_6460): “7일 평균 대비는 그닥 도움이 안 되는 거 같애… 주말에 많이 팔리고 월요일엔 적게 팔리고… 지난주에 같은 날 대비 +-가 오히려 의미 있는 수치… 나중에 4주 쌓이면 앞으로 4주치 평균으로만”.
-     - `salesPrevSameWeekday()`·`salesWeekdayCompare()`·`salesAllRowHtml()` 신설 — 해당 날짜(D) 이전 날짜 중 요일(getDay)이 같은 기록을 최신순 최대 4개 수집(전체·유종별 경유/무연/고급/등유 필터 모두 동일 적용).
-       · 0개 → `—` · 1~3개 → `전주 같은 요일`(가장 최근 1개) · 4개 이상 → `최근 4개(4주) 평균`. 표시는 기존 `+N.N 드럼 / +X.X%`(빨강)·`−N.N 드럼 / −X.X%`(파랑) 그대로, 행마다 작은 `전주 대비` / `4주 평균` 서브 라벨 + 툴팁.
-     - 컬럼 헤더(`#salesAllHeadDelta`, index.html · gonjiam.html) 자동 전환: 표시 행 중 하나라도 4주 평균을 쓰면 `4주 요일 평균`, 아니면 `전주 같은 요일`.
-     - 캐시: APP_VERSION = 'v0.1.77', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.77', app.js?v=90 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=65 · data/live.json · Worker 무수정. */
-  /* v0.1.76: 🎩 사용자 호칭 `사장님` 통일 (2026-12-28 사용자 지시 — 김소장 AI를 쓰는 모든 유저는 예외 없이 무조건 `사장님`)
-     - 업무지시 탭 카드의 발신자 표시를 모든 모드에서 `사장님`으로 통일 — `chatSenderLabel()` 신설, `ordersRender()`에서 `m.sender` 대신 표시.
-     - 서버 전송·저장용 발신자 식별자(`chatSender()` 반환값: 대표님 · 안소현님 · 어머님(곤지암) · 아버님(곤지암) · 주시현님(곤지암))은 Worker `CHAT_SENDERS` 허용 목록·관리 구분용이므로 그대로 둔다(실제 로직 무수정).
-     - manual.html 사용자 안내 문구의 `어머니` 호칭 정리(`사장님` 또는 중립 표현). 주석·권한·모드 키(`owner`/`ops`/`s`)·`data/live.json`·Worker 무수정.
-     - 캐시: APP_VERSION = 'v0.1.76', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.76', app.js?v=89 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css?v=64 · data/live.json · Worker 무수정. */
-  /* v0.1.75: 주간 유류 수급보고 완료 팝업 상단 중복 문구 정리 + 안내 문구 다이어트
-     - 배지: `📊 주간 유류 수급보고 완료` 반복 → 지점명 `돌고래`(곤지암은 `곤지암`)만 (아이콘 유지).
-     - 제목: `{week}주차 유류 수급보고 완료` (예: `52주차 유류 수급보고 완료`).
-     - 부제(rnPeriod): 앞 `52주차 · ` 중복 제거 → `{period}` (예: `2026-12-21 ~ 12-27`).
-     - 요약 박스(rnSummary): `(사업자번호 610-85-02516 통일)` 같은 사업자번호 괄호 문구는 렌더링 단계에서 제거 → `oilreport.or.kr 제출·상세 검증 완료`.
-     - 하단 `※ 52주차 실제 보고 내용 · 날짜별 입고 내역은 요약으로 정리했어요.`(note) 삭제 · `제출 2026-12-28 11:02 KST`(submittedAt) 유지.
-     - 표·숫자·이력·`확인 (닫기)` 버튼 그대로. 캐시: APP_VERSION = 'v0.1.75', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.75', app.js?v=88 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
-  /* v0.1.74: 보류주문 0건일 때 빨간 `입금 필요` 경고 제거 — 차분한 초록 톤 `입금할 금액 없음` (+ `보류주문 0건 · 기존 채권잔액 {ar}원`)
-     - 돌고래·곤지암 공통: store.recentOrders(live.json orders)에서 상태가 `보류`·`입금대기`인 실제 보류주문만 집계(취소됨·입고완료 제외).
-       돌고래는 Worker pendingOrder(status=held)·unpaidAlert(활성)도 보류/미입금 신호로 본다(곤지암에는 섞지 않음).
-     - 보류주문 1건 이상 또는 unpaidAlert 활성 → 기존 그대로 빨간 배너 `⚠️ 입금 필요: {amount}원 · {due} 전`(금액은 계산기 값·서버 알림·보류주문 desc 의 입금액 중 큰 값).
-     - 보류주문 0건 → 빨간 배경/글씨/⚠️ 제거, `.alert-banner.is-calm`(초록 톤) · `✓ 입금할 금액 없음` + 작은 부제 `보류주문 0건 · 기존 채권잔액 {ar}원`. 권한 숨김 규칙(손익 비밀번호·?mode=s/ops)은 그대로.
-     - 캐시: APP_VERSION = 'v0.1.74', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.74', app.js?v=87 · styles.css?v=64 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
-  /* v0.1.73: 카드 제목 워딩 `⛽ 금일 현재까지 판매량` → `⛽ 금일 판매량` (돌고래 index.html 117행 · 곤지암 gonjiam.html 112행, 2026-12-28 사용자 지시)
-     - 캐시: APP_VERSION = 'v0.1.73', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.73', app.js?v=86 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
-  /* v0.1.72: 🔔 푸시 알림 클릭 팝업 수정 — iOS 홈 화면 PWA(Safari) 에서 알림을 누르면 `?action=price-advice` 팝업 없이 앱만 열리던 버그
-     - 원인: sw.js notificationclick 이 이미 열린 창에 client.focus() 후 focused.navigate(targetUrl) 만 호출 → iOS 는 WindowClient.navigate() 미지원·조용한 실패
-     - sw.js: 열린 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내고 focus. navigate(targetUrl) 는 index.html ↔ gonjiam.html 처럼 페이지 자체가 다를 때만 시도. 열린 창이 없으면 기존대로 openWindow(targetUrl)
-     - app.js: navigator.serviceWorker message 리스너에 kimsojang-open-url 분기 추가 → handleServiceWorkerOpenUrl(url)
-       · action=price-advice → priceAdviceDeepLinkPending = true · syncPriceAdviceModal() (오늘 이미 봤어도 seen 무시, live.json 로드 전이면 로드 후 열림)
-       · action=order-confirm → !isGonjiamStation() 이면 주문 탭 전환 + 대기 주문 있으면 주문 확인 팝업 (openOrderConfirmFromPush)
-       · chat=1 → 업무지시 탭 전환 (activateTab('orders'))
-       · 다른 페이지(돌고래 ↔ 곤지암)면 그 주소로 이동 (sw.js navigate 가 실패해도 350ms 뒤 직접 location.assign)
-     - 캐시: APP_VERSION = 'v0.1.72', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.72', app.js?v=85 (index.html · gonjiam.html · sw.js APP_SHELL). styles.css · data/live.json · Worker 무수정. */
-  /* v0.1.71: 🔄 무인 자동 업데이트 — 앱을 껐다 켜지 않아도 새 배포가 자동 반영
-     - sw.js: install skipWaiting · activate clients.claim + 옛 캐시 삭제 · HTML(navigation)·app.js·styles.css·data/live.json 은 network-first(no-store, 오프라인일 때만 캐시 폴백)
-     - app.js: register('./sw.js', { updateViaCache: 'none' }) · 시작/visibilitychange(포그라운드 복귀)/30분 주기 reg.update() · reg.waiting → SKIP_WAITING
-     - controllerchange: 첫 설치(이전 컨트롤러 없음)는 리로드 안 함 · 입력 중(input/textarea 값 있음)은 blur 후 · sessionStorage 10초 가드 뒤 자동 location.reload()
-     - 팝업·배너 없음. UI·권한 가드·data/live.json 무수정. */
-  /* v0.1.70: 💰 실시간 추정 마진 카드 — 대표 모드(전체 보기 · PIN 해제) 전용
-     - data/live.json dolgorae.liveMargin / gonjiam.liveMargin (tools/price_learn.py 가 유가 스냅샷·live.json 만으로 무인 갱신)
-       계산식: 판매가(오피넷 실시간) − 최근 사입가(S-OIL 13·14차 공급단가 · e-Biz/매입원장 실측) − 판매가 × 0.014593
-       (cardFee 1.4593% · 돌고래 무연 15.2 · 경유 16.4 · 가중 15.9원/L · 일 추정 수익 ○○○원 — 12/27 18:15 기준)
-     - 현황 탭 '오피넷 주변 유가' 카드 아래에 컴팩트 카드 1장(#liveMarginCard): 큰 숫자(평균 원/L 추정 순마진 · 일 추정 수익),
-       무연·경유 칩 2개, '카드수수료 1.46% 반영 · 사입가 기준' 한 줄. 버튼·수동 입력·자동 학습 문구 없음(무인 학습은 백엔드에서만 동작).
-     - 권한 가드: ?mode=s(안소현님) · ?mode=ops(운영) · 곤지암(gonjiam.html · station-gonjiam) · PIN 잠금 상태에서는
-       카드를 hidden 처리하고 innerHTML 도 비워 숫자가 DOM에 남지 않는다. PIN 해제(손익 탭 통과) 시에만 다시 그린다.
-     - data/live.json 의 다른 필드 · Worker · KV · 가격 제안 팝업은 그대로. */
-  /* v0.1.68: 🌍 국제유가 · 가격 신호 카드 — 핵심 3줄만 남기고 요약 문단(summary) 없앰
-     - data/live.json marketSignal: summary "" · drivers 3줄(한 줄 핵심 포인트)로 간결화(숫자·점수·가격·history 무수정).
-     - renderMarketSignal(): summary 가 빈 문자열이면 #msSummary 를 hidden 처리(빈 <p> 여백 없음) — 기존 조건부 숨김 그대로.
-     - styles.css: .ms-drivers 불릿 간격·글씨 크기·색을 올려 390px에서 3줄이 한 줄씩 읽히게 정리. */
-  /* v0.1.66: 🔔 가격 제안 푸시 딥링크 — 푸시 알림을 누르면 오늘 이미 닫았어도 💡 오늘의 가격 제안 팝업을 바로 연다
-     - 딥링크: 돌고래 `./?action=price-advice` · 곤지암 `./gonjiam.html?action=price-advice` (유가 모니터링 09:12 푸시)
-     - 앱 진입 후 live.json 로드 → syncPriceAdviceModal() 에서 `?action=price-advice` 가 있으면
-       `ksj_price_advice_seen_date_*`(오늘 이미 봄)를 무시하고 현재 지점의 openPriceAdviceModal({ auto: false }) 를 연다(돌고래·곤지암 공통).
-     - 팝업을 연 뒤 history.replaceState 로 URL 에서 action=price-advice 만 제거(mode·u·station·tab 등 다른 쿼리 보존) → 새로고침 시 다시 안 뜸.
-     - data/live.json · Worker · KV 무수정. */
-  /* v0.1.65: 🧹 현황 탭 '일일 판매량 추이' 카드 안 '일자별 판매량 최근 7일 · 1드럼 = 200L' 표 제거
-     - 제거: index.html·gonjiam.html 양쪽의 h3.sub-title '일자별 판매량' + .sales-list(#salesHeadQty · #salesRows)
-     - 유지: 일일 판매량 추이 막대 그래프(#salesChart) · 히어로 · 3칸 요약 · 유종 필터 · '전체 보기 ›' 모달(#salesAllModal, 전체 기간 일자별 내역)
-     - renderSales(): 제거된 표 대신 과거 캐시 HTML 에 남아 있는 마크업(일자별 판매량 h3 + .sales-list)을 만나면 지운다.
-     - data/live.json · Worker · KV · priceAdvice · monthlyPnL 무수정. */
-  /* v0.1.64: 🧹 설정 탭 내부 항목 제거 — 사용자에게 필요 없는 백엔드/운영 카드를 index.html·gonjiam.html 양쪽에서 삭제
-     - 제거: 계정 연결 상태(#connList·#syncTime) · 주문 규칙·시간 그룹 헤더 · 매일 자동 스케줄(#timelineDaily·#timelinePeriodic)
-       · 업장 시간 설정(setCutoff·setArrival·setChecks·setPriceAm·setPricePm) · 자동주문 규칙(rule*) · 자동화 연동 안내
-     - 남김: 푸시 알림 · 손익 비밀번호(PIN/생체인증) · 직원·PIN 관리 · 사용 설명서/글자 크기(곤지암) · 화면 테마·앱 정보·데이터 초기화
-     - store.rules · store.settings 기본값과 계산 로직(localStorage 저장값)은 그대로 두고, 제거한 DOM을 참조하는 함수·바인딩은 null-safe 가드로 건너뛴다.
-     - data/live.json · Worker · KV · scheduled-actions 무수정. */
-  /* v0.1.63: 💡 오늘의 가격 제안 팝업 — 한 줄 가격 + 2~3줄 핵심 팩트 · 돌고래/곤지암 분리 · 전체 공개
-     - data/live.json dolgorae.priceAdvice / gonjiam.priceAdvice (매일 09:12 유가 모니터링이 갱신)를 읽어
-       지금 보고 있는 지점의 제안을 날짜(priceAdvice.date)가 바뀌면 앱 진입 시 모달 팝업(#priceAdviceModal)으로 한 번 띄운다.
-     - 표시 대상: 전체 공개 — 대표님 · ?mode=s(안소현님) · gonjiam.html(어머님) · ?mode=ops(아버님·주시현님).
-       돌고래 업장이면 dolgorae.priceAdvice, 곤지암 업장이면 gonjiam.priceAdvice 를 보여 준다.
-     - 닫으면 지점별 localStorage 'ksj_price_advice_seen_date_dolgorae' / 'ksj_price_advice_seen_date_gonjiam' 에 오늘 날짜 기록.
-     - 팝업 내용: 한 줄 결론(headline) · 무연/경유 한 줄 가격 카드(현재가 → 제안가 · 유지/인상 +10원/인하 −5원 배지)
-       · 2~3줄 핵심 팩트(facts) · 경쟁사/사입가 · 기준 시각 · 확인 버튼. 공식·수수료율·긴 문단은 표시하지 않는다.
-     - 현황 탭 '오피넷 주변 유가' 카드 아래 '💡 오늘의 가격 제안 보기' 버튼으로 언제든 다시 열어 본다.
-     - data/live.json 의 다른 필드 · Worker · KV 무수정. */
-  /* v0.1.61: 📊 월별 손익 카드 1장 통합 — v0.1.60 에서 새 카드(#pnlHistCard)를 넣으면서 기존 11월 단일 카드
-     (#profitCard 돌고래 · #gonjiamMonthlyPnlCard 곤지암)가 함께 보여 두 장으로 중복되던 것을 정리했다.
-     - 기존 두 카드는 hidden 유지, 손익·지출 탭의 월별 손익 요약은 📊 2026년 월별 손익 카드 한 장만 표시.
-     - 기존 11월 카드에만 있던 항목을 통합 카드로 흡수: 판매량·일평균 드럼·리터당 차익, 유종별 차익(fuels),
-       장려금 합계(곤지암), 돌고래 11월의 12월 예정지출(live.json monthlyPnL.pendingExpenses), 곤지암 지원장려금 표기.
-     - data/pnl_history_2026.json · data/live.json · Worker · KV 무수정. */
-  /* v0.1.60: 📊 2026년 1~11월 월별 손익 추이 — data/pnl_history_2026.json (수급보고 주간 실적 일할·재고보정 + e-Biz 매입원장 + 오피넷 일별가)
-     - 손익·지출 탭 최상단 카드: 2026년 1월~11월 월 선택(드롭다운·◀▶) + 월별 막대 추이 + 그 달 매출·매입원가·유류차익·카드수수료·지출 전 순이익(11월 돌고래는 최종 순이익)·판매장려금·전쟁지원금 표시
-     - 산정 기준 배지: POS 정밀(돌고래 11월) / 수급 정밀(1~10월·곤지암 11월). ?mode=ops 운영자 화면에서는 숨김, 기존 data/live.json·monthlyPnL·Worker·KV는 건드리지 않는다. */
-  /* v0.1.59: ⚡ 하이레벨(탱크몬) 10분 자동 조회(Worker v9, 10분 간격 크론) 연동
-     - data/live.json 로드 후 GET /api/hilevel/latest 를 함께 호출해, 응답의 dolgorae/gonjiam.syncedAt 이
-       live.json 보다 더 최신일 때만 그 지점의 updated · tanks(vol만) · intradaySales · alerts 만 덮어쓴다.
-     - orders · dailySalesHistory · dailyAvg · prices · marketSignal · netProfit · reportHistory 등 다른 필드는 건드리지 않는다.
-     - 10분마다 화면이 보일 때 실시간 동기화를 한 번 더 돌려 서버(Worker)의 최신 조회값을 자동 반영한다. */
-  /* v0.1.56: 📉 곤지암 일일 판매량 추이 연결 — applyLiveGonjiam() 이 data/live.json gonjiam.dailySalesHistory 를 읽어
-     store.salesHistory(날짜 오름차순 · 경유·휘발유·고급·등유·total)에 반영하고, gonjiam.dailyAvg 가 있으면 돌고래와 같은 방식으로 반영한다.
-     defaultGonjiam() 에 salesHistory: [] 기본값 추가. data/live.json·Worker·KV·scheduled-actions 는 건드리지 않는다. */
-  /* v0.1.55: 🚀 카톡 인앱(안드로이드) → Chrome 자동 전환 · 삼성 인터넷 접속 안내
-     - 2026-12-26 확인: 삼성 갤럭시에서 삼성 인터넷으로 열면 Web Push 알림 권한이 멈추고, Chrome 으로 열면 즉시 정상 등록됨
-     - 카톡 인앱(안드로이드)은 index.html·gonjiam.html <head> 스크립트가 Chrome intent:// 로 1회 자동 전환(ext=1 · sessionStorage 가드),
-       앱 안에서도 막혔을 때를 위해 튜토리얼 노란 박스에 「🚀 Chrome으로 바로 열기」 버튼을 둔다(아이폰 카톡은 kakaotalk://web/openExternal 원터치 버튼)
-     - 삼성 인터넷(SamsungBrowser)이면 설정 탭 푸시 카드에 경고 한 줄 + 「🚀 Chrome으로 열기」 버튼, 튜토리얼 1단계에 안내 박스
-     - GT_OWNER_STEPS · GT_OPS_STEPS 1단계와 manual.html 은 「크롬 또는 삼성 인터넷」 → Chrome 권장(삼성 인터넷은 푸시 알림 미작동 주의)으로 수정 */
-  /* v0.1.51: 🔔 푸시 알림 개방 — 설정 탭 제목을 `푸시 알림`으로 통일하고, 곤지암(gonjiam.html · ?mode=ops · ?mode=ops&u=dad)에서도
-     알림 켜기·테스트 알림을 쓸 수 있게 열었다. 구독은 `POST /api/push/subscribe { station: 'gonjiam' | 'dolgorae', subscription }`로
-     지점 태그를 붙여 저장(돌고래 화면·index.html 지점 스위처는 'dolgorae' 유지). 테스트 알림은 `POST /api/push/test { endpoint }`로
-     이 기기(구독 endpoint) 한 대에만 발송. 권한 안내는 iOS(`아이폰 설정 → …`)와 안드로이드·기타(`브라우저 설정 → 사이트 알림`)로 분기. */
-  /* v0.1.50: 🎨 새 앱 아이콘 A안 교체 — S-OIL 그린 작업복 + 크림 옐로우 배경 아이콘(icon-512·192·apple-touch-icon·favicon-32·
-     icon-maskable-512·192)과 헤더 원형 골드링 아바타(header-avatar)를 모두 새 캐릭터로 바꿨다.
-     남은 옛 '피클' 문구 2곳(설정 탭 자동화 연동 안내 · 주문 확인 모달 #ocHint)을 '김소장 AI'로 통일. */
-  /* v0.1.49: 📋 업무지시 탭 (B안 카드형) — 우하단 💬 김소장 AI 플로팅 버튼·카톡형 모달을 거두고,
-     하단 탭에 `업무지시`를 추가했다. 상단 카드 = 📋 김소장 AI에게 업무 지시(큼직한 멀티라인 입력창 + `지시 보내기`, 카테고리 버튼 없음),
-     하단 카드 = 최근 업무 지시 · 처리 현황(최신순 · `확인 중`/`처리 완료` 배지 · 김소장 AI 답글 박스).
-     탭 구성: 마스터(어머님·대표님·안소현님) 5탭 현황·주문·입금·손익·지출·업무지시·설정 / 운영(아버님·동생분) 4탭 현황·주문·입금·업무지시·설정.
-     안 읽은 답글 배지는 업무지시 탭 아이콘 위 빨간 숫자, 탭 진입 시 읽음 처리(ksj_chat_seen_v1). ?chat=1 딥링크는 업무지시 탭으로 전환.
-     Worker API · 5분 감지 · data/live.json 은 v0.1.48 그대로. */
-  /* v0.1.48: 💬 김소장 AI — 앱 이름·헤더를 전부 「김소장 AI」(곤지암은 「김소장 AI 곤지암」)로 통일하고,
-     어느 화면에서나 누르는 단독 카톡형 채팅 창구(💬 김소장 AI 버튼 → 오른쪽 초록 말풍선 / 왼쪽 흰색 김소장 AI 답글)를 붙였다.
-     카테고리 버튼 없음(앱·주유소 업무 요청·질문 한 창구). 발신자는 화면 모드로 자동 구분 —
-     대표님(index.html) · 안소현님(?mode=s) · 어머님(곤지암, gonjiam.html) · 아버님(곤지암, gonjiam.html?mode=ops&u=dad) · 주시현님(곤지암, ?mode=ops).
-     지점 전환 스위처로 곤지암을 보고 있을 때도 대표님·안소현님 이름은 그대로다. Worker: GET/POST /api/chat · /api/admin/chat-*. */
-  /* v0.1.47: 💰 곤지암 11월 손익 — 오피넷 일별가 기준 유류 차익(○○○원) − 카드수수료(○○○원)
-     = 지출 전 순이익(공급가 기준 ○○○원 · VAT 포함 ○○○원)을 메인 숫자로 표시.
-     고정지출(임대료·인건비)은 앱에 넣지 않고 안내 문구만, e-Biz 입금 장려금은 별도 참고로 유지한다.
-     data/live.json gonjiam.monthlyPnL[0] 에 cardFee·cardFeeNote·rent(null)·labor(null)·salesIncentive·
-     netProfit·netProfitVatIncluded·netProfitWithSalesIncentive·netProfitWithAllIncentives·fixedCostNote 반영. */
-  /* v0.1.46: ⛽ 금일 현재까지 판매량 카드를 곤지암셀프에도 지원 — data/live.json gonjiam.intradaySales
-     (직전 14시 마감 baseAt 이후 현재 asOf 까지 누적 순출고 · 경유 T1+T2+T3 · 휘발유 T5+T6 · 고급 T4 · 등유 T7)를
-     돌고래(dolgorae.intradaySales)와 완전히 분리해 각 지점 카드에 자기 지점 숫자만 그린다.
-     gonjiam.intradaySales 가 없으면 곤지암 화면에서는 카드를 숨긴다(돌고래 숫자를 대신 보여 주지 않는다).
-     곤지암 7일 일평균은 gonjiam.dailyAvg 가 없으면 gonjiam.reportHistory[0](주간 수급보고 일평균)을 참고하고, 없으면 %·진행 바를 생략한다. */
-  /* v0.1.45: ⛽ 금일 현재까지 판매량 카드 — 돌고래주유소 전용. data/live.json dolgorae.intradaySales
-     (직전 14시 마감 baseAt 이후 현재 asOf 까지 누적 순출고 · 경유 T1+T4+T6 · 휘발유 T2+T5 · 고급 T3 · 등유 T7)를
-     현황 탭 탱크 카드 바로 아래에 드럼 우선 히어로 + 4유종 그리드 + 7일 일평균 대비 진행 바로 표시한다.
-     곤지암(gonjiam.html · ?mode=ops · 지점 전환 station-gonjiam)에서는 .dolgorae-only 로 숨겨 돌고래 수치가 섞이지 않는다. */
-  /* v0.1.44: 👆 손익·지출 생체인증 자동 호출 — Face ID · 지문을 한 번 등록해 두면 `손익·지출` 탭을 누르는
-     사용자 제스처 안에서 곧바로 WebAuthn(credentials.get) 프롬프트를 자동으로 1회 띄워, 버튼을 따로 누르지
-     않아도 잠금이 풀린다. 취소·실패·미지원이면 조용히 기존 「Face ID · 지문으로 열기」 버튼 + 4자리 PIN 패드
-     폴백. 앱 복귀(visibilitychange) 직후에는 제스처가 없으므로 자동 호출하지 않는다. */
-  /* v0.1.43: 🔄 돌고래 ↔ 곤지암 전환 — 대표님 본 앱(index.html) · 안소현님 보기(?mode=s) 상단 헤더 오른쪽에
-     `돌고래 | 곤지암` 세그먼트 스위처. 곤지암 선택 시 돌고래 상태와 분리된 곤지암 업장(gonjiam) 데이터를
-     그대로 렌더링하고(POS 손익·전쟁지원금 숨김, 곤지암 유류 차익·간이 손익·51주차 수급보고), 튜토리얼은 띄우지 않는다.
-     선택값은 localStorage 'ksj_owner_active_station_v1' 에 기억(기본 dolgorae). gonjiam.html·?mode=ops 는 스위처 없음. */
-  /* v0.1.41: 📱 삼성 갤럭시(안드로이드) 설치 안내 — 튜토리얼 1단계·매뉴얼을 크롬(⋮ → 홈 화면에 추가/앱 설치)·삼성 인터넷(≡ → 현재 페이지 추가 → 홈 화면) 기준으로 교체,
-     beforeinstallprompt 가 잡히면 1단계에 「📲 홈 화면에 바로 설치하기」 원터치 버튼 노출, gonjiam-manifest 아이콘(maskable 192 추가)·쿼리 버전 갱신 */
-  /* v0.1.39: 🔒 손익·지출 4자리 PIN 잠금 — 돌고래·안소현(?mode=s)·곤지암 모두 적용. 각 기기에서 최초 직접 설정,
-     SHA-256(salt + pin) 해시만 localStorage에 저장(평문 저장·서버 전송 없음), 다른 탭 이동·백그라운드 시 자동 재잠금,
-     설정 탭 `🔒 손익 비밀번호` 카드에서 설정·변경. 저장 키: 돌고래 `ksj_pnl_pin_v1` / 곤지암 `ksj_gonjiam_pnl_pin_v1` */
-  /* v0.1.37: 🌍 국제유가 · 가격 신호 — data/live.json 최상위 marketSignal(WTI·브렌트·두바이·원/달러·5축 점수−10~+11·근거·▲/─/▼ 신호)를 현황 탭 카드로 표시.
-     돌고래·?mode=s·곤지암 모두 공통 표시(곤지암은 '참고 지표'로만). 값이 없거나 비면 카드 숨김. */
-  /* v0.1.36: 곤지암셀프 전용 진입(gonjiam.html · index.html?station=gonjiam) — 별도 localStorage 키로 돌고래주유소와 완전 분리,
-     항상 곤지암셀프 업장 + 전쟁지원금 제외(?mode=s) 보기 고정, 첫 실행 4단계 튜토리얼, 간이 손익 카드, 사용 매뉴얼(manual.html) */
-  /* v0.1.35: 주간 수급보고 팝업 — 일평균 드럼 히어로 + 유종별 1주일 요약 표, 현황 탭 맨 아래 '주간 수급보고' 카드 → 주차별 이력 모달 */
-  /* v0.1.36: 곤지암셀프 전용 진입 판별 — gonjiam.html 은 window.__KSJ_STATION__='gonjiam',
-     index.html?station=gonjiam 으로도 열린다. 이때는 돌고래주유소 상태·Worker 데이터를 전혀 섞지 않는다. */
+  var APP_VERSION = 'v0.1.106';
+  
+
+
+
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+
+  
+
+  
+
+
+
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  
+
+
+  
+
+
+
+
+  
+
+
+  
+
+
+
+
+
+  
+
+
+
+  
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+  
+
+
+  
+
+  
+
+  
+  
+
   var STATION_LOCK = (function () {
     try {
       if (window.__KSJ_STATION__ === 'gonjiam') return 'gonjiam';
@@ -361,6 +361,11 @@
   var API_BASE = 'https://kimsojang-api.hesse1025.workers.dev';
   var OPINET_PRICES_URL = API_BASE + '/api/opinet/prices';
   var HILEVEL_LATEST_URL = API_BASE + '/api/hilevel/latest';   // v0.1.59: 하이레벨 10분 자동 조회(Worker v9)
+  
+  var POLL_STATE_MS = 30000;
+  var POLL_CHAT_MS = 15000;
+  var POLL_BADGE_MS = 60000;
+  var POLL_OPINET_MS = 1800000;
   var VAPID_PUBLIC_KEY = 'BF5zCHG_Qw463cW3hkJwEXqe_ORT6TE5Mxva7_BiRkul4qaDsrS6c6Vbu-dL34alOuJ2UfodAq0oaXbxH5bRug0';
   var DEFAULT_IDS = ['dolgorae', 'gonjiam'];
 
@@ -373,7 +378,7 @@
   var FUEL_KEYS = ['diesel', 'gasoline', 'premium', 'kerosene'];
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.55: 브라우저 감지 — 카톡 인앱 · 안드로이드 · 삼성 인터넷          */
+  
   /* ------------------------------------------------------------------ */
   var APP_UA = navigator.userAgent || '';
   var isKakaoInApp = /KAKAOTALK/i.test(APP_UA);
@@ -408,7 +413,7 @@
   function $(id) { return document.getElementById(id); }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.28: 안소현님 전용 보기 (?mode=s)                                */
+  
   /* - ?mode=s 로 한 번 열면 localStorage 'ksj_view_mode'에 저장돼 홈 화면 */
   /*   아이콘(기본 URL)으로 다시 열어도 계속 유지된다.                      */
   /* - ?mode=full 로 열면 해제(기본값: 전체 표시).                         */
@@ -624,98 +629,15 @@
       ],
       settings: { cutoff: '18:00', arrival: '06:00', checks: '05:00, 07:00, 11:00, 14:00', priceAm: '09:12', pricePm: '18:12' },
       rules: { mainMin: 6000, baseDiesel: 28000, baseGasoline: 28000, premiumMin: 3000, premiumDrums: 80, keroseneMin: 2000, keroseneSet: 'set', weekendPre: true, dropMode: 'min' },
-      deposit: { creditLimit: 150000000, arBalance: 48151015, waitAmount: 170184000 },
+      deposit: { creditLimit: 0, arBalance: 0, waitAmount: 0 },
       expenses: [
-        { name: '임대료', amount: 10000000 },
-        { name: '인건비 (직원 4명)', amount: 12000000 }
+        { name: '임대료', amount: 0 },
+        { name: '인건비 (직원 4명)', amount: 0 }
       ],
       profitMode: 'pos',
-      profit: {
-        monthLabel: '2026년 11월 월별 손익',
-        volume: 935070.2,
-        days: 30,
-        revenue: 1709217292,
-        txCount: 24862,
-        stockDrop: 14611,
-        stockCost: 24417463,
-        pos: {
-          margin: 46136391,
-          sub: 'POS 순매출 1,709,217,292원 · 재고 감소 14,611L 보정'
-        },
-        opinet: {
-          margin: 55878624,
-          sub: '오피넷 월평균판매가 × 매입량 − 매입액 (기존 공식)'
-        },
-        incentive: 2574338,
-        cardFee: 24659768,
-        cardFeeNote: '1.5% · 카드매출 실액 기준',
-        warSupport: 26064840,
-        warBasis: '전쟁지원금 30원/L × 868,828L = ○○○원',
-        cashback: 1509096,
-        footnote: '2026년 11월 POS 24,862건 실측 · 재고 감소 14,611L(원가 약 24,417,463원) 보정 · 부가세 환산 ÷1.1 · 고정지출은 아래 입력값을 반영해요.'
-      },
-      monthlyPnL: [
-        {
-          "key": "2026-11",
-          "monthLabel": "2026년 11월 월별 손익",
-          "shortLabel": "2026년 11월",
-          "status": "확정",
-          "statusNote": "POS 실측 기준 · 부가세 반영 공식",
-          "days": 30,
-          "volume": 935070.2,
-          "revenue": 1709217292,
-          "txCount": 24862,
-          "stockDrop": 14611,
-          "stockCost": 24417463,
-          "pos": {
-            "margin": 46136391,
-            "sub": "POS 순매출 1,709,217,292원 · 재고 감소 14,611L 보정"
-          },
-          "opinet": {
-            "margin": 55878624,
-            "sub": "오피넷 월평균판매가 × 매입량 − 매입액 (기존 공식)"
-          },
-          "incentive": 2574338,
-          "cardFee": 24659768,
-          "cardFeeNote": "1.5% · 카드매출 실액 기준",
-          "warSupport": 26064840,
-          "warBasis": "전쟁지원금 30원/L × 868,828L = ○○○원",
-          "cashback": 1509096,
-          "footnote": "2026년 11월 POS 24,862건 실측 · 재고 감소 14,611L(원가 약 24,417,463원) 보정 · 부가세 환산 ÷1.1 · 고정지출은 아래 입력값을 반영해요."
-        },
-        {
-          "key": "2026-12",
-          "monthLabel": "2026년 12월 월별 손익",
-          "shortLabel": "2026년 12월",
-          "status": "정산 예정 · 매월 7일",
-          "statusNote": "매출·매입 집계 중 · 확인된 예정 지출만 반영",
-          "days": 31,
-          "volume": null,
-          "revenue": null,
-          "txCount": null,
-          "stockDrop": null,
-          "stockCost": null,
-          "pos": {
-            "margin": null,
-            "sub": "2026년 12월 매출·매입 집계 중"
-          },
-          "opinet": null,
-          "incentive": null,
-          "cardFee": null,
-          "cardFeeNote": "1.5% · 카드매출 실액 기준",
-          "warSupport": null,
-          "warBasis": "",
-          "cashback": null,
-          "pendingExpenses": [
-            {
-              "name": "동양서비스 세차기 수선비",
-              "amount": 8906700,
-              "note": "청구 · 2026-12-24 세금계산서 (공급가 8,097,000 + VAT ○○○)"
-            }
-          ],
-          "footnote": "2026년 12월은 매월 7일 정산 전이에요. 매출·매입·순이익은 집계 중이며, 확인된 예정 지출만 먼저 반영했어요."
-        }
-      ],
+      
+      profit: null,
+      monthlyPnL: [],
       recentOrders: [
         { title: '12/21(월) 06:00 예정 · 경유 20,000L + 등유 8,000L', desc: '등유 세트 주문 · 출하대기', status: '출하대기', cls: 'tag-warn' },
         { title: '12/19(토) 06:00 입고 · 경유 56,185L + 휘발유 28,196L', desc: '실출하량 · 탱크 실측 대조 완료', status: '입고완료', cls: 'tag-ok' },
@@ -726,8 +648,8 @@
   }
 
   function defaultGonjiam() {
-    /* v0.1.36: 곤지암셀프 실제 하이레벨(탱크몬) 구성 — 경유 3탱크(각 50,000L) · 고급 1탱크(50,000L) · 휘발유 2탱크(각 50,000L) · 등유 1탱크(10,000L).
-       수치는 2026-12-25 09:19~09:23 KST 실측 스냅샷(이후 data/live.json gonjiam 으로 동기화). */
+    
+
     return {
       id: 'gonjiam',
       name: '곤지암 셀프 S-OIL',
@@ -810,7 +732,7 @@
       var parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.stores) || !parsed.stores.length) return freshState();
       if (!Array.isArray(parsed.reservations)) parsed.reservations = [];
-      /* v0.1.42: 화면 기본 세팅은 라이트 모드 고정 — 예전 저장본의 'system'도 라이트로 옮긴다 */
+      
       if (!parsed.theme || parsed.theme === 'system') parsed.theme = 'light';
       if (isGonjiamMode()) {
         parsed.stores = parsed.stores.filter(function (s) { return s && s.id === 'gonjiam'; });
@@ -855,7 +777,7 @@
 
   var state = loadState();
 
-  /* v0.1.43: 지점 전환 기억값(대표님 앱 · ?mode=s 전용) — 기본 돌고래주유소, 곤지암을 고르면 새로고침해도 유지 */
+  
   var STATION_PREF_KEY = 'ksj_owner_active_station_v1';
   if (!isGonjiamMode()) {
     try {
@@ -867,14 +789,25 @@
   }
 
   function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* 저장 공간 부족 등 무시 */ }
+    try {
+      
+      var copy = JSON.parse(JSON.stringify(state));
+      (copy.stores || []).forEach(function (st) {
+        if (!st) return;
+        if (st.id === 'dolgorae') { st.monthlyPnL = []; st.profit = null; }
+        if (st.id === 'gonjiam') st.monthlyPnL = [];
+        st.liveMargin = null;
+        if (st.priceAdvice) delete st.priceAdvice.purchaseCost;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+    } catch (err) { /* 저장 공간 부족 등 무시 */ }
   }
 
   function activeStore() {
     return state.stores.filter(function (s) { return s.id === state.activeStoreId; })[0] || state.stores[0];
   }
 
-  /* v0.1.43: 현재 보고 있는 지점 — gonjiam.html(STATION_LOCK) 이거나 곤지암 업장이 활성일 때 곤지암 */
+  
   function currentStationId() {
     var s = activeStore();
     return (s && s.id === 'gonjiam') ? 'gonjiam' : 'dolgorae';
@@ -884,7 +817,7 @@
   }
 
   function defaultExpensesFor(store) {
-    if (store.id === 'dolgorae') return [{ name: '임대료', amount: 10000000 }, { name: '인건비 (직원 4명)', amount: 12000000 }];
+    if (store.id === 'dolgorae') return [{ name: '임대료', amount: 0 }, { name: '인건비 (직원 4명)', amount: 0 }];
     return [{ name: '임대료', amount: 0 }, { name: '인건비', amount: 0 }, { name: '기타', amount: 0 }];
   }
 
@@ -910,14 +843,14 @@
   /* expenses·profit·업장 추가/곤지암 등)은 localStorage 값을 그대로 둔다. */
   /* ------------------------------------------------------------------ */
   var liveSync = { loading: false, ok: false, at: null, error: null };
-  var opinetLive = { ok: false, at: null };
+  var opinetLive = { ok: false, at: null, atMs: null };
 
   function fmtClock(d) {
     d = d || new Date();
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
 
-  /* v0.1.22: Worker가 매시간 오피넷 API로 갱신한 유가 (updatedAt KST ISO → "MM/DD HH:MM") */
+  
   function fmtKstLabel(iso) {
     var t = Date.parse(iso || '');
     if (!isFinite(t)) return '';
@@ -962,7 +895,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.59: ⚡ 하이레벨(탱크몬) 10분 자동 조회 — GET /api/hilevel/latest   */
+  
   /*   Worker v9 가 10분마다 하이레벨에서 돌고래·곤지암 재고와 금일 판매량을 */
   /*   조회해 KV hilevel:latest 에 쌓는다. 앱은 live.json 보다 더 최신인    */
   /*   지점만 updated · tanks(vol만) · intradaySales · alerts 로 덮어쓴다.   */
@@ -1048,7 +981,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.81: ⚡ 10분 자동 입고확인 — Worker v18 hilevel:latest.autoDeliveries   */
+  
   /*   Worker 가 10분마다 직전 정상값 대비 +5,000 L 이상 급증한 유종을 감지해   */
   /*   hilevel:latest.autoDeliveries 에 { station, fuel, date, detectedAt,      */
   /*   deltaLiters, tanks } 로 남긴다. 앱은 같은 날짜·같은 유종의               */
@@ -1118,7 +1051,7 @@
   }
 
   function autoReceiveDesc(deltaLiters) {
-    /* v0.1.82: 주문 제목의 주문량과 탱크 실측 차이 숫자가 부딪혀 헷갈린다는 피드백 → 숫자 없이 문구만 */
+    
     return '탱크 입고 확인 (실출하 확인 전)';
   }
 
@@ -1145,7 +1078,7 @@
       var liveAt = (liveData && liveData[id]) ? liveData[id].syncedAt : null;
       if (applyHilevelStation(store, hl[id], liveAt)) out = true;
     });
-    /* v0.1.81: autoDeliveries 는 재고·시각과 별개 목록이라 syncedAt 비교 없이 항상 반영(평일 10분 크론 값) */
+    
     if (applyHilevelAutoDeliveries(hl)) out = true;
     return out;
   }
@@ -1241,16 +1174,7 @@
       applied = true;
     }
 
-    // v0.1.28: 월별 손익 (live.json dolgorae.monthlyPnL) — 기존 store.profit(11월)도 함께 갱신
-    if (Array.isArray(live.monthlyPnL) && live.monthlyPnL.length) {
-      var months = normalizeMonthlyPnL(live.monthlyPnL);
-      if (months.length) {
-        store.monthlyPnL = months;
-        var novEntry = months.filter(function (m) { return m.key === '2026-11'; })[0];
-        if (novEntry && hasPnlFigures(novEntry)) store.profit = novEntry;
-        applied = true;
-      }
-    }
+    
 
     if (live.prices && Array.isArray(live.prices.rows)) {
       var rows = live.prices.rows.filter(function (r) { return r && r.name; }).map(function (r) {
@@ -1271,18 +1195,12 @@
     // v0.1.63: 💡 오늘의 가격 제안 (매일 09:12 유가 모니터링이 dolgorae.priceAdvice 를 갱신 · 없으면 기존 값 유지)
     if (live.priceAdvice && typeof live.priceAdvice === 'object') {
       var padv = normalizePriceAdvice(live.priceAdvice);
-      if (padv) { store.priceAdvice = padv; applied = true; }
+      if (padv) { store.priceAdvice = padv; pnlAttachPurchaseCost(store, 'dolgorae'); applied = true; }
     } else if (live.priceAdvice === null) {
       store.priceAdvice = null;
     }
 
-    // v0.1.70: 💰 실시간 추정 마진 (tools/price_learn.py 가 유가 모니터링 때마다 dolgorae.liveMargin 갱신 · 없으면 기존 값 유지)
-    if (live.liveMargin && typeof live.liveMargin === 'object') {
-      var glm = normalizeLiveMargin(live.liveMargin);
-      if (glm) { store.liveMargin = glm; applied = true; }
-    } else if (live.liveMargin === null) {
-      store.liveMargin = null;
-    }
+    
 
     // e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
     if (live.ebiz && typeof live.ebiz === 'object') {
@@ -1329,9 +1247,68 @@
     return applied;
   }
 
-  /* v0.1.36: data/live.json 의 gonjiam 섹션을 곤지암 업장에 반영한다.
-     - 재고(tanks)는 사용자가 「재고 입력」으로 직접 수정한 적(store.manualAt)이 있으면 덮어쓰지 않는다.
-     - 유가·연결상태·알림은 항상 최신으로 반영한다. */
+  
+  function normalizeGonjiamMonthlyPnL(list) {
+    return (Array.isArray(list) ? list : []).filter(function (m) {
+        return m && /^\d{4}-\d{2}$/.test(String(m.key || ''));
+      }).map(function (m) {
+        var fuels = Array.isArray(m.fuels) ? m.fuels.filter(function (f) { return f && f.label != null; }).map(function (f) {
+          return {
+            fuel: f.fuel || 'diesel',
+            label: String(f.label),
+            volume: Number(f.volume) || 0,
+            price: Number(f.price) || 0,
+            perLiter: f.perLiter != null ? Number(f.perLiter) : null,
+            estRevenue: Number(f.estRevenue) || 0,
+            margin: Number(f.margin) || 0
+          };
+        }) : [];
+        var inc = (m.incentives && typeof m.incentives === 'object') ? m.incentives : null;
+        return {
+          key: String(m.key),
+          monthLabel: m.monthLabel != null ? String(m.monthLabel) : String(m.key),
+          shortLabel: m.shortLabel != null ? String(m.shortLabel) : String(m.key),
+          basis: m.basis != null ? String(m.basis) : '',
+          tag: m.tag != null ? String(m.tag) : '',
+          volumeLabel: m.volumeLabel != null ? String(m.volumeLabel) : '',
+          updated: m.updated != null ? String(m.updated) : '',
+          volume: m.volume != null ? Number(m.volume) : null,
+          inboundVolume: m.inboundVolume != null ? Number(m.inboundVolume) : null,
+          estRevenue: m.estRevenue != null ? Number(m.estRevenue) : null,
+          purchaseTotal: m.purchaseTotal != null ? Number(m.purchaseTotal) : null,
+          purchaseSupply: m.purchaseSupply != null ? Number(m.purchaseSupply) : null,
+          purchaseVat: m.purchaseVat != null ? Number(m.purchaseVat) : null,
+          stockAdj: m.stockAdj != null ? Number(m.stockAdj) : null,
+          costAdjusted: m.costAdjusted != null ? Number(m.costAdjusted) : null,
+          marginTotal: m.marginTotal != null ? Number(m.marginTotal) : null,
+          marginPerLiter: m.marginPerLiter != null ? Number(m.marginPerLiter) : null,
+          marginSupply: m.marginSupply != null ? Number(m.marginSupply) : null,
+          cardFee: m.cardFee != null ? Number(m.cardFee) : null,
+          cardFeeNote: m.cardFeeNote != null ? String(m.cardFeeNote) : '',
+          rent: m.rent != null ? Number(m.rent) : null,
+          labor: m.labor != null ? Number(m.labor) : null,
+          salesIncentive: m.salesIncentive != null ? Number(m.salesIncentive) : null,
+          netProfit: m.netProfit != null ? Number(m.netProfit) : null,
+          netProfitVatIncluded: m.netProfitVatIncluded != null ? Number(m.netProfitVatIncluded) : null,
+          netProfitWithSalesIncentive: m.netProfitWithSalesIncentive != null ? Number(m.netProfitWithSalesIncentive) : null,
+          netProfitWithAllIncentives: m.netProfitWithAllIncentives != null ? Number(m.netProfitWithAllIncentives) : null,
+          fixedCostNote: m.fixedCostNote != null ? String(m.fixedCostNote) : '',
+          fuels: fuels,
+          incentives: inc ? {
+            note: inc.note != null ? String(inc.note) : '',
+            total: Number(inc.total) || 0,
+            items: Array.isArray(inc.items) ? inc.items.filter(function (it) { return it && it.name != null; }).map(function (it) {
+              return { name: String(it.name), amount: Number(it.amount) || 0 };
+            }) : []
+          } : null,
+          footnote: m.footnote != null ? String(m.footnote) : ''
+        };
+});;
+  }
+
+  
+
+
   function applyLiveGonjiam(live) {
     if (!live || typeof live !== 'object') return false;
     var store = state.stores.filter(function (s) { return s.id === 'gonjiam'; })[0];
@@ -1458,18 +1435,12 @@
     // v0.1.63: 💡 오늘의 가격 제안 (곤지암 전용 · 매일 09:12 유가 모니터링이 gonjiam.priceAdvice 를 갱신 · 없으면 기존 값 유지)
     if (live.priceAdvice && typeof live.priceAdvice === 'object') {
       var gpadv = normalizePriceAdvice(live.priceAdvice);
-      if (gpadv) { store.priceAdvice = gpadv; applied = true; }
+      if (gpadv) { store.priceAdvice = gpadv; pnlAttachPurchaseCost(store, 'gonjiam'); applied = true; }
     } else if (live.priceAdvice === null) {
       store.priceAdvice = null;
     }
 
-    // v0.1.70: 💰 실시간 추정 마진 (data/live.json gonjiam.liveMargin · 곤지암 화면에는 표시하지 않는다)
-    if (live.liveMargin && typeof live.liveMargin === 'object') {
-      var gglm = normalizeLiveMargin(live.liveMargin);
-      if (gglm) { store.liveMargin = gglm; applied = true; }
-    } else if (live.liveMargin === null) {
-      store.liveMargin = null;
-    }
+    
 
     // v0.1.38: 곤지암 e-Biz 여신 한도·채권잔액·출하대기주문 → 입금액 계산기(deposit)
     // creditLimit 이 null 이면 사용자가 「주문·입금」 탭에 직접 입력한 값을 그대로 유지한다.
@@ -1513,66 +1484,7 @@
       applied = true;
     }
 
-    // v0.1.39: 곤지암 월별 유류 차익 + e-Biz 입금 장려금 (live.json gonjiam.monthlyPnL)
-    // v0.1.40: 수급보고 재고보정 정밀 수치 — 매출(오피넷 일별가)·재고보정 원가·원/L·e-Biz 입하 대조 필드 추가
-    if (Array.isArray(live.monthlyPnL)) {
-      store.monthlyPnL = live.monthlyPnL.filter(function (m) {
-        return m && /^\d{4}-\d{2}$/.test(String(m.key || ''));
-      }).map(function (m) {
-        var fuels = Array.isArray(m.fuels) ? m.fuels.filter(function (f) { return f && f.label != null; }).map(function (f) {
-          return {
-            fuel: f.fuel || 'diesel',
-            label: String(f.label),
-            volume: Number(f.volume) || 0,
-            price: Number(f.price) || 0,
-            perLiter: f.perLiter != null ? Number(f.perLiter) : null,
-            estRevenue: Number(f.estRevenue) || 0,
-            margin: Number(f.margin) || 0
-          };
-        }) : [];
-        var inc = (m.incentives && typeof m.incentives === 'object') ? m.incentives : null;
-        return {
-          key: String(m.key),
-          monthLabel: m.monthLabel != null ? String(m.monthLabel) : String(m.key),
-          shortLabel: m.shortLabel != null ? String(m.shortLabel) : String(m.key),
-          basis: m.basis != null ? String(m.basis) : '',
-          tag: m.tag != null ? String(m.tag) : '',
-          volumeLabel: m.volumeLabel != null ? String(m.volumeLabel) : '',
-          updated: m.updated != null ? String(m.updated) : '',
-          volume: m.volume != null ? Number(m.volume) : null,
-          inboundVolume: m.inboundVolume != null ? Number(m.inboundVolume) : null,
-          estRevenue: m.estRevenue != null ? Number(m.estRevenue) : null,
-          purchaseTotal: m.purchaseTotal != null ? Number(m.purchaseTotal) : null,
-          purchaseSupply: m.purchaseSupply != null ? Number(m.purchaseSupply) : null,
-          purchaseVat: m.purchaseVat != null ? Number(m.purchaseVat) : null,
-          stockAdj: m.stockAdj != null ? Number(m.stockAdj) : null,
-          costAdjusted: m.costAdjusted != null ? Number(m.costAdjusted) : null,
-          marginTotal: m.marginTotal != null ? Number(m.marginTotal) : null,
-          marginPerLiter: m.marginPerLiter != null ? Number(m.marginPerLiter) : null,
-          marginSupply: m.marginSupply != null ? Number(m.marginSupply) : null,
-          cardFee: m.cardFee != null ? Number(m.cardFee) : null,
-          cardFeeNote: m.cardFeeNote != null ? String(m.cardFeeNote) : '',
-          rent: m.rent != null ? Number(m.rent) : null,
-          labor: m.labor != null ? Number(m.labor) : null,
-          salesIncentive: m.salesIncentive != null ? Number(m.salesIncentive) : null,
-          netProfit: m.netProfit != null ? Number(m.netProfit) : null,
-          netProfitVatIncluded: m.netProfitVatIncluded != null ? Number(m.netProfitVatIncluded) : null,
-          netProfitWithSalesIncentive: m.netProfitWithSalesIncentive != null ? Number(m.netProfitWithSalesIncentive) : null,
-          netProfitWithAllIncentives: m.netProfitWithAllIncentives != null ? Number(m.netProfitWithAllIncentives) : null,
-          fixedCostNote: m.fixedCostNote != null ? String(m.fixedCostNote) : '',
-          fuels: fuels,
-          incentives: inc ? {
-            note: inc.note != null ? String(inc.note) : '',
-            total: Number(inc.total) || 0,
-            items: Array.isArray(inc.items) ? inc.items.filter(function (it) { return it && it.name != null; }).map(function (it) {
-              return { name: String(it.name), amount: Number(it.amount) || 0 };
-            }) : []
-          } : null,
-          footnote: m.footnote != null ? String(m.footnote) : ''
-        };
-      });
-      applied = true;
-    }
+    
 
     // v0.1.40: 곤지암 주간 수급보고 이력 (live.json gonjiam.reportHistory) — 현황 탭 카드·이력 모달용
     if (Array.isArray(live.reportHistory)) {
@@ -1685,7 +1597,9 @@
         return false;
       });
     }
-    var apiReq = fetchOpinetPrices();
+    
+    var opinetSkip = !!(opinetLive.atMs && (Date.now() - opinetLive.atMs) < POLL_OPINET_MS);
+    var apiReq = opinetSkip ? Promise.resolve(null) : fetchOpinetPrices().then(function (d) { if (d) opinetLive.atMs = Date.now(); return d; });
     // v0.1.59: live.json 과 병렬로 하이레벨 10분 자동 조회값도 가져온다 (실패하면 null → live.json 값 유지)
     var hlReq = fetchHilevelLatest();
     return Promise.all([liveReq, apiReq, hlReq]).then(function (all) {
@@ -1701,7 +1615,7 @@
         opinetLive.ok = true;
         opinetLive.at = new Date();
         applyOpinetPrices(opinet);
-      } else {
+      } else if (!opinetSkip) {
         opinetLive.ok = false;
       }
       liveSync.loading = false;
@@ -1731,9 +1645,9 @@
   /* ------------------------------------------------------------------ */
   /* 테마                                                                 */
   /* ------------------------------------------------------------------ */
-  /* v0.1.42: 기본 라이트 모드 고정 — 운영체제 다크 설정을 따라가지 않고, 다크는 사용자가 직접 고를 때만 */
-  /* v0.1.83: 화면 테마 3단 — 라이트 / 밤낮 자동(한국 시각 06:00~18:00 라이트, 18:00~06:00 다크) / 다크
-     - 기기별 localStorage 'ksj_theme_mode' (기본 'light') · 1분마다 재점검해 경계에서 실시간 전환 */
+  
+  
+
   var KSJ_THEME_KEY = 'ksj_theme_mode';
   var KSJ_THEME_DAY_START = 6;
   var KSJ_THEME_NIGHT_START = 18;
@@ -1758,7 +1672,7 @@
     var mode = null;
     try { mode = localStorage.getItem(KSJ_THEME_KEY); } catch (err) { /* ignore */ }
     if (mode === 'light' || mode === 'auto' || mode === 'dark') return mode;
-    /* v0.1.42~82 저장본에서 다크를 골라 둔 기기는 그 선택을 이어 받는다 (기본은 라이트) */
+    
     if (typeof state !== 'undefined' && state && state.theme === 'dark') return 'dark';
     return 'light';
   }
@@ -1814,8 +1728,8 @@
   /* ------------------------------------------------------------------ */
   /* 탭 네비게이션                                                        */
   /* ------------------------------------------------------------------ */
-  /* v0.1.23: 예전 ?tab=rules 링크는 설정 탭으로 보낸다 */
-  /* v0.1.49: ?tab=chat 링크는 업무지시 탭으로 보낸다 */
+  
+  
   var TAB_ALIASES = { rules: 'settings', chat: 'orders' };
   function normalizeTab(name) {
     name = TAB_ALIASES[name] || name || '';
@@ -1863,7 +1777,7 @@
     btn.addEventListener('click', function () {
       var tab = btn.dataset.tab;
       activateTab(tab);
-      /* v0.1.44: `손익·지출` 탭 클릭 → 잠금 게이트를 띄우는 같은 사용자 제스처 안에서 생체인증 자동 호출(등록 기기만) */
+      
       if (tab === 'profit') pnlBioAutoUnlock();
     });
   });
@@ -1892,8 +1806,6 @@
     if (wasOpen && id === 'reportNoticeModal') markReportNoticeDismissed();
     // v0.1.36: 곤지암 튜토리얼은 어떤 방식으로 닫아도 다시 자동으로 뜨지 않게 기록
     if (wasOpen && id === 'gonjiamTutorialModal') markGonjiamTutorialDone();
-    // v0.1.39: 손익 비밀번호 변경 모달이 닫히면 입력 상태를 초기화
-    if (wasOpen && id === 'pnlPinModal') pnlChangeReset();
     // v0.1.63: 오늘의 가격 제안 팝업도 어떤 방식으로 닫든(확인·다시 보기 닫기·✕·배경·Escape) 그 지점의 오늘 날짜를 봤음으로 기록
     if (wasOpen && id === 'priceAdviceModal') { markPriceAdviceSeen(); priceAdviceDeepLinkActive = false; }
     if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.style.overflow = '';
@@ -1914,7 +1826,7 @@
 
   /* ------------------------------------------------------------------ */
   /* 상단 헤더 지점명 캡슐 뱃지 (v0.1.87 B안 — 타이틀 오른쪽 같은 줄)      */
-  /*   v0.1.86: 본문 업장 배너(#storeBanner) 제거 후 헤더 부제로 이동        */
+  
   /* ------------------------------------------------------------------ */
   function stationSubtitle(store) {
     if (!store) return '';
@@ -1943,7 +1855,7 @@
       var low = min > 0 && vol <= min;
       var fuel = FUELS[t.fuel] || FUELS.diesel;
       var height = vol > 0 ? Math.max(pct, 2.5) : 0;
-      /* v0.1.36: 긴 라벨(예: 곤지암셀프 T4 '고급휘발유')은 7열 모바일에서 두 줄로 깔끔하게 자동 줄바꿈 */
+      
       var labelStr = tankLabelShort(t.label);
       var labelHtml = esc(labelStr);
       var brAt = labelStr.length >= 4 ? labelStr.indexOf('휘발유') : -1;
@@ -2074,7 +1986,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.45~46: 금일 현재까지 판매량 (돌고래주유소 · 곤지암셀프)          */
+  
   /*   - 직전 14시 마감(baseAt) 이후 현재(asOf)까지의 누적 순출고        */
   /*   - data/live.json dolgorae.intradaySales (경유 T1+T4+T6 · 휘발유  */
   /*     T2+T5 · 고급 T3 · 등유 T7) / gonjiam.intradaySales (경유       */
@@ -2084,10 +1996,10 @@
   /*   - 화면은 드럼 우선·리터 병기, 목표 대비 %·진행 바 (v0.1.79: 같은  */
   /*     요일 기준 — 전주 같은 요일 → 4주 평균, 없을 때만 7일 일평균 폴백)*/
   /* ------------------------------------------------------------------ */
-  /* v0.1.51: 마감 기준 시각 — 곤지암(gonjiam)은 13시, 돌고래(dolgorae)는 14시 마감으로 안내한다. */
+  
   function intradayCloseHour(store) { return (store && store.id === 'gonjiam') ? '13' : '14'; }
 
-  /* v0.1.46: 카드에 쓸 일평균(리터) — store.dailyAvg 우선, 곤지암은 없으면 주간 수급보고 일평균을 참고, 없으면 생략 */
+  
   function intradayAvgInfo(store) {
     var avgObj = (store && store.dailyAvg) || {};
     var avgTotal = FUEL_KEYS.reduce(function (s, k) { return s + (Number(avgObj[k]) || 0); }, 0);
@@ -2106,11 +2018,11 @@
     return { total: 0, label: '7일 일평균 없음' };
   }
 
-  /* v0.1.79: 금일 판매량 카드의 목표 기준 — 진행 중인 영업일의 '마감 예정일'(baseAt + 1일)과 같은 요일의 과거 마감 일자를
-     최신순 최대 4개 모은다(v0.1.77 salesPrevSameWeekday · salesWeekdayCompare 재사용).
-     · 0개 → null (호출부에서 7일 일평균 폴백) · 1~3개 → 가장 최근 1개 `전주 월 기준` · 4개 이상 → 최근 4개 평균 `4주 월 평균 기준`
-     ※ 마감 일자(dailySalesHistory.date)는 영업일이 끝나는 날(14시/13시 마감일)이라 baseAt(직전 마감 시각) 다음 날이 그 영업일의 마감 일자다.
-       (예: 12/27 14:03 마감 이후 → 12/28 월 영업일 → 전주 같은 요일 12/21 월. 14시 마감 직후엔 baseAt 12/28 14:0x → 12/29 화 영업일.) */
+  
+
+
+
+
   function intradayCloseDateKey(data, nowMs) {
     var now = new Date(((nowMs != null && isFinite(Number(nowMs))) ? Number(nowMs) : Date.now()) + 9 * 3600 * 1000);   // KST
     var y = now.getUTCFullYear();
@@ -2149,9 +2061,9 @@
     var card = $('intradaySalesCard');
     if (!card) return;
     var data = (store && (store.id === 'dolgorae' || store.id === 'gonjiam')) ? store.intradaySales : null;
-    /* v0.1.55 수정: 돌고래 14:05 마감 직후 total=0 이 되자 카드가 통째로 사라지던 버그.
-       이제 baseAt(마감 시각)만 있으면 total 0 이어도 카드를 숨기지 않고 0.0 드럼 (0 L) + 「마감 직후 · 새 하루 집계 중」으로 표시한다.
-       (data 자체가 없거나 baseAt 이 비었을 때만 숨김) */
+    
+
+
     if (!data || !data.baseAt) {
       card.hidden = true;
       return;
@@ -2181,7 +2093,7 @@
     $('intradayHeroNum').innerHTML = esc(fmtDrums(total)) + '<span class="unit"> 드럼</span>';
     $('intradayHeroSub').textContent = '(' + fmt(total) + ' L)';
 
-    /* v0.1.79: 목표 기준 — 같은 요일(전주 같은 요일 → 4주 평균) 우선, 같은 요일 기록이 없을 때만 7일 일평균 폴백 */
+    
     var basis = intradaySameWeekdayTarget(store, data);
     var avgInfo = intradayAvgInfo(store);
     var targetLiters = basis ? basis.targetLiters : avgInfo.total;
@@ -2189,9 +2101,9 @@
     var pct = targetLiters > 0 ? total / targetLiters * 100 : null;
     var avgBox = $('intradayAvg');
     var bar = $('intradayBar');
-    /* v0.1.97: 돌고래주유소(index.html)는 우측 목표 % 비교 박스를 숨긴다.
-       v0.1.98: 우측 목표 % 박스(#intradayAvg)는 계속 숨기되, 아래 초록 진행 바(#intradayBar)는 다시 표시 — 라벨 없이 에너지가 채워지는 바 자체만.
-       v0.1.103: 곤지암(gonjiam.html · 지점 전환 곤지암)에도 동일 적용 — 양 지점 공통 미니멀 UI(사용자 지시 `"아까 삭제하라고 지시한 짜잘한 이런 글들 곤지암 셀프는 삭제 안했어?"`). */
+    
+
+
     var hideTargetBox = true;
     card.classList.toggle('is-clean', hideTargetBox);
     if (avgBox) avgBox.hidden = hideTargetBox || pct == null;
@@ -2225,8 +2137,8 @@
       '</div>';
     }).join('');
 
-    /* v0.1.58: 금일 현재까지 판매량 카드 맨 아래 각주 줄 제거 (돌고래 · 곤지암 공통).
-       과거 캐시 HTML 에 남아 있는 intradayNote 요소가 있어도 보이지 않게 정리한다. */
+    
+
     var inNote = $('intradayNote');
     if (inNote) {
       inNote.textContent = '';
@@ -2240,8 +2152,8 @@
     if (!card) return;
     // v0.1.52: 일일 판매량 추이 카드의 마감 기준 문구 — 곤지암은 13시, 돌고래는 14시
     var salesCloseH = intradayCloseHour(store);
-    /* v0.1.58: 제목 밑 `13시/14시 기준 · 드럼`(salesBasisNote) · 오른쪽 위 `12/26 13:09 기준`(salesUpdated) 삭제
-       — 바로 아래 히어로 박스에 이미 구간 시각이 있다. 과거 캐시 HTML 에 남아 있으면 제거한다. */
+    
+
     ['salesBasisNote', 'salesUpdated'].forEach(function (id) {
       var el = $(id);
       if (el) {
@@ -2251,8 +2163,8 @@
       }
     });
     if ($('salesEmptyNote')) $('salesEmptyNote').textContent = salesCloseH + '시 재고 실측이 쌓이면 여기에 표시돼요.';
-    /* v0.1.65: 현황 카드의 '일자별 판매량 · 최근 7일' 표 삭제 — 전체 내역은 '전체 보기 ›' 모달에서 본다.
-       과거 캐시 HTML 에 남아 있는 표(h3.sub-title + .sales-list + #salesRows)가 있으면 제거한다. */
+    
+
     var staleRows = $('salesRows');
     if (staleRows) {
       var staleList = (staleRows.closest ? staleRows.closest('.sales-list') : null) || staleRows.parentNode;
@@ -2293,10 +2205,10 @@
 
     var latestVal = salesEntryVal(latest, flt.key);
     var latestDate = salesDateParts(latest.date);
-    /* v0.1.97: 돌고래주유소(index.html) `일일 판매량 추이` 히어로 문구 정리 —
-       ① 라벨 `최근 일일 판매량 · 전체 · 12/29 (화)` → `12/29 (화)` (유종 필터 선택 시 `경유 · 12/29 (화)` 처럼 유종명은 유지 · 전체는 맨 앞 문구 생략)
-       ② 리터 아래 기간 줄(`12/28 14:03 → 12/29 14:03` · .sales-hero-period) 제거.
-       v0.1.103: 곤지암(gonjiam.html · 곤지암 업장)에도 동일 적용 — 양 지점 공통. */
+    
+
+
+
     var cleanSalesHero = true;
     $('salesHeroLabel').textContent = cleanSalesHero
       ? ((flt.key === 'total' ? '' : flt.label + ' · ') + (latestDate.wd ? latestDate.md + ' (' + latestDate.wd + ')' : latestDate.md))
@@ -2304,8 +2216,8 @@
     $('salesHeroNum').innerHTML = fmtDrums(latestVal) + '<span class="unit"> 드럼</span>';
     $('salesHeroSub').innerHTML = esc(fmt(latestVal) + ' L') + ((!cleanSalesHero && latest.period) ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
 
-    /* v0.1.79: 히어로 오른쪽 박스 — 7일 평균 대비 → 같은 요일 대비(전주 같은 요일 → 4주 쌓이면 4주 평균 자동 전환).
-       salesWeekdayCompare() 재사용 · 요일은 오늘이 아니라 이 날짜(최근 마감일)의 요일 · 비교 대상 0개면 — */
+    
+
     var wcmp = salesWeekdayCompare(hist, hist.length - 1, flt.key);
     var deltaBox = $('salesHeroDelta');
     var deltaLabel = $('salesHeroDeltaLabel') || (deltaBox.querySelector ? deltaBox.querySelector('.sales-delta-label') : null);
@@ -2383,7 +2295,7 @@
     });
   }
 
-  /* v0.1.28: '전체 보기 ›' 모달 — 전체 기간 일일 판매량(최신순 · 유종 필터 · 드럼/리터 유지) */
+  
   function renderSalesAll(store, hist, flt, avgVal) {
     var host = $('salesAllRows');
     if (!host) return;
@@ -2416,8 +2328,8 @@
     if (headDelta) headDelta.textContent = uses4w ? '4주 요일 평균' : '전주 같은 요일';
   }
 
-  /* v0.1.77: 같은 요일 비교 — 해당 날짜 이전 같은 요일 과거 기록 최신순 최대 4개.
-     1~3개: 가장 최근 1개(전주 같은 요일) · 4개 이상: 최근 4개 평균으로 자동 전환. 없으면 null(`—`). */
+  
+
   function salesPrevSameWeekday(hist, idx) {
     var cur = salesDateParts(hist[idx] && hist[idx].date);
     var prev = [];
@@ -2473,7 +2385,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.93~101: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래 + 곤지암 */
+  
   /*   - v0.1.101: 양 지점 정식 오픈 · 각 지점의 salesHistory(일일 판매량) */
   /*     + monthlyPnL(전월 판매량) 만으로 판정하고, 비교 자료가 없으면     */
   /*     조용히 생략한다(가짜·더미 수치 없음).                            */
@@ -2491,9 +2403,9 @@
   var AWARDS_SEEN_KEY = 'ksj_awards_seen_v1';
   var AWARD_FX_COLORS = ['#006B3F', '#34D399', '#F5B800', '#FFD54A', '#EF4444', '#3B82F6', '#F472B6', '#FFFFFF'];
 
-  /* v0.1.101: 어워드 판정 대상 지점 — 돌고래주유소 / 곤지암셀프 (그 외 업장은 제외) */
+  
   function isAwardStationId(id) { return id === 'dolgorae' || id === 'gonjiam'; }
-  /* v0.1.101: ksj_awards_seen_v1 지점 분리 key — 예: dolgorae:2026-12-29:daily-big-20 · gonjiam:2026-12:prev-month-100 */
+  
   function awardScopedKey(stationId, key) {
     var sid = (stationId === 'gonjiam') ? 'gonjiam' : 'dolgorae';
     return sid + ':' + String(key == null ? '' : key);
@@ -2559,7 +2471,7 @@
     var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
     return m ? String(Number(m[2])) : String(ym || '');
   }
-  /* v0.1.100: 누적 리터 → 드럼 수 표시(1드럼 = 200L) — 정수면 소수 없이 · 아니면 소수 1자리 */
+  
   function awardDrumCountText(liters) {
     var d = round1(toDrums(liters));
     return (Math.abs(d - Math.round(d)) < 1e-9) ? fmt(d) : fmt1(d);
@@ -2793,7 +2705,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.96: 낮 시간 실시간 배지·축하 2종 — 돌고래주유소 전용            */
+  
   /*   - 낮 시간대 08:00~20:59 KST 만 활성 · 밤 21:00~07:59 KST 자동 무음  */
   /*   - 🔥 마감 전 조기 돌파!(big · 폭죽 ON · 하루 1회): 오늘 마감(14시)  */
   /*     전 진행 중 누적 판매량이 지난주 같은 요일 마감(date-7, 없으면   */
@@ -2813,7 +2725,7 @@
       h: d.getUTCHours(), min: d.getUTCMinutes()
     };
   }
-  /* v0.1.96: 낮 시간대(08:00~20:59 KST) 활성 · 밤(21:00~07:59 KST) 무음 */
+  
   function awardsDaytimeKst(nowMs) {
     var h = awardKstClock(nowMs).h;
     return h >= 8 && h < 21;
@@ -2931,7 +2843,7 @@
   function renderAwards(store, opts) {
     var card = $('awardCard');
     if (!card) return;
-    /* v0.1.101: 돌고래·곤지암 양 지점 공통 — 현재 보고 있는 업장의 자료로 판정한다 */
+    
     if (!store || !isAwardStationId(store.id)) {
       card.hidden = true;
       $('awardList').innerHTML = '';
@@ -3052,7 +2964,7 @@
     if (keep.length || fx.pendingBursts > 0) {
       fx.raf = requestAnimationFrame(awardFxTick);
     } else {
-      /* v0.1.94: 폭죽 파티클이 모두 사라지면 루프를 멈춘다 — 말풍선·확인 버튼은 그대로 유지 */
+      
       fx.raf = 0;
       fx.last = 0;
       try { ctx.clearRect(0, 0, fx.w, fx.h); } catch (err) { /* ignore */ }
@@ -3113,10 +3025,10 @@
     var ov = $('awardCelebrate');
     if (ov) ov.hidden = true;
   }
-  /* v0.1.105: 돌고래 전용 축하 팝업 캐릭터 —
-       2번 연민트(ksj-char-mint-thumb) = N일 연속 돌파 · 3번 초록 윙크(ksj-char-green-wink) = 역대/이달 최고 신기록·오늘 대박!
-       4번 노랑 게이지(ksj-char-yellow-gauge) = 지난달 기록 돌파!·마감 전 조기 돌파! · 그 외 = 돌고래 헤더 아바타
-       곤지암(isGonjiamStation)은 기존 header-avatar.png · 46px 팝업 그대로 유지한다. */
+  
+
+
+
   var AWARD_CHAR_BY_ID = {
     'alltime-high': 'icons/ksj-char-green-wink.png?v=1',
     'monthly-high': 'icons/ksj-char-green-wink.png?v=1',
@@ -3177,8 +3089,8 @@
         toast(chk.checked ? '판매 축하 효과를 켰어요' : '판매 축하 효과를 껐어요');
       });
     }
-    /* v0.1.94: 배경(오버레이 빈 공간) 클릭으로는 닫지 않는다 — 확인 버튼·Esc 로만 닫힘
-       v0.1.102: 미리보기 제거 → 확인 버튼은 언제나 닫기. Esc 도 즉시 종료. */
+    
+
     var closeBtn = $('awardCloseBtn');
     if (closeBtn) closeBtn.addEventListener('click', awardClose);
     document.addEventListener('keydown', function (e) {
@@ -3197,8 +3109,8 @@
     } else {
       upd.textContent = label;
     }
-    /* v0.1.58: 오피넷 주변 유가 카드의 주유소·주소 부제 제거 (돌고래 · 곤지암 공통).
-       과거 캐시 HTML 에 남아 있는 priceStation 요소가 있어도 보이지 않게 정리한다. */
+    
+
     var stEl = $('priceStation');
     if (stEl) {
       stEl.textContent = '';
@@ -3298,19 +3210,19 @@
     return shortFuelLabel(s).trim();
   }
 
-  /* v0.1.103: 입고완료 내역 부제(작은 글씨)를 한 줄로 단순화 — 제목에 이미 실출하량이 있으므로
-     부제는 `출하지 · 주문량 주문 · 탱크` 만 남긴다 (표시 계층 전용 · data/live.json 원본은 그대로).
-     예) '성남 · 실출하량 28,280L (주문 28,000L) · 06:03~07:03 T2 반영 완료 (21434897)' → '성남 · 28,000L 주문 · T2'
-         '성남 · 실출하량 28,154L · 14:03 탱크 반영 완료 (21434896)' → '성남'
-         '성남 · 실출하량 28,288L (주문 28,000L) · 08:09~09:09 T5·T6 반영 완료' → '성남 · 28,000L 주문 · T5·T6 분할'
-         '인천 06:30 적재 · 실출하량 · 08:09~09:09 탱크 반영 완료' → '인천'
-     탱크별 리터 수는 입고 중 주유로 정확히 알 수 없어 표시하지 않는다(탱크 번호만 · 2개 이상은 `분할`).
-     입고완료가 아닌 다른 상태(보류·입금대기·취소됨·배차대기·출하완료 등)는 손대지 않는다.
-     v0.1.104: 유종이 2개 이상 섞인 입고의 복합 표기 지원 —
-       `성남 · 실출하량 28,190L (경유 주문 28,000L) + 28,227L (휘발유 주문 28,000L) · …` + tanksByFuel →
-       `성남 · 각 28,000L 주문 · T1·T6 · T2·T5 분할`
-       `인천 06:30 적재 · 실출하량 24,185L (경유 주문 24,000L) + 4,000L (등유 주문 4,000L) · …` + tanksByFuel →
-       `인천 · 경유 24,000·등유 4,000L 주문 · T2·T3 · T7` */
+  
+
+
+
+
+
+
+
+
+
+
+
+
   function inboundTankIds(order, desc) {
     var ids = [];
     function addText(v) {
@@ -3342,10 +3254,10 @@
     if (!ids.length) addText(desc);
     return ids;
   }
-  /* v0.1.104: 유종별 탱크 배분 묶음 — order.tanksByFuel([{fuel, tanks:[...]}]) 또는
-     order.tanks 안의 {fuel, tanks:[...]} 객체 배열. 없으면 탱크/note 정보를 단일 묶음으로,
-     그것도 없으면 desc 의 ` · ` 구간 중 T번호가 있는 구간을 묶음으로 본다
-     (이미 정리된 `T1·T6 · T2·T5 분할` 도 두 번째 적용에서 같은 묶음을 유지). */
+  
+
+
+
   function inboundTankGroups(order, desc) {
     function normGroup(g) {
       if (!g || typeof g !== 'object') return null;
@@ -3418,11 +3330,11 @@
     if (ids.length === 1) return ids[0];
     return ids.join('·') + ' 분할';
   }
-  /* v0.1.104: 주문량 문구 — desc 의 `주문 N L` 을 모두 찾아 한 줄로 만든다.
-     - 1개: `28,000L 주문`
-     - 2개 이상 같은 값: `각 28,000L 주문`
-     - 2개 이상 다른 값(유종 표기 있음): `경유 24,000·등유 4,000L 주문`
-     이미 정리된 문구(`각 28,000L 주문` · `경유 24,000·등유 4,000L 주문`)는 그대로 유지(멱등). */
+  
+
+
+
+
   function inboundOrderQtyText(desc) {
     var s = desc == null ? '' : String(desc);
     var mEq = s.match(/각\s*[0-9][0-9,]*L\s*주문/);
@@ -3485,10 +3397,10 @@
     return s.split('·').map(function (p) { return p.trim(); }).filter(function (p) { return p; }).join(' · ');
   }
 
-  /* v0.1.103: 주문·입금 탭 `최근 주문 · 입고 대조` —
-     · 취소 상태(취소됨·cancelled 등)는 화면에 표시하지 않음 (data/live.json 원본은 그대로)
-     · 오늘(KST) 포함 최근 7일 이내(오늘 ~ 6일 전)와 예정(미래) 건만 기본 표시
-     · 7일 넘은 비취소 건이 있으면 목록 아래 `더 보기 (N건)` 버튼 → 펼치면 `접기` 로 토글 */
+  
+
+
+
   var recentOrdersShowAll = false;
 
   function isCancelledOrderStatus(status) {
@@ -3511,12 +3423,12 @@
   }
 
   function recentOrderRowHtml(o, autoList) {
-    /* v0.1.81: 배차대기/출하대기 주문 + 같은 날짜·유종 10분 자동 입고 감지 → `입고확인`(초록) 전환.
-       live.json 이 `입고완료`(실출하량)로 갱신된 주문은 autoReceiveMatch 가 null → 기존 표시 그대로. */
+    
+
     var m = autoReceiveMatch(o, autoList);
     var status = m ? m.status : o.status;
     var cls = m ? m.cls : (o.cls || 'tag-neutral');
-    /* v0.1.103: 입고완료 내역 부제 정리 — 실출하량 중복 · 탱크 반영 로그 · 주문번호 제거 + 탱크 배분 표시 */
+    
     var desc = m ? autoReceiveDesc(m.deltaLiters) : cleanInboundDesc(o.desc, status, o);
     return '<div class="row-item">' +
       '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(desc)) + '</div></div>' +
@@ -3708,8 +3620,8 @@
     if (fnEl) fnEl.textContent = simple ? simpleViewText(m.footnote || '') : (m.footnote || '');
   }
 
-  /* v0.1.36: 곤지암 전용 간이 손익 — 이번 달 유류 차익·카드수수료·기타 수익을 넣으면 예상 순이익을 계산한다.
-     돌고래주유소의 월별 POS 손익·전쟁지원금 계산과 완전히 별개이며, 저장은 곤지암 전용 키(kimsojang.gonjiam.v1)에만 한다. */
+  
+
   function renderGonjiamPnl(store) {
     store = store || activeStore();
     var p = store.simplePnl || {};
@@ -3741,10 +3653,10 @@
     }
   }
 
-  /* v0.1.39: 곤지암 월별 유류 차익 카드 — data/live.json gonjiam.monthlyPnL 의 최신 월.
-     v0.1.40: 수급보고 재고보정 정밀 수치(매출 오피넷 일별가 · 재고보정 원가 · 판매량 · 원/L) 표시.
-     v0.1.47: 오피넷 일별가 기준 유류 차익 − 카드수수료 = 지출 전 순이익(카드수수료 차감 후 · 공급가 ÷1.1)을 메인 숫자로.
-     고정지출(임대료·인건비)은 앱에 넣지 않고 안내 문구만, e-Biz 입금 장려금은 별도 참고로 유지한다. */
+  
+
+
+
   function renderGonjiamMonthlyPnl(store) {
     var card = $('gonjiamMonthlyPnlCard');
     if (!card) return;
@@ -3839,7 +3751,7 @@
       }).join('');
     }
     if ($('gmpIncTotal')) $('gmpIncTotal').textContent = '+' + fmt(incTotal) + '원';
-    /* v0.1.47: 장려금은 위 지출 전 순이익에 넣지 않은 별도 참고 — 판매장려금까지 더했을 때 참고값만 작게 보여 준다 */
+    
     var salesInc = (m.salesIncentive != null && isFinite(Number(m.salesIncentive))) ? Number(m.salesIncentive) : 0;
     var combinedBox = document.querySelector('#gonjiamMonthlyPnlCard .gmp-combined');
     var showCombined = !!(showInc && cardFee != null && salesInc > 0);
@@ -4113,7 +4025,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.43: 돌고래 ↔ 곤지암 지점 전환 (index.html · ?mode=s 전용)        */
+  
   /*   - 곤지암 선택 시: 곤지암 업장 데이터(gonjiam 섹션) 렌더, 돌고래 POS 손익· */
   /*     규칙 설정 숨김, 전쟁지원금 문구 숨김, 튜토리얼 미노출                  */
   /*   - gonjiam.html(STATION_LOCK)은 기존 body.gonjiam-mode 그대로 유지       */
@@ -4456,11 +4368,9 @@
 
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.60: 2026년 1~11월 월별 손익 추이 (data/pnl_history_2026.json)      */
-  /*   돌고래·곤지암 각 지점 데이터만 표시 · ?mode=ops 운영자 화면에서는 숨김   */
+  
+  /*   돌고래·곤지암 각 지점 데이터만 표시 · ?mode=ops 운영자 화면에서는 요청 자체를 하지 않는다 */
   /* ------------------------------------------------------------------ */
-  var PNL_HISTORY_URL = './data/pnl_history_2026.json';
-  var PNL_HISTORY_LS_KEY = 'ksj_pnl_history_2026_v1';
   var pnlHistory = { ok: false, data: null };
   var pnlHistMonthKey = null;
 
@@ -4473,25 +4383,30 @@
     return Array.isArray(arr) ? arr.slice().sort(function (a, b) { return String(a.key) < String(b.key) ? -1 : 1; }) : [];
   }
 
-  function loadPnlHistory() {
-    try {
-      var raw = localStorage.getItem(PNL_HISTORY_LS_KEY);
-      if (raw) {
-        var cached = JSON.parse(raw);
-        if (cached && Array.isArray(cached.dolgorae) && Array.isArray(cached.gonjiam)) {
-          pnlHistory.data = cached; pnlHistory.ok = true; renderPnlHistory();
-        }
-      }
-    } catch (err) { /* ignore */ }
-    fetch(PNL_HISTORY_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+  function pnlFetchHistory() {
+    if (isGonjiamOpsMode() || !pnlTokenValid()) return Promise.resolve(false);
+    return fetch(PNL_API_HISTORY, { cache: 'no-store', headers: pnlAuthHeaders() }).then(function (res) {
+      if (res && res.status === 401) { pnlOnAuthLost(); return false; }
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
-      return res.json();
-    }).then(function (data) {
-      if (!data || !Array.isArray(data.dolgorae) || !Array.isArray(data.gonjiam)) throw new Error('bad data');
-      pnlHistory.data = data; pnlHistory.ok = true;
-      try { localStorage.setItem(PNL_HISTORY_LS_KEY, JSON.stringify(data)); } catch (err) { /* ignore */ }
-      renderPnlHistory();
-    }).catch(function () { /* 캐시·없음 → 카드 숨김 유지 */ });
+      return res.json().then(function (data) {
+        if (!data || !Array.isArray(data.dolgorae) || !Array.isArray(data.gonjiam)) throw new Error('bad data');
+        pnlHistory.data = data; pnlHistory.ok = true;   /* 메모리에만 보관 — localStorage 저장 안 함 */
+        renderPnlHistory();
+        return true;
+      });
+    }).catch(function () { return false; });
+  }
+
+  function pnlFetchLive() {
+    if (isGonjiamOpsMode() || !pnlTokenValid()) return Promise.resolve(false);
+    return fetch(PNL_API_LIVE, { cache: 'no-store', headers: pnlAuthHeaders() }).then(function (res) {
+      if (res && res.status === 401) { pnlOnAuthLost(); return false; }
+      if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
+      return res.json().then(function (data) {
+        if (data && data.ok) { pnlLiveData = data; pnlApplyPrivateLive(data); return true; }
+        return false;
+      });
+    }).catch(function () { return false; });
   }
 
   function pickPnlHistMonth(list) {
@@ -4515,8 +4430,8 @@
     card.hidden = false;
     var gonSt = isGonjiamStation();
     var simple = isSimpleView();
-    /* v0.1.61: 안소현님 전용 보기(?mode=s 돌고래)에서는 예전 달별 손익 카드처럼 장려금·지원금 줄과 문구를 숨긴다.
-       곤지암 화면(gonjiam.html 도 viewMode='s')은 기존 곤지암 카드 관례대로 장려금을 그대로 보여 준다. */
+    
+
     var hideExtra = simple && !gonSt;
     var m = pickPnlHistMonth(list);
     var idx = list.indexOf(m);
@@ -4584,7 +4499,7 @@
     rows += profitRow('카드수수료 (' + esc(m.cardFeeNote || '1.5%') + ')', '−' + fmt(m.cardFee) + '원', 'neg');
     rows += profitRow('지출 전 순이익 (VAT 포함)', fmtSigned(m.netBeforeFixedVat) + '원', (Number(m.netBeforeFixedVat) || 0) >= 0 ? 'pos' : 'neg', 'sub');
     rows += profitRow('지출 전 순이익 (공급가 ÷1.1)', fmtSigned(m.netBeforeFixed) + '원', (Number(m.netBeforeFixed) || 0) >= 0 ? 'pos' : 'neg', 'sub');
-    /* v0.1.61: 돌고래 11월 최종 순이익은 판매장려금을 포함해 계산된 값(지출 전 순이익 − 고정지출)이라 라벨을 정확히 표시 */
+    
     if (m.incentive && !hideExtra) rows += profitRow('판매장려금' + (m.finalNetProfit != null ? ' (순이익에 포함)' : ' (별도)'), '+' + fmt(m.incentive) + '원', 'pos');
     if (m.incentiveTotal != null && !hideExtra) rows += profitRow('장려금 합계 (별도)', '+' + fmt(m.incentiveTotal) + '원', 'pos', 'sub');
     if (m.warSupport && !hideExtra) rows += profitRow((gonSt ? '지원장려금' : '전쟁지원금') + ' (별도)', '+' + fmt(m.warSupport) + '원', 'pos');
@@ -4594,7 +4509,7 @@
     }
     if ($('pnlHistRows')) $('pnlHistRows').innerHTML = rows;
 
-    /* v0.1.61: 유종별 차익 — 기존 곤지암 11월 카드·돌고래 1~10월 수급보고 정밀의 유종별 내역을 통합 카드 안에 표시 */
+    
     var fWrap = $('pnlHistFuelsWrap'), fEl = $('pnlHistFuels');
     if (fWrap && fEl) {
       var fuels = Array.isArray(m.fuels) ? m.fuels : [];
@@ -4621,7 +4536,7 @@
       }
     }
 
-    /* v0.1.61: 돌고래 11월을 볼 때 다음 달(12월)에 이미 잡힌 예정지출을 통합 카드 안에 함께 보여 준다 (기존 12월 월별 손익 카드 내용) */
+    
     var pendEl = $('pnlHistPending');
     if (pendEl) {
       var nextM = null;
@@ -4793,25 +4708,44 @@
     return depositBreakdown(store, 0).required;
   }
 
+  var serverStateEtag = null;   // v0.1.106: /api/state ETag — If-None-Match → 304 이면 본문 없이 유지
   function fetchServerState() {
     if (isGonjiamMode()) return Promise.resolve(false);   // v0.1.36: 곤지암 전용 진입은 돌고래 Worker 상태를 읽지 않는다
     if (serverStateFetching) return Promise.resolve(false);
     serverStateFetching = true;
-    return apiFetch('/api/state', { cache: 'no-store' }).then(function (data) {
-      serverStateFetching = false;
-      serverState.loaded = true;
-      serverState.ok = true;
-      serverState.error = null;
-      serverState.at = new Date();
-      serverState.pendingOrder = data && data.pendingOrder ? data.pendingOrder : null;
-      serverState.unpaidAlert = data && data.unpaidAlert ? data.unpaidAlert : null;
-      serverState.reportNotice = data && data.reportNotice ? data.reportNotice : null;
-      // v0.1.35: 주차별 수급보고 이력(최신순 최대 20주)
-      serverState.reportHistory = data && Array.isArray(data.reportHistory) ? data.reportHistory : [];
-      renderServerBanners();
-      syncOrderModalWithState();
-      syncReportNoticeModal();
-      return true;
+    var headers = {};
+    if (serverStateEtag) headers['If-None-Match'] = serverStateEtag;
+    return fetch(API_BASE + '/api/state', { cache: 'no-store', headers: headers }).then(function (res) {
+      if (res && res.status === 304) {
+        serverStateFetching = false;
+        serverState.loaded = true;
+        serverState.ok = true;
+        serverState.error = null;
+        serverState.at = new Date();
+        return true;
+      }
+      if (!res || !res.ok) {
+        var e304 = new Error('HTTP ' + (res ? res.status : 'error'));
+        throw e304;
+      }
+      var et = (res.headers && res.headers.get) ? res.headers.get('ETag') : null;
+      if (et) serverStateEtag = et;
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        serverStateFetching = false;
+        serverState.loaded = true;
+        serverState.ok = true;
+        serverState.error = null;
+        serverState.at = new Date();
+        serverState.pendingOrder = data && data.pendingOrder ? data.pendingOrder : null;
+        serverState.unpaidAlert = data && data.unpaidAlert ? data.unpaidAlert : null;
+        serverState.reportNotice = data && data.reportNotice ? data.reportNotice : null;
+        // v0.1.35: 주차별 수급보고 이력(최신순 최대 20주)
+        serverState.reportHistory = data && Array.isArray(data.reportHistory) ? data.reportHistory : [];
+        renderServerBanners();
+        syncOrderModalWithState();
+        syncReportNoticeModal();
+        return true;
+      });
     }).catch(function (err) {
       serverStateFetching = false;
       serverState.loaded = true;
@@ -4822,7 +4756,7 @@
     });
   }
 
-  /* v0.1.74: 실제 진행 중인 보류주문(입금대기)만 추린다 — 상태가 `보류`·`입금대기`이고 취소됨·입고완료·출하완료는 제외 */
+  
   function heldOrderList(store) {
     var list = (store && store.recentOrders) || [];
     return list.filter(function (o) {
@@ -5039,8 +4973,8 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.34: 주간 유류 수급보고 완료 팝업                                 */
-  /* v0.1.35: 일평균 드럼 히어로 + 유종별 1주일 요약 표 + 주차별 이력 모달   */
+  
+  
   /* - /api/state 의 reportNotice(최신 1건) · reportHistory(최신순 최대 20주) */
   /* - 닫으면 localStorage['ksj_report_dismissed']에 id 저장 → 같은 주차는 다시 안 뜸 */
   /* - 새 주차 id가 오면 다시 자동 오픈 · 이력에서 다시 본 주차는 닫아도 저장 안 함  */
@@ -5075,7 +5009,7 @@
     if (idm) return Number(idm[1]) + '주차';
     return '';
   }
-  /* v0.1.75: 수급보고 팝업 헤더·요약 문구 정리 — 지점명 배지 · `{week}주차 유류 수급보고 완료` · `{period}`만 */
+  
   function reportBadgeLabel() {
     return isGonjiamStation() ? '곤지암' : '돌고래';
   }
@@ -5234,7 +5168,7 @@
     openModal('reportNoticeModal');
   }
 
-  /* v0.1.35: 현황 탭 맨 아래 '📊 주간 수급보고' 카드 — 최신 주차 요약 + 지난 보고 보기 */
+  
   function renderReportHistoryCard() {
     var card = $('reportHistCard');
     if (!card) return;
@@ -5263,7 +5197,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.63: 💡 오늘의 가격 제안 (돌고래·곤지암 지점별 · 하루 1번 · 전체 공개)   */
+  
   /*   - data/live.json dolgorae.priceAdvice / gonjiam.priceAdvice             */
   /*     (매일 09:12 유가 모니터링이 갱신)                                      */
   /*   - 지금 보고 있는 지점의 제안만 — 돌고래면 돌고래 것, 곤지암이면 곤지암 것  */
@@ -5277,10 +5211,10 @@
   /* ------------------------------------------------------------------ */
   var PRICE_ADVICE_SEEN_KEY_PREFIX = 'ksj_price_advice_seen_date_';
 
-  /* v0.1.66: 🔔 가격 제안 푸시 딥링크 (/?action=price-advice · /gonjiam.html?action=price-advice)
-     - pending: 딥링크로 열렸지만 아직 팝업을 못 띄운 상태(live.json 로드 전 · 다른 팝업이 열려 있을 때)
-     - active:  딥링크로 연 팝업이 살아 있는 상태 — 다른 팝업에 잠깐 가려지면 그 팝업이 닫힐 때 다시 띄운다
-     - 사용자가 팝업을 닫으면 active 해제(closeModal 훅) */
+  
+
+
+
   var priceAdviceDeepLinkPending = false;
   var priceAdviceDeepLinkActive = false;
   (function initPriceAdviceDeepLink() {
@@ -5299,15 +5233,15 @@
     } catch (err) { /* ignore */ }
   }
 
-  /* v0.1.72: 🔔 푸시 알림 클릭 → 이미 열린 앱 창 처리 (sw.js notificationclick 이 보내는 kimsojang-open-url 메시지)
-     - iOS 홈 화면 PWA(Safari) 는 WindowClient.navigate() 가 지원되지 않거나 조용히 실패해, 알림을 눌러도
-       `?action=price-advice` 팝업이 열리지 않고 앱만 열렸다. sw.js 가 열린 창에 url 을 postMessage 로 보내면
-       그 url 을 화면 안에서 바로 처리한다 (전체 새로고침 없음).
-     - action=price-advice → 오늘 이미 봤어도(seen 무시) 가격 제안 팝업. data/live.json 로드 전이면 pending 으로 대기 → 로드 후 열림
-     - action=order-confirm → 곤지암이 아니면 주문 탭 전환 + 대기 주문이 있으면 주문 확인 팝업
-     - chat=1 → 업무지시 탭 전환
-     - 페이지 자체가 다르면(돌고래 index ↔ 곤지암 gonjiam.html) 그 주소로 이동한다 — sw.js 의 navigate 가 성공하면
-       화면이 이미 넘어가므로, 350ms 뒤에도 아직 같은 페이지일 때만 직접 이동한다. */
+  
+
+
+
+
+
+
+
+
   function pageKeyOfPathname(pathname) {
     var p = String(pathname || '');
     if (/\/$/.test(p)) p = p + 'index.html';   // scope 루트('./') 와 'index.html' 은 같은 페이지
@@ -5344,7 +5278,7 @@
       activateTab('orders');
     }
   }
-  /* v0.1.72: 푸시 「주문 확인」 클릭 — 주문 탭으로 전환하고 대기 주문이 있으면 주문 확인 팝업을 연다 (곤지암 제외) */
+  
   function openOrderConfirmFromPush() {
     if (isGonjiamStation()) return;
     activateTab('order');
@@ -5434,7 +5368,7 @@
     var st = priceAdviceStore();
     return (st && st.priceAdvice) ? st.priceAdvice : null;
   }
-  /* v0.1.63: 전체 공개 — 대표님 · ?mode=s · 곤지암(어머님) · ?mode=ops(아버님·주시현님) 모두 표시 */
+  
   function canShowPriceAdvice() {
     return !!currentPriceAdvice();
   }
@@ -5459,7 +5393,7 @@
     }
     return false;
   }
-  /* v0.1.63: 무연/경유 한 줄 카드 — ● 무연  1,765 → 1,765원  [유지] */
+  
   function paFuelRowHtml(label, fuelKey, f) {
     if (!f) return '';
     var d = Number(f.delta) || 0;
@@ -5489,7 +5423,7 @@
     if (pa.diesel) fuels.push(paFuelRowHtml('경유', 'diesel', pa.diesel));
     var fw = $('paFuels');
     if (fw) fw.innerHTML = fuels.join('');
-    /* v0.1.63: 2~3줄 핵심 팩트 (facts) — 공식·수식·긴 문단 없이 한 줄씩. ?mode=s·곤지암에서는 금칙어를 한 번 더 거른다. */
+    
     var facts = (Array.isArray(pa.facts) ? pa.facts : []).map(function (t) { return String(t == null ? '' : t).trim(); }).filter(Boolean).slice(0, 3);
     if (isSimpleView()) facts = facts.map(simpleViewText).filter(Boolean);
     var fl = $('paFacts');
@@ -5584,7 +5518,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.37: 🌍 국제유가 · 가격 신호 (data/live.json 최상위 marketSignal) */
+  
   /* ------------------------------------------------------------------ */
   function msNum(v) { return (v != null && v !== '' && isFinite(Number(v))) ? Number(v) : null; }
   function msSafe(v) {
@@ -5669,12 +5603,12 @@
     var ms = state.marketSignal;
     if (!marketSignalHasContent(ms)) { card.hidden = true; return; }
     var gon = isGonjiamStation();
-    /* v0.1.97: 돌고래주유소(index.html) 국제유가 카드 다이어트 —
-       부제(`시범 표시 · 1/9 주평 전환 대비`) · 세부 점수 줄(`유가 −1 · 환율 +1 · …`) · `목표 재고 2.5~3.0일분` 뱃지 ·
-       맨 아래 안내문(`업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`) 제거.
-       v0.1.98: `총점 X점` 뱃지가 포함된 점수 행(`.ms-score-row` = #msScoreRow) 전체도 hidden 처리(빈 여백 없음).
-       v0.1.103: 곤지암(gonjiam.html · 지점 전환 곤지암)에도 동일 적용 — 양 지점 공통.
-       남는 구성: 헤더 + 우측 신호 뱃지 + 4칸 가격/환율 + 핵심 요약 불릿 3줄. */
+    
+
+
+
+
+
     var cleanMarket = true;
     card.classList.toggle('is-clean', cleanMarket);
     var sig = ms.signal === 'up' || ms.signal === 'down' ? ms.signal : 'hold';
@@ -5719,8 +5653,8 @@
       }).join('');
     }
 
-    /* v0.1.98: 돌고래(cleanMarket)는 총점 뱃지가 있는 점수 행 전체를 숨긴다(빈 여백 포함).
-       과거 캐시 HTML 에는 #msScoreRow id 가 없을 수 있어 #msScore.parentNode 로 폴백한다. */
+    
+
     var scoreRow = $('msScoreRow');
     var scoreEl = $('msScore');
     if (!scoreRow && scoreEl && scoreEl.parentNode) scoreRow = scoreEl.parentNode;
@@ -5783,7 +5717,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.70: 💰 실시간 추정 마진 (data/live.json dolgorae.liveMargin)    */
+  
   /*   판매가(오피넷 실시간) − 최근 사입가(S-OIL 13·14차 공급단가) − 판매가 × 1.4593% */
   /*   손익 정보이므로 대표 모드(전체 보기 · PIN 해제)에서만 표시한다.       */
   /*   ?mode=s(안소현님) · ?mode=ops(운영) · 곤지암(gonjiam.html ·          */
@@ -5827,7 +5761,7 @@
     if (isSimpleView()) return false;
     try { if (new URLSearchParams(location.search).get('mode') === 'ops') return false; } catch (err) { /* ignore */ }
     if (currentStationId() !== 'dolgorae') return false;
-    if (pnlPinHas() && !pnlPinUnlocked) return false;
+    if (!pnlPinUnlocked) return false;   /* v0.1.106: 서버 잠금 해제 전에는 마진 카드 미표시 */
     return true;
   }
   function lmRateText(v) {
@@ -6006,14 +5940,14 @@
     return out;
   }
 
-  /* v0.1.51: 구독 지점 — 곤지암 전용 진입(gonjiam.html · ?station=gonjiam)만 'gonjiam',
-     index.html의 돌고래↔곤지암 스위처로 곤지암을 볼 때는 돌고래 구독('dolgorae') 유지. */
+  
+
   function pushStation() { return isGonjiamMode() ? 'gonjiam' : 'dolgorae'; }
   function pushAppName() { return isGonjiamMode() ? '김소장 AI 곤지암' : '김소장 AI'; }
   var PUSH_HINT_TEXT = '알림을 받을 수 있어요.';
   function pushDefaultHintHtml() {
     var html = '홈 화면에 추가한 ' + pushAppName() + ' 앱에서 <strong>알림 켜기</strong>를 누르면 ' + PUSH_HINT_TEXT;
-    /* v0.1.55: 삼성 인터넷에서는 알림 권한이 멈추는 사례 확인 — 강조 한 줄 추가(원터치 버튼은 카드의 #pushSamsungNote) */
+    
     if (isSamsungBrowser) html += '<br><strong class="push-samsung-line">⚠️ 삼성 인터넷에서는 알림이 안 될 수 있어요. Chrome 앱에서 이 주소를 열어 추가해 주세요!</strong>';
     return html;
   }
@@ -6025,7 +5959,7 @@
     var hint = $('pushHint');
     if (!status || !tag || !btn) return;
     btn.disabled = true;
-    /* v0.1.55: 삼성 인터넷 접속이면 경고 + 「🚀 Chrome으로 열기」 intent 버튼을 보여 준다 */
+    
     var samNote = $('pushSamsungNote');
     if (samNote) {
       samNote.hidden = !isSamsungBrowser;
@@ -6078,7 +6012,7 @@
     }
   }
 
-  /* v0.1.51: 구독을 지점 태그와 함께 Worker에 저장 — POST /api/push/subscribe { station, subscription } */
+  
   function registerSubscription(sub) {
     var body = sub && sub.toJSON ? sub.toJSON() : sub;
     var endpoint = (body && body.endpoint) || (sub && sub.endpoint) || '';
@@ -6115,9 +6049,9 @@
     });
   }
 
-  /* v0.1.54: 갤럭시(삼성 인터넷·안드로이드 WebView) 호환 + 가시적 피드백
-     - 어머님 폰에서 '알림 켜기'를 눌러도 버튼만 흐릿하게(disabled) 멈추는 문제 대응
-     - 권한 요청을 callback·promise 양방향으로 받고, 9초 안에 응답이 없으면 버튼을 자동 복구한다. */
+  
+
+
   var PUSH_TIMEOUT_MS = 9000;
   function requestNotificationPermissionCompat() {
     return new Promise(function (resolve, reject) {
@@ -6158,7 +6092,7 @@
     toast('알림 등록 실패 (' + ((err && err.name) || 'Error') + ')');
   }
 
-  /* v0.1.54: 갤럭시 설정에서 알림 권한을 바꾸고 앱으로 돌아왔을 때 배지·버튼 상태를 맞춘다 */
+  
   function refreshPushPermission() {
     if (!pushState.supported || pushState.requesting) return;
     var p = window.Notification ? Notification.permission : pushState.permission;
@@ -6350,15 +6284,15 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.36: 곤지암셀프 첫 실행 튜토리얼(4단계) · 사용 설명서            */
+  
   /* ------------------------------------------------------------------ */
   var GONJIAM_TUTORIAL_KEY = 'ksj_gonjiam_tutorial_v1';
   var gtStep = 0;
   var gtOps = false;
   var GT_STEPS = 4;
-  /* v0.1.42: 카카오톡 인앱 브라우저 감지(isKakaoInApp — v0.1.55에 상단 공통 감지로 이동) — 1단계에서 「다른 브라우저로 열기」 안내를 먼저 보여 준다 */
+  
 
-  /* v0.1.40: 어머님용(4단계) · 동생분용 ?mode=ops(3단계 — 손익 관련 문구 없음) */
+  
   var GT_OWNER_STEPS = [
     {
       emoji: '📲', title: '홈 화면에 앱으로 추가하기', install: true,
@@ -6405,8 +6339,8 @@
   }
   function gtStepList() { return gtOps ? GT_OPS_STEPS : GT_OWNER_STEPS; }
 
-  /* v0.1.41: 안드로이드(삼성 갤럭시) — beforeinstallprompt 이벤트가 잡히면 1단계에 「📲 홈 화면에 바로 설치하기」 원터치 버튼을 보여 준다.
-     이벤트가 없으면(미지원 브라우저·이미 설치됨) 버튼 없이 크롬·삼성 인터넷 방법 안내만 보인다. */
+  
+
   var gtInstallEvt = null;
   window.addEventListener('beforeinstallprompt', function (e) {
     if (!isGonjiamMode() || isStandalonePWA()) return;
@@ -6423,7 +6357,7 @@
   function updateGtInstallBtn() {
     var wrap = $('gtInstallWrap');
     if (!wrap) return;
-    /* v0.1.42: 카카오톡 인앱에서는 바로 설치할 수 없으니 버튼을 숨기고 「다른 브라우저로 열기」 안내만 보여 준다 */
+    
     var show = !!gtInstallEvt && !isStandalonePWA() && !isKakaoInApp && !isSamsungBrowser;
     wrap.hidden = !show;
     var btn = $('gtInstallBtn');
@@ -6581,100 +6515,217 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.39: 손익·지출 4자리 PIN 잠금                                   */
-  /*   - PIN은 이 기기(localStorage)에만 저장 (평문 저장 금지 · 서버 전송 금지) */
-  /*   - 저장값은 랜덤 솔트 + SHA-256(salt + pin) 해시뿐                       */
-  /*   - 돌고래(·?mode=s): ksj_pnl_pin_v1 / 곤지암: ksj_gonjiam_pnl_pin_v1    */
+  
+  /*   - PIN 검증은 서버(POST /api/pnl/unlock · 대표=voucher:owner:pin ·       */
+  /*     ?mode=s 안소현=본인 보관증 PIN · 실패 5회/15분 429 retryAfter)        */
+  /*   - 성공 시에만 Authorization: Bearer pn_… 로 /api/pnl/history·/api/pnl/live */
+  /*   - 잠금 해제 전·?mode=ops 에서는 손익 API 요청 0건 · 데이터는 메모리에만  */
   /* ------------------------------------------------------------------ */
-  var PNL_PIN_STORAGE_KEY = isGonjiamMode() ? 'ksj_gonjiam_pnl_pin_v1' : 'ksj_pnl_pin_v1';
-  var PNL_PIN_MAX_FAILS = 5;
-  var PNL_PIN_LOCKOUT_MS = 30 * 1000;
+  var PNL_TOKEN_KEY = 'ksj_pnl_token_v1';
+  var PNL_LEGACY_KEYS = ['ksj_pnl_pin_v1', 'ksj_gonjiam_pnl_pin_v1', 'ksj_pnl_history_2026_v1'];
+  var PNL_API_HISTORY = API_BASE + '/api/pnl/history';
+  var PNL_API_LIVE = API_BASE + '/api/pnl/live';
+  var PNL_UNLOCK_URL = API_BASE + '/api/pnl/unlock';
+  var PNL_LOCK_URL = API_BASE + '/api/pnl/lock';
   var pnlPinUnlocked = false;
-  var pnlGate = { step: 'lock', buf: '', first: '', msg: '', fails: 0, lockUntil: 0, busy: false, lockTimer: null };
-  var pnlChange = { step: 'current', buf: '', next: '', msg: '', busy: false };
+  var pnlGate = { step: 'lock', buf: '', msg: '', lockUntil: 0, busy: false, lockTimer: null };
+  var pnlLiveData = null;
 
-  /* 순수 JS SHA-256 (UTF-8) — 보안 문맥(https·localhost)이 아니어도 동작하고 동기라서 순서가 엇갈리지 않는다 */
-  function pnlSha256Hex(text) {
-    function ror(v, n) { return (v >>> n) | (v << (32 - n)); }
-    var K = [
-      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-    ];
-    var bytes = [];
-    var i;
-    for (i = 0; i < text.length; i++) {
-      var code = text.charCodeAt(i);
-      if (code < 0x80) bytes.push(code);
-      else if (code < 0x800) { bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63)); }
-      else { bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63)); }
-    }
-    var bitLen = bytes.length * 8;
-    bytes.push(0x80);
-    while (bytes.length % 64 !== 56) bytes.push(0);
-    bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
-    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    var W = new Array(64);
-    for (var off = 0; off < bytes.length; off += 64) {
-      var t;
-      for (t = 0; t < 16; t++) {
-        W[t] = ((bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) | (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3]) >>> 0;
-      }
-      for (t = 16; t < 64; t++) {
-        var s0 = ror(W[t - 15], 7) ^ ror(W[t - 15], 18) ^ (W[t - 15] >>> 3);
-        var s1 = ror(W[t - 2], 17) ^ ror(W[t - 2], 19) ^ (W[t - 2] >>> 10);
-        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
-      }
-      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-      for (t = 0; t < 64; t++) {
-        var S1 = ror(e, 6) ^ ror(e, 11) ^ ror(e, 25);
-        var ch = (e & f) ^ (~e & g);
-        var t1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
-        var S0 = ror(a, 2) ^ ror(a, 13) ^ ror(a, 22);
-        var maj = (a & b) ^ (a & c) ^ (b & c);
-        var t2 = (S0 + maj) >>> 0;
-        h = g; g = f; f = e; e = (d + t1) >>> 0;
-        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-      }
-      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
-      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
-    }
-    var out = '';
-    for (i = 0; i < 8; i++) out += ('00000000' + H[i].toString(16)).slice(-8);
-    return out;
+  
+  function pnlCleanupLegacyStorage() {
+    try { PNL_LEGACY_KEYS.forEach(function (k) { localStorage.removeItem(k); }); } catch (err) { /* ignore */ }
   }
-
-  function pnlPinRead() {
+  function pnlTokenRead() {
     try {
-      var raw = localStorage.getItem(PNL_PIN_STORAGE_KEY);
+      var raw = localStorage.getItem(PNL_TOKEN_KEY);
       if (!raw) return null;
       var rec = JSON.parse(raw);
-      if (rec && typeof rec.salt === 'string' && rec.salt && typeof rec.hash === 'string' && rec.hash) return rec;
-    } catch (err) { /* 손상된 값은 미설정으로 본다 */ }
-    return null;
+      if (!rec || typeof rec.token !== 'string' || rec.token.indexOf('pn_') !== 0) return null;
+      if (!rec.exp || Date.now() >= Number(rec.exp)) { localStorage.removeItem(PNL_TOKEN_KEY); return null; }
+      return rec;
+    } catch (err) { return null; }
   }
-  function pnlPinHas() { return !!pnlPinRead(); }
-  function pnlPinWrite(salt, hash) {
+  function pnlTokenValid() { return !!pnlTokenRead(); }
+  function pnlTokenWrite(data) {
     try {
-      localStorage.setItem(PNL_PIN_STORAGE_KEY, JSON.stringify({ v: 1, salt: salt, hash: hash, at: new Date().toISOString() }));
+      var expMs = Date.parse(data.exp || '') || Number(data.exp) || 0;
+      localStorage.setItem(PNL_TOKEN_KEY, JSON.stringify({ token: data.token, exp: expMs, who: data.who || 'owner', name: data.name || '' }));
     } catch (err) { /* ignore */ }
   }
-  function pnlRandomSalt() {
-    var arr = new Uint8Array(16);
-    try { window.crypto.getRandomValues(arr); }
-    catch (err) { for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256); }
-    var hex = '';
-    for (var j = 0; j < arr.length; j++) hex += ('0' + arr[j].toString(16)).slice(-2);
-    return hex;
+  function pnlTokenClear() { try { localStorage.removeItem(PNL_TOKEN_KEY); } catch (err) { /* ignore */ } }
+  function pnlAuthHeaders() {
+    var rec = pnlTokenRead();
+    return rec ? { 'Authorization': 'Bearer ' + rec.token } : {};
+  }
+  /* ?mode=s(돌고래 안소현) → '안소현' 본인 보관증 PIN · 그 외(대표·곤지암 어머님) → 'owner' */
+  function pnlWho() { return (viewMode === 's' && !isGonjiamMode()) ? '안소현' : 'owner'; }
+  function pnlFmtExp(expMs) {
+    var t = Number(expMs);
+    if (!isFinite(t) || t <= 0) return '';
+    var d = new Date(t + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+  function pnlClearPrivateStore() {
+    state.stores.forEach(function (st) {
+      if (!st) return;
+      if (st.id === 'dolgorae') { st.monthlyPnL = []; st.profit = null; }
+      if (st.id === 'gonjiam') st.monthlyPnL = [];
+      st.liveMargin = null;
+      if (st.priceAdvice) delete st.priceAdvice.purchaseCost;
+    });
+  }
+  /* 서버 401 — 토큰 삭제 + 잠금 화면으로 */
+  function pnlOnAuthLost() {
+    pnlTokenClear();
+    pnlPinUnlocked = false;
+    pnlHistory.data = null;
+    pnlHistory.ok = false;
+    pnlLiveData = null;
+    pnlClearPrivateStore();
+    renderPnlHistory();
+    pnlGate.buf = '';
+    pnlGate.msg = '다시 열어 주세요';
+    pnlApplyLockUi();
+    pnlPinRenderCard();
+    pnlGateRender();
+  }
+  /* /api/pnl/live 응답(월별손익·실시간마진·사입가) → 메모리 반영 */
+  function pnlApplyPrivateLive(data) {
+    if (!data || typeof data !== 'object') return;
+    ['dolgorae', 'gonjiam'].forEach(function (st) {
+      var d = data[st];
+      if (!d || typeof d !== 'object') return;
+      var store = state.stores.filter(function (x) { return x.id === st; })[0];
+      if (!store) return;
+      if (Array.isArray(d.monthlyPnL) && d.monthlyPnL.length) {
+        if (st === 'dolgorae') {
+          var months = normalizeMonthlyPnL(d.monthlyPnL);
+          if (months.length) {
+            store.monthlyPnL = months;
+            var novEntry = months.filter(function (mm) { return mm.key === '2026-11'; })[0];
+            if (novEntry && hasPnlFigures(novEntry)) store.profit = novEntry;
+          }
+        } else {
+          store.monthlyPnL = normalizeGonjiamMonthlyPnL(d.monthlyPnL);
+        }
+      }
+      if (d.liveMargin && typeof d.liveMargin === 'object') {
+        var lm = normalizeLiveMargin(d.liveMargin);
+        if (lm) store.liveMargin = lm;
+      }
+      if (d.purchaseCost && typeof d.purchaseCost === 'object') pnlAttachPurchaseCost(store, st, d.purchaseCost);
+    });
+    renderProfit(activeStore());
+    renderLiveMargin();
+    renderAwards(activeStore(), { noAuto: true });
+    if (isGonjiamStation() && !isGonjiamOpsMode()) renderGonjiamPnl(activeStore());
+    renderPnlHistory();
+    try {
+      var pa = currentPriceAdvice();
+      var pam = $('priceAdviceModal');
+      if (pa && pam && !pam.hidden) renderPriceAdviceModal(pa);
+    } catch (err) { /* ignore */ }
+  }
+  function pnlAttachPurchaseCost(store, station, pc) {
+    if (!store) return;
+    var src = pc || (pnlLiveData && pnlLiveData[station] && pnlLiveData[station].purchaseCost) || null;
+    if (!src || !store.priceAdvice) return;
+    store.priceAdvice.purchaseCost = {
+      gasoline: src.gasoline != null && isFinite(Number(src.gasoline)) ? Number(src.gasoline) : null,
+      diesel: src.diesel != null && isFinite(Number(src.diesel)) ? Number(src.diesel) : null
+    };
+  }
+  /* 유효한 7일 토큰이 있으면 PIN 없이 다시 불러온다(서버가 토큰 검증) */
+  function pnlResumeFromToken() {
+    return Promise.all([pnlFetchHistory(), pnlFetchLive()]).then(function () {
+      if (!pnlTokenValid()) return false;   // 401 → pnlOnAuthLost 가 잠금 처리
+      pnlPinUnlocked = true;
+      pnlGate.buf = '';
+      pnlGate.msg = '';
+      pnlGate.lockUntil = 0;
+      pnlGateRender();
+      pnlApplyLockUi();
+      pnlPinRenderCard();
+      return true;
+    });
+  }
+  /* PIN 제출 → 서버 검증 → 성공 시 토큰 저장 + history/live 조회 */
+  function pnlUnlockRequest(pin) {
+    if (pnlGate.busy) return;
+    pnlGate.busy = true;
+    pnlGate.msg = '';
+    pnlGateRender();
+    fetch(PNL_UNLOCK_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: String(pin), who: pnlWho() })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; });
+    }).then(function (r) {
+      pnlGate.busy = false;
+      if (r.status === 200 && r.data && r.data.ok && r.data.token) {
+        pnlTokenWrite(r.data);
+        pnlGate.buf = '';
+        pnlGate.msg = '';
+        pnlGate.lockUntil = 0;
+        return Promise.all([pnlFetchHistory(), pnlFetchLive()]).then(function () {
+          if (!pnlTokenValid()) return;
+          pnlPinUnlocked = true;
+          pnlGateRender();
+          pnlApplyLockUi();
+          pnlPinRenderCard();
+          toast('손익 잠금을 열었어요');
+        });
+      }
+      pnlGate.buf = '';
+      if (r.status === 429) {
+        var ra = Number(r.data && r.data.retryAfter) || 900;
+        pnlGate.lockUntil = Date.now() + ra * 1000;
+        pnlGate.msg = '';
+        pnlGateStartLockTimer();
+        pnlGateRender();
+        pnlShake($('pnlPinGate'));
+        return;
+      }
+      if (r.status === 401) pnlGate.msg = '비밀번호가 맞지 않아요';
+      else if (r.status === 503) pnlGate.msg = '아직 손익 비밀번호가 설정되지 않았어요';
+      else pnlGate.msg = '연결이 안 돼요. 잠시 후 다시 시도해 주세요';
+      pnlGateRender();
+      pnlShake($('pnlPinGate'));
+    }).catch(function () {
+      pnlGate.busy = false;
+      pnlGate.buf = '';
+      pnlGate.msg = '연결이 안 돼요. 잠시 후 다시 시도해 주세요';
+      pnlGateRender();
+    });
+  }
+  /* 설정 탭 「지금 잠그기」 — 서버 토큰 즉시 폐기 + 로컬 삭제 */
+  function pnlLockNow() {
+    var rec = pnlTokenRead();
+    var token = rec ? rec.token : '';
+    var finish = function () {
+      pnlTokenClear();
+      pnlPinUnlocked = false;
+      pnlHistory.data = null;
+      pnlHistory.ok = false;
+      pnlLiveData = null;
+      pnlClearPrivateStore();
+      renderPnlHistory();
+      pnlGate.buf = '';
+      pnlGate.msg = '';
+      pnlGate.lockUntil = 0;
+      pnlApplyLockUi();
+      pnlPinRenderCard();
+      pnlGateRender();
+      toast('지금 잠갔어요');
+    };
+    if (!token) { finish(); return; }
+    fetch(PNL_LOCK_URL, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function () { finish(); })
+      .catch(function () { finish(); });
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.41: 손익·지출 생체인증(Face ID · 지문, WebAuthn) 잠금 해제        */
+  
   /*   - 기본 백업은 위 4자리 PIN 그대로. PIN이 설정된 기기에서만 선택 등록    */
   /*   - credential ID만 해당 기기 localStorage에 저장(서버 전송 없음), 공개키·패스키 원격 저장 없음 */
   /*   - 돌고래(·?mode=s): ksj_pnl_bio_v1 / 곤지암: ksj_gonjiam_pnl_bio_v1     */
@@ -6682,7 +6733,7 @@
   /* ------------------------------------------------------------------ */
   var PNL_BIO_STORAGE_KEY = isGonjiamMode() ? 'ksj_gonjiam_pnl_bio_v1' : 'ksj_pnl_bio_v1';
   var pnlBio = { supported: null, busy: false };
-  /* v0.1.44: 자동 호출 중복 방지 플래그 — 탭 클릭 한 번에 최대 1회만 credentials.get */
+  
   var pnlBioAutoInFlight = false;
 
   function pnlB64UrlEncode(bytes) {
@@ -6735,7 +6786,7 @@
   function pnlBioRender() {
     var row = $('pnlBioRow');
     var gateBtn = $('pnlPinBioBtn');
-    var pinHas = pnlPinHas();
+    var pinHas = pnlTokenValid();
     var registered = pnlBioHas();
     var supported = pnlBio.supported === true;
     if (row) {
@@ -6753,7 +6804,7 @@
   }
 
   function pnlBioRegister() {
-    if (pnlBio.busy || !pnlPinHas()) return;
+    if (pnlBio.busy || !pnlTokenValid()) return;
     if (pnlBio.supported !== true) {
       /* 지원 여부를 아직 모를 때: 확인만 하고, 실제 등록은 다음 누름에서(사용자 제스처 유지) */
       pnlBioSupported().then(function (ok) {
@@ -6804,10 +6855,11 @@
     toast('생체인증 잠금 해제를 해제했어요');
   }
 
-  /* v0.1.44: `손익·지출` 탭 클릭(user gesture) 안에서 즉시 호출 — PIN 설정 · 생체인증 등록 · 지원 · 잠금 상태일 때만 */
+  
   function pnlBioAutoEligible() {
     if (pnlBioAutoInFlight || pnlBio.busy) return false;
-    if (pnlPinUnlocked || !pnlPinHas() || !pnlBioHas()) return false;
+    if (isGonjiamOpsMode()) return false;
+    if (pnlPinUnlocked || !pnlTokenValid() || !pnlBioHas()) return false;
     if (pnlBio.supported !== true || pnlGate.step !== 'lock') return false;
     return true;
   }
@@ -6824,7 +6876,7 @@
     if (!rec || pnlBio.busy) { if (auto) pnlBioAutoInFlight = false; return; }
     if (pnlBio.supported !== true) {
       if (auto) { pnlBioAutoInFlight = false; return; } /* 자동 호출은 조용히 — PIN 패드만 남긴다 */
-      pnlGate.msg = '이 기기에서는 생체인증을 쓸 수 없어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGate.msg = '이 기기에서는 생체인증을 쓸 수 없어요. 아래 비밀번호로 입력해 주세요.';
       pnlGateRender();
       return;
     }
@@ -6832,7 +6884,7 @@
     try { allowId = pnlB64UrlDecode(rec.credId); }
     catch (err) {
       if (auto) { pnlBioAutoInFlight = false; return; }
-      pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGate.msg = '생체인증을 열지 못했어요. 아래 비밀번호로 입력해 주세요.';
       pnlGateRender();
       return;
     }
@@ -6853,7 +6905,7 @@
       pnlBio.busy = false;
       pnlBioAutoInFlight = false;
       if (auto) { pnlGate.msg = ''; pnlGateRender(); return; }
-      pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+      pnlGate.msg = '생체인증을 열지 못했어요. 아래 비밀번호로 입력해 주세요.';
       pnlGateRender();
       return;
     }
@@ -6863,28 +6915,26 @@
       var ok = false;
       try { ok = !!(cred && cred.rawId && pnlB64UrlEncode(new Uint8Array(cred.rawId)) === rec.credId); } catch (err) { ok = false; }
       if (!ok) {
-        pnlGate.msg = auto ? '' : '생체인증을 확인하지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+        pnlGate.msg = auto ? '' : '생체인증을 확인하지 못했어요. 아래 비밀번호로 입력해 주세요.';
         pnlGateRender();
         return;
       }
+      
+      if (!pnlTokenValid()) { pnlGate.msg = '토큰이 만료됐어요. 비밀번호를 다시 입력해 주세요'; pnlGateRender(); return; }
       pnlGate.buf = '';
       pnlGate.msg = '';
-      pnlGate.fails = 0;
       pnlGate.lockUntil = 0;
-      pnlPinUnlocked = true;
-      pnlGateRender();
-      pnlApplyLockUi();
-      toast('Face ID · 지문으로 열었어요');
+      pnlResumeFromToken().then(function () { toast('Face ID · 지문으로 열었어요'); });
     }).catch(function (err) {
       pnlBio.busy = false;
       pnlBioAutoInFlight = false;
       if (auto) {
-        /* v0.1.44: 자동 호출의 취소·실패는 조용히 — 「Face ID · 지문으로 열기」 버튼 + 4자리 PIN 패드 그대로 */
+        
         pnlGate.msg = '';
       } else {
         var name = (err && err.name) || '';
-        if (name === 'NotAllowedError' || name === 'AbortError') pnlGate.msg = '생체인증이 취소됐어요. 아래 4자리 숫자로 입력해 주세요.';
-        else pnlGate.msg = '생체인증을 열지 못했어요. 아래 4자리 숫자로 입력해 주세요.';
+        if (name === 'NotAllowedError' || name === 'AbortError') pnlGate.msg = '생체인증이 취소됐어요. 아래 비밀번호로 입력해 주세요.';
+        else pnlGate.msg = '생체인증을 열지 못했어요. 아래 비밀번호로 입력해 주세요.';
       }
       pnlGateRender();
     });
@@ -6923,7 +6973,7 @@
     var section = $('tab-profit');
     var gate = $('pnlPinGate');
     renderLiveMargin();   // v0.1.70: PIN 잠금 ↔ 해제에 따라 현황 탭의 💰 실시간 추정 마진 카드도 함께 숨김/표시
-    /* v0.1.96: 💰 오늘 마진 좋아요! 칩도 같은 잠금 상태를 따르므로 카드만 다시 그린다(자동 발동 없음) */
+    
     if (typeof activeStore === 'function' && $('awardCard')) renderAwards(activeStore(), { noAuto: true });
     if (!section || !gate) return;
     var locked = !pnlPinUnlocked;
@@ -6936,10 +6986,16 @@
     var tag = $('pnlPinTag');
     var btn = $('pnlPinActionBtn');
     if (!status || !btn) return;
-    var has = pnlPinHas();
-    status.textContent = has ? '설정됨' : '아직 설정되지 않았어요';
-    if (tag) { tag.textContent = has ? '설정됨' : '미설정'; tag.className = 'tag ' + (has ? 'tag-ok' : 'tag-neutral'); }
-    btn.textContent = has ? '비밀번호 변경' : '설정하기';
+    var rec = pnlTokenRead();
+    if (rec) {
+      status.textContent = '잠금 해제됨 · ' + pnlFmtExp(rec.exp) + '까지 유지';
+      if (tag) { tag.textContent = '해제됨'; tag.className = 'tag tag-ok'; }
+      btn.disabled = false;
+    } else {
+      status.textContent = '잠겨 있음 · 손익·지출 탭에서 보관증 비밀번호로 열어요';
+      if (tag) { tag.textContent = '잠김'; tag.className = 'tag tag-neutral'; }
+      btn.disabled = true;
+    }
     pnlBioRender();
   }
 
@@ -6950,31 +7006,28 @@
     var sub = $('pnlPinGateSub');
     var msgEl = $('pnlPinGateMsg');
     var foot = $('pnlPinGateFoot');
-    var step = pnlGate.step;
-    if (step === 'setup-new') {
-      title.textContent = '🔒 손익 비밀번호 설정';
-      sub.textContent = '4자리 숫자를 입력해 주세요';
-      if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
-    } else if (step === 'setup-confirm') {
-      title.textContent = '한 번 더 입력해 주세요';
-      sub.textContent = '방금 입력한 4자리 숫자를 다시 입력해 주세요';
-      if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
-    } else {
-      title.textContent = '🔒 손익 비밀번호';
-      var bioReady = pnlPinHas() && pnlBioHas() && pnlBio.supported === true;
-      sub.textContent = bioReady ? '4자리 숫자를 입력하거나 아래 Face ID · 지문으로 열어요' : '4자리 숫자를 입력해 주세요';
-      if (foot) foot.textContent = '비밀번호는 이 기기에만 저장되며 본인만 알 수 있어요.';
+    if (title) title.textContent = '🔒 손익 잠금';
+    var bioReady = pnlTokenValid() && pnlBioHas() && pnlBio.supported === true;
+    if (sub) {
+      var maxLen = pnlWho() === '안소현' ? 4 : 8;
+      sub.textContent = (pnlWho() === '안소현' ? '보관증 비밀번호 4자리' : '보관증 비밀번호 4~8자리') + '를 입력해 주세요' + (bioReady ? ' · Face ID는 아래 버튼' : '');
+      if (maxLen < 4) sub.textContent = '';
     }
+    if (foot) foot.textContent = '손익 데이터는 서버가 비밀번호를 확인한 뒤에만 불러와요. 한 번 열면 이 기기에서 7일 동안 유지돼요.';
     pnlSetDots('pnlPinGateDots', pnlGate.buf.length);
     var rem = pnlGate.lockUntil - Date.now();
     var lockedOut = rem > 0;
     gate.classList.toggle('is-locked-out', lockedOut);
     var msg = lockedOut ? ('비밀번호를 5번 잘못 입력했어요. ' + Math.ceil(rem / 1000) + '초 후에 다시 시도해 주세요.') : (pnlGate.msg || '');
-    msgEl.textContent = msg;
-    msgEl.hidden = !msg;
+    if (msgEl) { msgEl.textContent = msg; msgEl.hidden = !msg; }
     var pad = $('pnlPinGatePad');
     if (pad) {
       Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = lockedOut || pnlGate.busy || pnlBio.busy; });
+    }
+    var okBtn = $('pnlPinConfirmBtn');
+    if (okBtn) {
+      okBtn.hidden = pnlWho() === '안소현';
+      okBtn.disabled = lockedOut || pnlGate.busy || pnlGate.buf.length < 4;
     }
     pnlBioRender();
   }
@@ -7003,97 +7056,60 @@
       pnlGateRender();
       return;
     }
-    if (!/^[0-9]$/.test(key) || pnlGate.buf.length >= 4) return;
+    if (!/^[0-9]$/.test(key)) return;
+    var maxLen = pnlWho() === '안소현' ? 4 : 8;
+    if (pnlGate.buf.length >= maxLen) return;
     pnlGate.buf += key;
     pnlGate.msg = '';
     pnlGateRender();
-    if (pnlGate.buf.length === 4) {
+    /* 안소현님 짧은 PIN(4자리)은 4자리에서 자동 제출 · 대표님(4~8자리)은 확인 버튼 */
+    if (maxLen === 4 && pnlGate.buf.length === 4) {
       pnlGate.busy = true;
       setTimeout(pnlGateSubmit, 120);
     }
   }
 
   function pnlGateSubmit() {
-    var pin = pnlGate.buf;
     pnlGate.busy = false;
-    if (pnlGate.step === 'setup-new') {
-      pnlGate.first = pin;
-      pnlGate.buf = '';
-      pnlGate.step = 'setup-confirm';
+    if (pnlGate.lockUntil > Date.now()) { pnlGateRender(); return; }
+    if (!pnlGate.buf || pnlGate.buf.length < 4) {
+      pnlGate.msg = '보관증 비밀번호를 입력해 주세요';
       pnlGateRender();
       return;
     }
-    if (pnlGate.step === 'setup-confirm') {
-      if (pin === pnlGate.first) {
-        var salt = pnlRandomSalt();
-        pnlPinWrite(salt, pnlSha256Hex(salt + pin));
-        pnlGate.first = '';
-        pnlGate.buf = '';
-        pnlGate.msg = '';
-        pnlGate.fails = 0;
-        pnlGate.lockUntil = 0;
-        pnlPinUnlocked = true;
-        pnlApplyLockUi();
-        pnlPinRenderCard();
-        toast('손익 비밀번호를 설정했어요');
-      } else {
-        pnlGate.first = '';
-        pnlGate.buf = '';
-        pnlGate.msg = '비밀번호가 일치하지 않아요. 처음부터 다시 입력해 주세요.';
-        pnlGate.step = 'setup-new';
-        pnlGateRender();
-        pnlShake($('pnlPinGate'));
-      }
-      return;
-    }
-    var rec = pnlPinRead();
-    if (rec && pnlSha256Hex(rec.salt + pin) === rec.hash) {
-      pnlGate.buf = '';
-      pnlGate.msg = '';
-      pnlGate.fails = 0;
-      pnlGate.lockUntil = 0;
-      pnlPinUnlocked = true;
-      pnlGateRender();
-      pnlApplyLockUi();
-    } else {
-      pnlGate.buf = '';
-      pnlGate.fails += 1;
-      if (pnlGate.fails >= PNL_PIN_MAX_FAILS) {
-        pnlGate.fails = 0;
-        pnlGate.lockUntil = Date.now() + PNL_PIN_LOCKOUT_MS;
-        pnlGate.msg = '';
-        pnlGateStartLockTimer();
-      } else {
-        pnlGate.msg = '비밀번호가 맞지 않아요';
-      }
-      pnlGateRender();
-      pnlShake($('pnlPinGate'));
-    }
+    pnlUnlockRequest(pnlGate.buf);
   }
 
   function pnlGateBegin() {
-    pnlGate.step = pnlPinHas() ? 'lock' : 'setup-new';
+    if (isGonjiamOpsMode()) return;
+    pnlGate.step = 'lock';
     pnlGate.buf = '';
-    pnlGate.first = '';
     pnlGate.busy = false;
     pnlGate.msg = '';
     pnlApplyLockUi();
     pnlGateRender();
+    if (!pnlPinUnlocked && pnlTokenValid()) pnlResumeFromToken();
   }
 
   function pnlRelock() {
     pnlPinUnlocked = false;
     pnlGate.buf = '';
-    pnlGate.first = '';
     pnlGate.busy = false;
     pnlGate.msg = '';
+    pnlHistory.data = null;
+    pnlHistory.ok = false;
+    pnlLiveData = null;
+    pnlClearPrivateStore();
+    renderPnlHistory();
     pnlApplyLockUi();
+    pnlPinRenderCard();
     var section = $('tab-profit');
-    if (section && section.classList.contains('active')) pnlGateBegin();
+    if (section && section.classList.contains('active') && !isGonjiamOpsMode()) pnlGateBegin();
   }
 
   function pnlOnTabActivated(name) {
     if (name === 'profit') {
+      if (isGonjiamOpsMode()) return;   /* v0.1.106: ?mode=ops 는 손익 요청·게이트 진입 자체를 하지 않는다 */
       if (pnlPinUnlocked) { pnlApplyLockUi(); return; }
       pnlGateBegin();
       return;
@@ -7101,105 +7117,16 @@
     pnlRelock(); /* 다른 탭으로 나가면 즉시 다시 잠금 */
   }
 
-  /* 설정 탭 — 비밀번호 변경 모달 (현재 4자리 확인 → 새 4자리 2회) */
-  function pnlChangeReset() {
-    pnlChange.step = 'current';
-    pnlChange.buf = '';
-    pnlChange.next = '';
-    pnlChange.msg = '';
-    pnlChange.busy = false;
-  }
-  function pnlChangeRender() {
-    var desc = $('pnlPinModalDesc');
-    var msgEl = $('pnlPinModalMsg');
-    if (!desc || !msgEl) return;
-    if (pnlChange.step === 'current') desc.textContent = '현재 4자리 비밀번호를 입력해 주세요';
-    else if (pnlChange.step === 'new') desc.textContent = '새 4자리 비밀번호를 입력해 주세요';
-    else desc.textContent = '새 비밀번호를 한 번 더 입력해 주세요';
-    pnlSetDots('pnlPinModalDots', pnlChange.buf.length);
-    msgEl.textContent = pnlChange.msg || '';
-    msgEl.hidden = !pnlChange.msg;
-    var pad = $('pnlPinModalPad');
-    if (pad) Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = pnlChange.busy; });
-  }
-  function pnlChangePress(key) {
-    if (pnlChange.busy) return;
-    if (key === 'del') {
-      if (!pnlChange.buf) return;
-      pnlChange.buf = pnlChange.buf.slice(0, -1);
-      pnlChange.msg = '';
-      pnlChangeRender();
-      return;
-    }
-    if (!/^[0-9]$/.test(key) || pnlChange.buf.length >= 4) return;
-    pnlChange.buf += key;
-    pnlChange.msg = '';
-    pnlChangeRender();
-    if (pnlChange.buf.length === 4) {
-      pnlChange.busy = true;
-      setTimeout(pnlChangeSubmit, 120);
-    }
-  }
-  function pnlChangeSubmit() {
-    var pin = pnlChange.buf;
-    pnlChange.busy = false;
-    if (pnlChange.step === 'current') {
-      var rec = pnlPinRead();
-      if (rec && pnlSha256Hex(rec.salt + pin) === rec.hash) {
-        pnlChange.step = 'new';
-        pnlChange.buf = '';
-        pnlChange.msg = '';
-        pnlChangeRender();
-      } else {
-        pnlChange.buf = '';
-        pnlChange.msg = '비밀번호가 맞지 않아요';
-        pnlChangeRender();
-        pnlShake(document.querySelector('#pnlPinModal .pnl-pin-sheet'));
-      }
-      return;
-    }
-    if (pnlChange.step === 'new') {
-      pnlChange.next = pin;
-      pnlChange.buf = '';
-      pnlChange.step = 'confirm';
-      pnlChange.msg = '';
-      pnlChangeRender();
-      return;
-    }
-    if (pin === pnlChange.next) {
-      var salt = pnlRandomSalt();
-      pnlPinWrite(salt, pnlSha256Hex(salt + pin));
-      pnlChangeReset();
-      closeModal('pnlPinModal');
-      pnlPinUnlocked = false;
-      pnlPinRenderCard();
-      pnlApplyLockUi();
-      toast('손익 비밀번호를 변경했어요');
-    } else {
-      pnlChange.step = 'new';
-      pnlChange.next = '';
-      pnlChange.buf = '';
-      pnlChange.msg = '비밀번호가 일치하지 않아요. 다시 입력해 주세요.';
-      pnlChangeRender();
-      pnlShake(document.querySelector('#pnlPinModal .pnl-pin-sheet'));
-    }
-  }
-  function pnlOpenChangeModal() {
-    if (!pnlPinHas()) { activateTab('profit'); return; }
-    pnlChangeReset();
-    pnlChangeRender();
-    openModal('pnlPinModal');
-  }
-
   function initPnlPin() {
     pnlBuildPad($('pnlPinGatePad'), pnlGatePress);
-    pnlBuildPad($('pnlPinModalPad'), pnlChangePress);
+    var okBtn = $('pnlPinConfirmBtn');
+    if (okBtn) okBtn.addEventListener('click', pnlGateSubmit);
     var act = $('pnlPinActionBtn');
     if (act) act.addEventListener('click', function () {
-      if (pnlPinHas()) pnlOpenChangeModal();
-      else activateTab('profit');
+      if (!pnlTokenValid()) { toast('이미 잠겨 있어요'); return; }
+      pnlLockNow();
     });
-    /* v0.1.41: 생체인증(WebAuthn) 등록/해제 버튼 · 잠금 게이트의 「Face ID · 지문으로 열기」 버튼 */
+    
     var bioAct = $('pnlBioActionBtn');
     if (bioAct) bioAct.addEventListener('click', function () {
       if (pnlBio.busy) return;
@@ -7209,6 +7136,7 @@
     if (bioGate) bioGate.addEventListener('click', pnlBioUnlock);
     pnlPinRenderCard();
     pnlApplyLockUi();
+    pnlGateRender();
     pnlBioSupported().then(function () {
       pnlPinRenderCard();
       pnlGateRender();
@@ -7222,7 +7150,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.49: 업무지시 탭 (B안 카드형) — 김소장 AI에게 업무 지시               */
+  
   /*   - 하단 탭 `업무지시`: 상단 카드 = 입력창 + `지시 보내기` /            */
   /*     하단 카드 = `최근 업무 지시 · 처리 현황` (최신순 카드 목록)            */
   /*   - 카테고리 버튼 없음 — 지시 내용은 그대로 POST /api/chat 으로 보낸다.   */
@@ -7241,14 +7169,14 @@
 
   function chatStation() { return isGonjiamStation() ? 'gonjiam' : 'dolgorae'; }
   function chatSender() {
-    /* v0.1.76: 서버 전송·저장용 발신자 식별자 — Worker CHAT_SENDERS 허용 목록과 관리 구분용이므로 값 유지 */
+    
     if (isGonjiamMode()) {
       if (gonjiamOps) return gonjiamOpsWho() === 'dad' ? '아버님(곤지암)' : '주시현님(곤지암)'; // v0.1.53: 동생분 성함(주시현님) 반영
       return '어머님(곤지암)';
     }
     return viewMode === 's' ? '안소현님' : '대표님';
   }
-  /* v0.1.76: 화면에 보이는 사용자 호칭은 모든 모드·모든 사용자에게 `사장님`으로 통일 (2026-12-28 사용자 지시) */
+  
   function chatSenderLabel() { return '사장님'; }
   function chatSeenRead() {
     try { var raw = localStorage.getItem(CHAT_SEEN_KEY); var o = raw ? JSON.parse(raw) : null; return (o && typeof o === 'object') ? o : {}; } catch (err) { return {}; }
@@ -7280,11 +7208,28 @@
       b.removeAttribute('aria-label');
     }
   }
-  function chatFetch(station) {
-    return apiFetch('/api/chat?station=' + encodeURIComponent(station) + '&t=' + Date.now(), { cache: 'no-store' }).then(function (data) {
+  function chatFetch(station, since) {
+    var url = '/api/chat?station=' + encodeURIComponent(station) + '&t=' + Date.now();
+    if (since) url += '&since=' + encodeURIComponent(since);
+    return apiFetch(url, { cache: 'no-store' }).then(function (data) {
       if (data && data.ok && Array.isArray(data.messages)) return data.messages;
       throw new Error('bad_chat_response');
     });
+  }
+  
+  function chatLatestTimestamp(messages) {
+    var ts = '';
+    (messages || []).forEach(function (m) { if (m && typeof m.timestamp === 'string' && m.timestamp > ts) ts = m.timestamp; });
+    return ts;
+  }
+  function chatMergeInto(existing, incoming) {
+    var list = Array.isArray(existing) ? existing.slice() : [];
+    var seen = {};
+    list.forEach(function (m) { if (m && m.id) seen[m.id] = true; });
+    (incoming || []).forEach(function (m) { if (m && m.id && !seen[m.id]) { list.push(m); seen[m.id] = true; } });
+    list.sort(function (a, b) { return String((a && a.timestamp) || '') < String((b && b.timestamp) || '') ? -1 : 1; });
+    if (list.length > 100) list = list.slice(-100);
+    return list;
   }
   // Cloudflare KV는 결과 일관성이라 방금 보낸 메시지가 몇 초 뒤 조회에서 빠져 보일 수 있다.
   // 이 세션에서 방금 보낸 사용자 메시지(5분 이내)는 조회 목록에 나타날 때까지 화면에서 유지한다.
@@ -7423,8 +7368,10 @@
     var station = chatStation();
     if (chatState.station !== station) { chatState.station = station; chatState.messages = []; chatState.loaded = false; chatState.lastHtml = null; chatState.sentIds = {}; }
     var reqStation = station;
-    return chatFetch(reqStation).then(function (messages) {
+    var sinceTs = chatState.loaded ? chatLatestTimestamp(chatState.messages) : '';
+    return chatFetch(reqStation, sinceTs).then(function (fetched) {
       if (chatStation() !== reqStation) return;   // 그사이 지점을 바꿨으면 새 지점 기준으로 다시 불러온다
+      var messages = sinceTs ? chatMergeInto(chatState.messages, fetched) : fetched;
       chatState.messages = chatMergeLocal(messages);
       chatState.loading = false;
       chatState.loaded = true;
@@ -7451,7 +7398,7 @@
       if (document.visibilityState !== 'visible') return;
       if (!ordersTabActive()) { ordersStopPoll(); return; }
       ordersLoad();
-    }, 5000);
+    }, POLL_CHAT_MS);
   }
   function ordersOnTabActivated() {
     var station = chatStation();
@@ -7522,7 +7469,7 @@
     chatRefreshBadge();
     setInterval(function () {
       if (document.visibilityState === 'visible' && !ordersTabActive()) chatRefreshBadge();
-    }, 30000);
+    }, POLL_BADGE_MS);
     // 푸시 알림 「💬 김소장 AI 답글 도착」 링크(?chat=1)로 열리면 업무지시 탭으로 바로 전환한다
     try {
       var q = new URLSearchParams(location.search);
@@ -7536,7 +7483,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.39: 곤지암 동생분 전용 보기 (?mode=ops) — 손익·지출 탭 차단      */
+  
   /*   - ?mode=ops 로 한 번 열면 ksj_gonjiam_ops_mode='1' 저장, ?mode=owner 로 해제 */
   /*   - 하단 4탭(v0.1.49: 현황·주문·입금·업무지시·설정), 손익·지출 탭·손익 비밀번호 카드 숨김 */
   /* ------------------------------------------------------------------ */
@@ -7552,9 +7499,9 @@
     } catch (err) { gonjiamOps = false; }
   }
   function isGonjiamOpsMode() { return isGonjiamMode() && gonjiamOps; }
-  /* v0.1.48: 아버님 · 동생분 구분 — 같은 운영 모드(?mode=ops · v0.1.49부터 4탭) 안에서 발신자 이름만 나눈다.
-     gonjiam.html?mode=ops&u=dad → localStorage ksj_gonjiam_ops_who_v1 = 'dad' (아버님 · 큰 글씨 기본)
-     gonjiam.html?mode=ops (u 없음·u=bro) → 기본 '주시현님(곤지암)' · 보통 글씨 기본 */
+  
+
+
   var GONJIAM_OPS_WHO_KEY = 'ksj_gonjiam_ops_who_v1';
   function gonjiamOpsWho() {
     try { return localStorage.getItem(GONJIAM_OPS_WHO_KEY) === 'dad' ? 'dad' : 'bro'; } catch (err) { return 'bro'; }
@@ -7578,15 +7525,13 @@
     // 손익·지출 탭 숨김
     var panel = $('tab-profit');
     if (panel) { panel.classList.remove('active'); panel.hidden = true; }
-    // 설정 탭의 손익 비밀번호 카드 · 변경 모달 제거
+    // 설정 탭의 손익 비밀번호 카드 제거 (v0.1.106: 변경 모달 없음)
     var pinCard = $('pnlPinCard');
     if (pinCard && pinCard.parentNode) pinCard.parentNode.removeChild(pinCard);
-    var pinModal = $('pnlPinModal');
-    if (pinModal && pinModal.parentNode) pinModal.parentNode.removeChild(pinModal);
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.39: 곤지암 화면 글자 크기 (큰 글씨 기본 · 동생분 보기는 보통)     */
+  
   /*   - 선택값은 곤지암 전용 키 ksj_gonjiam_font_mode_v1 에 저장            */
   /* ------------------------------------------------------------------ */
   var FONT_MODE_KEY = 'ksj_gonjiam_font_mode_v1';
@@ -7637,6 +7582,8 @@
   initGonjiamOpsMode();
   initGonjiamOpsWho();   // v0.1.48: 아버님(?mode=ops&u=dad) · 동생분(?mode=ops) 발신자 구분
   initViewMode();
+  pnlCleanupLegacyStorage();   // v0.1.106: 옛 로컬 PIN 해시·공개 손익 캐시 삭제
+  pnlClearPrivateStore();      // v0.1.106: 손익·마진·사입가는 잠금 해제 뒤 서버(/api/pnl/*)에서만
   applyGonjiamOpsUi();
   applyNavCols();        // v0.1.92: 남은 하단 탭 버튼 수에 맞춰 열 수 적용 — 돌고래 index.html 4탭(nav-4) · 곤지암 5탭(nav-5)
   applyViewModeDom();
@@ -7648,7 +7595,7 @@
   initFontMode();
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
-  loadPnlHistory();   // v0.1.60: 2026년 1~11월 월별 손익 추이
+  
   syncLive(false);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') {
@@ -7679,7 +7626,7 @@
   });
   setInterval(function () {
     if (document.visibilityState === 'visible') fetchServerState();
-  }, 10000);
+  }, POLL_STATE_MS);
   // v0.1.59: 하이레벨 10분 자동 조회(Worker v9 크론) 결과를 화면에 자동 반영 — 화면이 보일 때만 10분마다 실시간 동기화
   setInterval(function () {
     if (document.visibilityState === 'visible') syncLive(false);

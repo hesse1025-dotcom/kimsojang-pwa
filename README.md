@@ -9,6 +9,7 @@
 | 파일 | 설명 |
 | --- | --- |
 | `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), **v0.1.94** 대표님 화면 하단 **4탭**(`현황 · 주문·입금 · 손익·지출 · 설정`) — v0.1.90 `CCTV` 탭·`#tab-cctv` 패널·v0.1.91 설정 탭 CCTV 주소 설정 카드는 전부 제거, **v0.1.93** 현황 탭 `🏆 판매 어워드` 카드(`#awardCard`) · 설정 탭 `🏆 판매 축하 알림·효과` 카드(`#awardsSettingCard`) · 축하 오버레이(`#awardCelebrate`) 추가(**v0.1.94** 오버레이는 자동 종료 없이 `확인` 버튼·`Esc`로만 닫힘), 업장 선택/추가/사전예약/재고 입력 모달 |
+| `CHANGELOG.md` | **v0.1.106**: `app.js`·`sw.js` 에서 옮긴 버전별 이력 주석(동작 코드 변경 없음 · 금액 마스킹) |
 | `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.88** 확대 — v0.1.87 B안: `돌고래주유소` / `곤지암셀프` · 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거 · **v0.1.89** A안 S-OIL 에메랄드 그린 색상 — 다크 #0f4c36·테두리 #2dd494·글씨 #d1fae5 / 라이트 rgba(6,78,59,.55)·테두리 rgba(110,231,183,.55)·글씨 #ecfdf5), 하단 고정 네비게이션(대표님 `index.html` **v0.1.92** 4탭 · 곤지암 `gonjiam.html` 5탭), 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.92** 돌고래 CCTV 탭·`CCTV_API_URL`/`cctv*` 로직·`/api/cctv/url` 자동 조회 제거(4탭) · **v0.1.93** `salesAwardsEvaluate()` 판매 어워드 판정(돌고래 전용) · Canvas 컨페티 오버레이(`showAwardCelebration`) · `localStorage` `ksj_awards_seen_v1` 1회 발동 · `ksj_awards_enabled_v1` ON/OFF + 미리보기 · **v0.1.94** 축하 오버레이 자동 종료·배경 탭 닫기 제거(`확인` 버튼·`Esc`로만 닫힘 · 컨페티 Canvas만 자연 종료 후 루프 정지) · `prev-month-50`(전월 판매량 50% 돌파) 어워드 제거(`prev-month-100` = `🏆 지난달 기록 돌파!`만 유지) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
@@ -111,6 +112,22 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.106 업데이트 (2026-12-30) — 🔒 손익 서버 잠금 (Worker v21) · ⚡ 폴링 최적화 · 🧹 버전 주석 CHANGELOG 분리 · 공개 파일 정리
+
+- **🔒 손익 서버 잠금 (Worker `v21`)**: 월별 손익(`data/pnl_history_2026.json`)과 실시간 마진·월별 손익·사입가를 공개 저장소·`data/live.json` 에서 걷어내고 Cloudflare KV(`pnl:history`·`pnl:live`) 뒤로 옮겼습니다.
+  - `POST /api/pnl/unlock` — **보관증 비밀번호**를 서버가 검증(PBKDF2 20,000회 · 실패 5회/15분 잠금 `429 retryAfter`)하고 성공 시 `pn_…` 토큰(**7일**) 발급. 대표 화면=`voucher:owner:pin`, `?mode=s`(안소현님)=본인 보관증 PIN, 직원 토큰은 `pinVersion` 일치 확인.
+  - `GET /api/pnl/history` · `GET /api/pnl/live` — 유효한 Bearer `pn_…`(또는 ADMIN_SECRET)만 **200**, 무인증은 **401** · `Cache-Control: no-store`.
+  - `POST /api/pnl/lock` — 설정 탭 `🔒 손익 잠금 → 지금 잠그기` 가 토큰을 즉시 폐기.
+  - 관리자 업로드(ADMIN_SECRET): `POST /api/admin/set-pnl`(문서 검증 · ≤200KB) · `POST /api/admin/set-pnl-live`(월별손익·`liveMargin`·`purchaseCost` 부분 병합) · `GET /api/admin/pnl/meta` · `POST /api/admin/pnl/clear-fails`.
+- **앱 동작**: 앱 시작 시·`?mode=ops` 에서는 **손익 API 요청 0건**. 손익 게이트에서 비밀번호를 맞히면(또는 유효한 7일 토큰이 있으면) 토큰으로 history·live 를 **메모리에만** 조회합니다. 옛 로컬 PIN 해시(`ksj_pnl_pin_v1`·`ksj_gonjiam_pnl_pin_v1`)와 손익 캐시(`ksj_pnl_history_2026_v1`)는 기기에서 삭제. 손익 비밀번호 변경 모달(`#pnlPinModal`) 제거 — 비밀번호는 보관증 비밀번호와 같습니다.
+  - 잠금 게이트: 4~8자리 입력 + `확인` 버튼(안소현님 4자리는 자동 제출) · Face ID·지문은 유효한 서버 토큰이 있을 때만 통과(만료 시 PIN 패드 폴백) · 탭을 떠나면 다시 잠금.
+  - `?mode=s`(안소현님): `who:'안소현'` 본인 보관증 PIN · 전쟁지원금·장려금 숨김 유지. `?mode=ops`(곤지암 운영): 손익 탭·잠금 카드 미노출, 손익 API 요청 0건.
+- **⚡ 최적화**: `/api/state` 10초 → **30초**(+ `ETag`/`If-None-Match` → **304 Not Modified**), 업무지시 탭 5초 → **15초**(+ `?since=<ISO>` 증분 응답), 안 읽은 답글 배지 30초 → **60초**, 오피넷 유가는 마지막 조회 **30분** 경과 시에만. 상수 `POLL_STATE_MS`·`POLL_CHAT_MS`·`POLL_BADGE_MS`·`POLL_OPINET_MS`.
+- **🧹 최적화(용량)**: `app.js` 안의 버전 이력 주석 블록(174개)과 `sw.js` 캐시 이력 나열을 **`CHANGELOG.md`** 로 분리 이동(동작 코드 변경 없음). `app.js` 432,134 B → **343,791 B**(gzip 120,934 → **90,688 B**) · `sw.js` 24,982 B → **13,530 B**(gzip 8,838 → **4,558 B**).
+- **공개 파일 정리**: `data/pnl_history_2026.json` **삭제** · `data/live.json` 에서 `dolgorae`/`gonjiam` 의 `monthlyPnL`·`liveMargin`·`priceAdvice.purchaseCost` 제거(30,015 → 22,495 B) · `app.js` `defaultDolgorae()` 의 11월 손익·12월 예정지출·고정지출·여신 기본값 하드코딩 제거 · README 손익 금액 문장 일반화 · `manual.html` 보안 설명 현실화.
+- **캐시**: `APP_VERSION = 'v0.1.106'`, `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.106'`, `styles.css?v=90`, `app.js?v=119` (index.html · gonjiam.html · sw.js APP_SHELL) · `sw.js` 의 `pnl_history_2026.json` network-only 규칙 제거. Worker **v21**.
+- **기존 기능·UI·어워드·v0.1.105 캐릭터(돌고래만 새 캐릭터, 곤지암 기존 유지)** 그대로. `price_learn.py` 는 `liveMargin` 을 Worker `pnl:live` 로 업로드(`KIMSOJANG_ADMIN_SECRET`), `price_optimizer.py` 는 `priceAdvice` 에 사입가를 더 이상 쓰지 않습니다.
 
 ### v0.1.105 업데이트 (2026-12-30) — 🎨 김소장 새 3D 캐릭터 — 돌고래 전용 앱 아이콘 · 헤더 아바타 · 어워드 축하 팝업 캐릭터 3종 (곤지암 기존 유지)
 
@@ -1057,7 +1074,13 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/api/health` | 상태 확인 |
-| GET | `/api/state` | `pendingOrder`·`unpaidAlert`·`reportNotice` (없으면 `null`)·`reportHistory` (최신순 최대 20주 배열) |
+| GET | `/api/state` | `pendingOrder`·`unpaidAlert`·`reportNotice` (없으면 `null`)·`reportHistory` (최신순 최대 20주 배열) · **v0.1.106**: `ETag` + `If-None-Match` → **304** |
+| GET | `/api/pnl/history` | **v0.1.106(Worker v21)**: 월별 손익 문서. `Authorization: Bearer pn_…`(또는 ADMIN_SECRET) 필수 — 무인증 **401** · `Cache-Control: no-store` |
+| GET | `/api/pnl/live` | **v0.1.106(Worker v21)**: `{ok, updatedAt, dolgorae:{monthlyPnL, liveMargin, purchaseCost}, gonjiam:{…}}`. 유효 토큰 필수 — 무인증 **401** |
+| POST | `/api/pnl/unlock` | **v0.1.106(Worker v21)**: `{pin, who:'owner'|'안소현'}` — 보관증 PIN 서버 검증(PBKDF2 20,000회 · 5회/15분 `429 retryAfter`) → `pn_…` 토큰(7일) |
+| POST | `/api/pnl/lock` | **v0.1.106(Worker v21)**: Bearer `pn_…` 토큰 즉시 폐기 |
+| POST | `/api/admin/set-pnl` · `/api/admin/set-pnl-live` | **v0.1.106(Worker v21)**: ADMIN_SECRET — 손익 문서 업로드(≤200KB) · `pnl:live` 부분 병합(월별손익·`liveMargin`·`purchaseCost`) |
+| GET | `/api/admin/pnl/meta` · POST `/api/admin/pnl/clear-fails` | **v0.1.106(Worker v21)**: ADMIN_SECRET — 저장 상태 요약 · 손익 실패 잠금 카운터 해제 |
 | GET | `/api/report-history` | **공개(v0.1.35)**: 주간 수급보고 이력 배열(`reportHistory`) |
 | POST | `/api/push/subscribe` / `/api/push/unsubscribe` | **v0.1.51**: Web Push 구독 등록(`{station?: 'dolgorae'|'gonjiam', subscription}`)·해제. 구버전 `/api/subscribe`·`/api/unsubscribe` 도 같은 처리를 한다(별칭) |
 | POST | `/api/push/test` | **v0.1.51**: `{endpoint}` — 등록된 그 기기 한 대에만 테스트 알림 발송(미등록 404 `not_subscribed`) |
@@ -1097,6 +1120,6 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 ## 데이터 · 보안
 
 - 모든 테스트 데이터와 사용자가 입력한 값(업장 추가, 규칙, 시간 설정, 고정지출, 사전예약)은 **이 기기의 브라우저 `localStorage`에만** 저장됩니다. 실시간 동기화(`data/live.json`)는 돌고래주유소의 운영 수치만 갱신하며, 기기 설정은 덮어쓰지 않습니다.
-- 공개 저장소 배포용이므로 **전화번호·계좌번호·사업자등록번호·실제 이메일/비밀번호 등 민감 정보는 포함하지 않았습니다.** 수치(재고·유가·11월 POS 요약)는 테스트용 스냅샷입니다.
+- 공개 저장소 배포용이므로 **전화번호·계좌번호·사업자등록번호·실제 이메일/비밀번호 등 민감 정보는 포함하지 않았습니다.** 수치(재고·유가는 운영 공개 데이터 · **손익·실시간 마진·사입가는 서버 잠금 뒤(Worker `pnl:*`)에만** 있고 공개 저장소에 없습니다)입니다.
 - 실제 계정 로그인·자동 주문·수급보고 제출은 **피클(Pickle AI)**이 연결된 계정으로 수행하며, 주문은 사장님 최종 승인 후에만 실행됩니다. 이 PWA는 저장된 스냅샷과 로컬 계산으로 동작하는 1단계 화면입니다.
 - S-OIL 명칭·브랜드 색상은 데모 목적이며 S-OIL의 공식 앱이 아닙니다.
