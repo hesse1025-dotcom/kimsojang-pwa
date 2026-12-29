@@ -2267,10 +2267,13 @@ body.gonjiam-mode .ms-target { display: none; }
 }
 /* v0.1.106: 서버 잠금 게이트 — 확인 버튼 · 안내문 */
 .pnl-confirm-btn {
+  display: block;
+  width: 100%;
   max-width: 276px;
   margin: 14px auto 0;
 }
 .pnl-confirm-btn[hidden] { display: none !important; }
+.pnl-confirm-btn:disabled { opacity: .45; }
 .pnl-gate-foot {
   margin: 12px 0 0;
   text-align: center;
