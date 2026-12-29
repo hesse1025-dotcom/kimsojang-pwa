@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.97';
+  var APP_VERSION = 'v0.1.98';
+  /* v0.1.98: 🧹 돌고래주유소(index.html) `🌍 국제유가 · 가격 신호` 카드 — `총점 0점` 뱃지가 포함된 점수 행(`.ms-score-row`) 전체를 hidden 처리 (2026-12-29 · 사용자 지시 `"국제 유가에서 총점 영 점도 삭제해버려"`).
+     - 남는 구성: 헤더(`🌍 국제유가 · 가격 신호` + `─ 보합 · 유지`) + 4칸 시세(WTI · 브렌트 · 두바이 · 원/달러) + 핵심 요약 3줄.
+     - `#msScoreRow`(index.html 신규 id) hidden + `#msScore` hidden·빈 문자열 · 과거 캐시 HTML(id 없는 경우)는 `#msScore` 부모 행 폴백 · `!isGonjiamStation()` 전용 · 곤지암 무수정 · 뒷단 점수 계산(live.json)은 그대로.
+     - 같은 v0.1.98: 돌고래 `⛽ 금일 판매량` 카드 — `목표 XXX.X 드럼 / XX.X%` 우측 박스(`#intradayAvg`)는 계속 숨김, 그 아래 초록 진행 바(`#intradayBar`)만 다시 표시(라벨 없는 게이지 바 · `intradaySameWeekdayTarget()` 기준 너비 그대로). 사용자: `"금일 판매량에서 밑에 그래프 에너지 채워 주는 거는 없으니까 좀 심심하네"`.
+     - 캐시: APP_VERSION = 'v0.1.98', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.98', styles.css?v=82 · app.js?v=111 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.97: 🧹 돌고래주유소(index.html) `금일 판매량` 카드 — 우측 상단 목표 % 비교 박스(`목표 XXX.X 드럼 / XX.X% / 전주 ○ 기준`)와
      그 아래 목표 % 진행 바 제거 (2026-12-29 · 사용자 지시 `"금일 판매량에 전주 기준% 카드는 빼 버리자"` + 빨간 동그라미 캡처로 진행 바까지 제거 확정).
      - 판매량 큰 숫자(`XX.X 드럼 (XX,XXX L)`) 바로 아래 유종별 4칸(경유 · 무연 · 고급 · 등유)이 깔끔하게 이어짐 · `#intradaySalesCard.is-clean`.
@@ -2134,12 +2139,13 @@
     var pct = targetLiters > 0 ? total / targetLiters * 100 : null;
     var avgBox = $('intradayAvg');
     var bar = $('intradayBar');
-    /* v0.1.97: 돌고래주유소(index.html)는 우측 목표 % 비교 박스와 진행 바를 숨긴다 — 판매량 숫자 아래 유종별 4칸이 바로 이어짐.
+    /* v0.1.97: 돌고래주유소(index.html)는 우측 목표 % 비교 박스를 숨긴다.
+       v0.1.98: 우측 목표 % 박스(#intradayAvg)는 계속 숨기되, 아래 초록 진행 바(#intradayBar)는 다시 표시 — 라벨 없이 에너지가 채워지는 바 자체만.
        곤지암(gonjiam.html · 지점 전환 곤지암 · store.id === 'gonjiam')은 기존대로 목표 % 박스·진행 바 표시. */
     var hideTargetBox = !isGonjiamMode() && !!store && store.id === 'dolgorae';
     card.classList.toggle('is-clean', hideTargetBox);
     if (avgBox) avgBox.hidden = hideTargetBox || pct == null;
-    if (bar) bar.hidden = hideTargetBox || pct == null;
+    if (bar) bar.hidden = pct == null;
     $('intradayAvgLabel').textContent = targetLabel;
     var avgSub = $('intradayAvgSub');
     if (!avgSub && avgBox && avgBox.appendChild) {   // 과거 캐시 HTML 대비 — 없으면 만들어 붙인다
@@ -5337,7 +5343,8 @@
     /* v0.1.97: 돌고래주유소(index.html · !isGonjiamStation())만 국제유가 카드 다이어트 —
        부제(`시범 표시 · 1/9 주평 전환 대비`) · 세부 점수 줄(`유가 −1 · 환율 +1 · …`) · `목표 재고 2.5~3.0일분` 뱃지 ·
        맨 아래 안내문(`업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`) 제거.
-       남는 구성: 헤더 + 우측 신호 뱃지 + 4칸 가격/환율 + `총점 X점` 뱃지 + 핵심 요약 불릿 3줄. 곤지암(gonjiam.html · 지점 전환 곤지암)은 기존 그대로. */
+       v0.1.98: `총점 X점` 뱃지가 포함된 점수 행(`.ms-score-row` = #msScoreRow) 전체도 hidden 처리(빈 여백 없음).
+       남는 구성: 헤더 + 우측 신호 뱃지 + 4칸 가격/환율 + 핵심 요약 불릿 3줄. 곤지암(gonjiam.html · 지점 전환 곤지암)은 기존 그대로. */
     var cleanMarket = !gon;
     card.classList.toggle('is-clean', cleanMarket);
     var sig = ms.signal === 'up' || ms.signal === 'down' ? ms.signal : 'hold';
@@ -5382,10 +5389,16 @@
       }).join('');
     }
 
+    /* v0.1.98: 돌고래(cleanMarket)는 총점 뱃지가 있는 점수 행 전체를 숨긴다(빈 여백 포함).
+       과거 캐시 HTML 에는 #msScoreRow id 가 없을 수 있어 #msScore.parentNode 로 폴백한다. */
+    var scoreRow = $('msScoreRow');
     var scoreEl = $('msScore');
+    if (!scoreRow && scoreEl && scoreEl.parentNode) scoreRow = scoreEl.parentNode;
+    if (scoreRow) scoreRow.hidden = cleanMarket;
     if (scoreEl) {
-      scoreEl.textContent = '총점 ' + (ms.score == null ? '—' : msInt(ms.score) + '점');
+      scoreEl.textContent = cleanMarket ? '' : ('총점 ' + (ms.score == null ? '—' : msInt(ms.score) + '점'));
       scoreEl.className = 'ms-score is-' + sig;
+      scoreEl.hidden = cleanMarket;
     }
     var ax = ms.axes || {};
     var axesEl = $('msAxes');

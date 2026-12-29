@@ -110,6 +110,14 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.98 업데이트 (2026-12-29) — 🌍 국제유가 · 가격 신호 `총점 0점` 뱃지 제거 + ⛽ 금일 판매량 초록 진행 바 복원
+
+- **사용자 지시**: `"국제 육가에서 총 점 영 점 도 삭제해버려"`(음성인식 `국제 육가` = 국제유가) → `🌍 국제유가 · 가격 신호` 카드에서 `총점 0점` 뱃지가 포함된 점수 행 전체 제거. 같은 v0.1.98 추가 지시: `"그리고 금일 판매량에서 밑에 그래프 에너지 채워 주는 거는 없으니까 좀 심심하네"` → `⛽ 금일 판매량` 카드의 우측 목표 % 박스(`#intradayAvg`)는 숨김 유지, 그 아래 초록 진행 바(`#intradayBar`)만 다시 표시.
+- **🌍 국제유가 · 가격 신호 (돌고래 `index.html` 전용)**: `총점 0점` 뱃지가 포함된 점수 행(`.ms-score-row` · `#msScoreRow`, `#msScore`·`#msAxes`·`#msTarget` 포함)을 통째로 `hidden` 처리(빈 여백 없음). 남는 구성 — 헤더(`🌍 국제유가 · 가격 신호`) + 우측 신호 뱃지(`─ 보합 · 유지`) + 4칸 시세(WTI · 브렌트 · 두바이 · 원/달러) + 핵심 요약 3줄. `#msScoreRow` 는 `index.html` 에만 추가한 id(`gonjiam.html` 무수정)이며, 과거 캐시 HTML(id 없음)에는 `#msScore.parentNode` 폴백으로 숨긴다. `data/live.json` `marketSignal` 점수·축 계산은 그대로. 곤지암(`gonjiam.html` · 지점 전환 곤지암)은 `총점 X점`(`총점 0점`) 뱃지·세부 점수 그대로.
+- **⛽ 금일 판매량 (돌고래 `index.html` 전용)**: 우측 상단 목표 % 비교 박스(`목표 194.3 드럼 / 41.9% / 전주 수 기준`, `#intradayAvg`·`#intradayAvgSub`)는 v0.1.97대로 `hidden` 유지. 그 아래 초록 진행 바(`#intradayBar`)는 `pct != null` 이면 다시 표시 — 보조 텍스트 라벨 없이 바 자체만(`#intradayBarFill` 너비 = 기존 `intradaySameWeekdayTarget()` 기준 비율 그대로). 곤지암은 목표 % 박스·진행 바 모두 기존 그대로.
+- **테스트**: 신규 `work/kimsojang-pwa-v0198-tests/test_oil_score_row_and_bar.py`.
+- **변경 파일**: `index.html`(v0.1.98 · `styles.css?v=82` · `app.js?v=111` · `#msScoreRow` id 추가) · `app.js`(`renderMarketSignal` 점수 행 `hidden` · `renderIntradaySales` 진행 바 조건 `bar.hidden = pct == null` · `APP_VERSION='v0.1.98'`) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.98'` · APP_SHELL `?v=82` · `?v=111` · 캐시 이력) · `gonjiam.html`(버전·캐시버스터 3줄만) · `README.md`. `styles.css` 내용 무수정(쿼리 버전만 `?v=82`) · `data/live.json` · Worker · `scheduled-actions/` 무수정.
+
 ### v0.1.97 업데이트 (2026-12-29) — 🧹 돌고래주유소 현황 카드 문구·박스 다이어트 (금일 판매량 % 박스 · 일일 판매량 추이 라벨/기간 줄 · 국제유가 카드 부제/점수/목표재고/안내문 제거)
 
 - **사용자 지시(빨간 동그라미 캡처 IMG_6621~6623 · 2026-12-29)**: ① `"금일 판매량에 전주 기준% 카드는 빼 버리자"` → ② `"이 부분도 빼버려버"` · `"전체까지"` → ③ `"이 부분도 빼버려버"` (아래 3개 카드). **모두 돌고래주유소(`index.html`) 전용** — `gonjiam.html` 마크업·5탭·동작 무수정(버전·캐시버스터 3줄만).
