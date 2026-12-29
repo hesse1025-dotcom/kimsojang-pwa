@@ -10,7 +10,17 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.92';
+  var APP_VERSION = 'v0.1.93';
+  /* v0.1.93: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용 시범 (2026-12-29)
+     - 사용자 의도: "오늘 어제 보다 더 많이 팔았다 하면 푸시알림으로 축하합니다 ... 이번 달 최고 매출 달성 빠빵 하고 뭔가가 터진다 ... 앱에 들어가면 축하해 준다" → "그래 돌고래 먼저 1번 해 보자"
+     - 데이터: data/live.json dolgorae.dailySalesHistory(일일 판매량 L) + dolgorae.monthlyPnL(전월 판매량 volume)만으로 판정. 비교 자료가 없는 항목은 조용히 생략(가짜·더미 수치 없음).
+     - 일상 달성(chip): 🔥 지난주 같은 요일 돌파 · 📈 어제보다 +N.N 드럼
+     - 빅 어워드(big · 폭죽 발동): 🏆 이달 일일 최고 신기록 · 👑 역대 최고 신기록 · 🔥 3일/5일 연속 돌파 · 🎯 당월 누적 전월 판매량 50%/100% 돌파
+     - 현황 탭 #awardCard(돌고래 전용 · .dolgorae-only) + Canvas 컨페티 오버레이(#awardCelebrate · 김소장 말풍선 icons/header-avatar.png · 3.8초 자동 종료 · 탭/버튼 닫기)
+     - 중복 방지: localStorage ksj_awards_seen_v1 에 발동 award key(예: 2026-12-29:monthly-high · 2026-12:prev-month-50) 저장 → 동일 기록 딱 1회 자동 발동. 미리보기(preview)는 저장 안 함.
+     - 설정 탭 #awardsSettingCard: 판매 축하 알림·효과 ON/OFF(#awardsToggle · ksj_awards_enabled_v1 · 기본 ON) + 🎉 축하 효과 미리보기(#awardsPreviewBtn)
+     - gonjiam.html · 곤지암 5탭·동작 무변경(마크업 없음 → 앱은 곤지암에서 비노출).
+     - 캐시: APP_VERSION = 'v0.1.93', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.93', styles.css?v=77 · app.js?v=106 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.92: 🧹 돌고래주유소 CCTV 탭·설정 카드·관련 로직 전부 제거 → 하단 4탭 (현황 | 주문·입금 | 손익·지출 | 설정)
      - 사용자 결정: "CCTV 별로인거 같애 그냥 KT텔레캅 토탈 앱으로 보면 마음대로 조절 할 수 있고 더 좋은 거 같애" → CCTV 기능 철수.
      - index.html: 하단 `CCTV` 탭 버튼 · `#tab-cctv` 패널 · 설정 탭 `#cctvSettingsCard`(📹 CCTV 주소 설정) 삭제. 업무지시 패널은 gonjiam.html 공용이라 종전처럼 숨김 유지.
@@ -2362,6 +2372,468 @@
     '</div>';
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.93: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용   */
+  /*   - dolgorae.dailySalesHistory(일일 판매량) + monthlyPnL(전월 판매량) */
+  /*     만으로 판정하고, 비교 자료가 없으면 조용히 생략한다.              */
+  /*   - 일상 달성(chip): 전주 같은 요일 돌파 · 어제보다 상승              */
+  /*   - 빅 어워드(big · 폭죽 발동): 이달 일일 최고 신기록 · 역대 최고      */
+  /*     신기록 · 3일/5일 연속 돌파 스트릭 · 당월 누적 전월 판매량 50/100%  */
+  /*   - localStorage: ksj_awards_enabled_v1 ('0' = OFF · 기본 ON)         */
+  /*                   ksj_awards_seen_v1 (발동한 award key — 딱 1회)       */
+  /* ------------------------------------------------------------------ */
+  var AWARDS_ENABLED_KEY = 'ksj_awards_enabled_v1';
+  var AWARDS_SEEN_KEY = 'ksj_awards_seen_v1';
+  var AWARD_CELEBRATE_MS = 3800;
+  var AWARD_FX_COLORS = ['#006B3F', '#34D399', '#F5B800', '#FFD54A', '#EF4444', '#3B82F6', '#F472B6', '#FFFFFF'];
+
+  function awardsEnabledRead() {
+    try { return localStorage.getItem(AWARDS_ENABLED_KEY) !== '0'; } catch (err) { return true; }
+  }
+  function awardsEnabledWrite(on) {
+    try { localStorage.setItem(AWARDS_ENABLED_KEY, on ? '1' : '0'); } catch (err) { /* ignore */ }
+  }
+  function awardsSeenRead() {
+    try {
+      var raw = localStorage.getItem(AWARDS_SEEN_KEY);
+      if (!raw) return {};
+      var obj = JSON.parse(raw);
+      if (Array.isArray(obj)) {
+        var arrMap = {};
+        obj.forEach(function (k) { if (k) arrMap[String(k)] = 1; });
+        return arrMap;
+      }
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (err) { return {}; }
+  }
+  function awardsSeenWrite(map) {
+    try {
+      var src = map || {};
+      var keys = Object.keys(src);
+      if (keys.length > 120) {
+        var cut = {};
+        keys.slice(keys.length - 120).forEach(function (k) { cut[k] = 1; });
+        src = cut;
+      }
+      localStorage.setItem(AWARDS_SEEN_KEY, JSON.stringify(src));
+    } catch (err) { /* ignore */ }
+  }
+
+  /* 날짜 유틸 — 'YYYY-MM-DD' 를 UTC 자정 기준으로 계산(한국 시간대 영향 없음) */
+  function awardDateMs(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  function awardDateShift(dateStr, deltaDays) {
+    var t = awardDateMs(dateStr);
+    if (!isFinite(t)) return '';
+    var d = new Date(t + deltaDays * 86400000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function awardPrevMonthKey(ym) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+    if (!m) return '';
+    var y = Number(m[1]);
+    var mo = Number(m[2]) - 1;
+    if (mo < 1) { mo = 12; y -= 1; }
+    return y + '-' + pad2(mo);
+  }
+  function awardMonthNum(ym) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+    return m ? String(Number(m[2])) : String(ym || '');
+  }
+
+  /* 연속 전주 같은 요일 돌파 일수 — 마지막 기록부터 하루씩 거슬러 올라가며
+     7일 전 같은 요일 기록보다 많이 팔았는지 센다(빠진 날이 있으면 거기서 멈춤). */
+  function awardStreak(list) {
+    if (!Array.isArray(list) || !list.length) return 0;
+    var byDate = {};
+    list.forEach(function (e) { byDate[String(e.date)] = e; });
+    var streak = 0;
+    var idx = list.length - 1;
+    while (idx >= 0) {
+      var cur = list[idx];
+      if (idx < list.length - 1 && awardDateShift(list[idx + 1].date, -1) !== String(cur.date)) break;
+      var prev = byDate[awardDateShift(cur.date, -7)];
+      if (!prev) break;
+      var pv = salesEntryVal(prev, 'total');
+      if (!(pv > 0)) break;
+      if (salesEntryVal(cur, 'total') > pv) { streak++; idx--; continue; }
+      break;
+    }
+    return streak;
+  }
+
+  /* 판매 어워드 판정(순수 함수). 마지막(최신) 마감 기록 하나를 기준으로 계산하고,
+     비교할 자료가 없는 항목은 만들지 않는다. 반환: { latest, awards[], streak, monthSum, prevMonthVolume, monthPct } */
+  function salesAwardsEvaluate(hist, monthlyPnL) {
+    var list = (Array.isArray(hist) ? hist : []).filter(function (e) {
+      return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
+    }).slice().sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : String(a.date) > String(b.date) ? 1 : 0; });
+    var out = { latest: null, awards: [], streak: 0, monthSum: 0, prevMonthVolume: null, monthPct: null };
+    if (!list.length) return out;
+
+    var lastIdx = list.length - 1;
+    var cur = list[lastIdx];
+    var curDate = String(cur.date);
+    var curTotal = salesEntryVal(cur, 'total');
+    var curMonth = curDate.slice(0, 7);
+    var curDp = salesDateParts(curDate);
+    var curDrums = fmt1(toDrums(curTotal));
+    out.latest = cur;
+
+    /* 1) 🔥 전주 같은 요일 돌파 — 정확히 7일 전 같은 요일 기록이 있을 때만 */
+    var wdPrev = salesPrevSameWeekday(list, lastIdx);
+    var lastWeek = null;
+    for (var i = 0; i < wdPrev.length; i++) {
+      if (awardDateShift(curDate, -7) === String(wdPrev[i].date)) { lastWeek = wdPrev[i]; break; }
+    }
+    if (lastWeek) {
+      var lwTotal = salesEntryVal(lastWeek, 'total');
+      if (lwTotal > 0 && curTotal > lwTotal) {
+        out.awards.push({
+          id: 'weekday-beat', tier: 'chip', icon: '🔥',
+          label: '지난주 ' + curDp.wd + '요일 돌파',
+          detail: '+' + fmt1(toDrums(curTotal - lwTotal)) + ' 드럼',
+          key: curDate + ':weekday-beat',
+          value: curTotal - lwTotal
+        });
+      }
+    }
+
+    /* 2) 📈 어제보다 상승 — 바로 전날 기록이 있을 때만 */
+    var yest = (lastIdx > 0 && String(list[lastIdx - 1].date) === awardDateShift(curDate, -1)) ? list[lastIdx - 1] : null;
+    if (yest) {
+      var yTotal = salesEntryVal(yest, 'total');
+      if (yTotal > 0 && curTotal > yTotal) {
+        out.awards.push({
+          id: 'day-up', tier: 'chip', icon: '📈',
+          label: '어제보다 +' + fmt1(toDrums(curTotal - yTotal)) + ' 드럼',
+          detail: '',
+          key: curDate + ':day-up',
+          value: curTotal - yTotal
+        });
+      }
+    }
+
+    /* 3) 🏆 이달 일일 최고 신기록 — 같은 달 이전 기록이 있어야 '신기록' */
+    var monthPrior = list.slice(0, lastIdx).filter(function (e) { return String(e.date).slice(0, 7) === curMonth; });
+    var monthPriorMax = monthPrior.reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
+    if (monthPrior.length && curTotal > monthPriorMax) {
+      out.awards.push({
+        id: 'monthly-high', tier: 'big', icon: '🏆',
+        label: '이달 최고 신기록',
+        detail: curDp.md + ' ' + curDrums + ' 드럼',
+        key: curDate + ':monthly-high',
+        value: curTotal
+      });
+    }
+
+    /* 4) 👑 역대 최고 신기록 — 보유 기록 전체(2일 이상) 중 최고 */
+    var allPriorMax = list.slice(0, lastIdx).reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
+    if (list.length >= 2 && curTotal > allPriorMax) {
+      out.awards.push({
+        id: 'alltime-high', tier: 'big', icon: '👑',
+        label: '역대 최고 신기록',
+        detail: curDp.md + ' ' + curDrums + ' 드럼',
+        key: curDate + ':alltime-high',
+        value: curTotal
+      });
+    }
+
+    /* 5) 🔥 3일 / 5일 연속 전주 같은 요일 돌파 스트릭 — 기준 key 는 그 마일스톤을
+          이룬 날(3일째·5일째)의 날짜라, 연속일이 더 늘어도 같은 기록으로 본다. */
+    var streak = awardStreak(list);
+    out.streak = streak;
+    if (streak >= 3) {
+      var step = streak >= 5 ? 5 : 3;
+      var markDate = String(list[lastIdx - (streak - step)].date);
+      var startDp = salesDateParts(list[lastIdx - streak + 1].date);
+      out.awards.push({
+        id: streak >= 5 ? 'streak-5' : 'streak-3', tier: 'big', icon: '🔥',
+        label: streak + '일 연속 돌파',
+        detail: startDp.md + '~' + curDp.md,
+        key: markDate + ':streak-' + step,
+        value: streak
+      });
+    }
+
+    /* 6) 🎯 당월 누적 판매량 — 전월 전체 판매량(monthlyPnL.volume)의 50% / 100% 돌파.
+          월별 일별 자료가 없어 '전월 동기간 대비'는 계산할 수 없으므로 생략한다. */
+    var monthEntries = list.filter(function (e) { return String(e.date).slice(0, 7) === curMonth; });
+    var monthSum = monthEntries.reduce(function (s, e) { return s + salesEntryVal(e, 'total'); }, 0);
+    out.monthSum = monthSum;
+    var prevKey = awardPrevMonthKey(curMonth);
+    var prevVol = null;
+    (Array.isArray(monthlyPnL) ? monthlyPnL : []).forEach(function (m) {
+      if (m && String(m.key) === prevKey && Number(m.volume) > 0) prevVol = Number(m.volume);
+    });
+    out.prevMonthVolume = prevVol;
+    if (prevVol && monthSum > 0) {
+      var pct = monthSum / prevVol * 100;
+      out.monthPct = Math.round(pct * 10) / 10;
+      var cumDetail = awardMonthNum(curMonth) + '월 누적 ' + fmt(monthSum) + ' L · ' + out.monthPct.toFixed(1) + '%';
+      if (pct >= 100) {
+        out.awards.push({
+          id: 'prev-month-100', tier: 'big', icon: '🎯',
+          label: awardMonthNum(prevKey) + '월 판매량 100% 돌파',
+          detail: cumDetail,
+          key: curMonth + ':prev-month-100',
+          value: out.monthPct
+        });
+      } else if (pct >= 50) {
+        out.awards.push({
+          id: 'prev-month-50', tier: 'big', icon: '🎯',
+          label: awardMonthNum(prevKey) + '월 판매량 50% 돌파',
+          detail: cumDetail,
+          key: curMonth + ':prev-month-50',
+          value: out.monthPct
+        });
+      }
+    }
+    return out;
+  }
+
+  /* 자동 발동 판정(순수 함수) — ON 이고, 아직 안 본 빅 어워드가 있을 때만 fire.
+     발동하면 현재 어워드 key 전부를 seen 에 넣어, 같은 기록은 다시 울리지 않는다. */
+  function awardsAutoDecision(res, enabled, seenMap) {
+    var seen = (seenMap && typeof seenMap === 'object') ? seenMap : {};
+    var next = {};
+    Object.keys(seen).forEach(function (k) { next[k] = seen[k]; });
+    if (!enabled || !res || !Array.isArray(res.awards) || !res.awards.length) {
+      return { fire: false, fresh: [], seen: next, changed: false };
+    }
+    var big = res.awards.filter(function (a) { return a.tier === 'big'; });
+    var fresh = big.filter(function (a) { return !next[a.key]; });
+    if (!fresh.length) return { fire: false, fresh: [], seen: next, changed: false };
+    res.awards.forEach(function (a) { next[a.key] = 1; });
+    return { fire: true, fresh: fresh, seen: next, changed: true };
+  }
+
+  function awardChipHtml(a) {
+    return '<div class="award-chip ' + (a.tier === 'big' ? 'is-big' : 'is-small') + '" data-award="' + esc(a.id) + '">' +
+      '<span class="award-chip-icon" aria-hidden="true">' + esc(a.icon || '🏆') + '</span>' +
+      '<span class="award-chip-text">' +
+        '<strong class="award-chip-label">' + esc(a.label) + '</strong>' +
+        (a.detail ? '<span class="award-chip-detail">' + esc(a.detail) + '</span>' : '') +
+      '</span>' +
+    '</div>';
+  }
+
+  function renderAwards(store) {
+    var card = $('awardCard');
+    if (!card) return;   // gonjiam.html — 영역 자체가 없다 (곤지암 미노출)
+    if (isGonjiamMode() || currentStationId() !== 'dolgorae' || !store || store.id !== 'dolgorae') {
+      card.hidden = true;
+      return;
+    }
+    var res = salesAwardsEvaluate(store.salesHistory, store.monthlyPnL);
+    var latest = res.latest;
+    if (!latest || !res.awards.length) {
+      card.hidden = true;
+      $('awardList').innerHTML = '';
+      return;
+    }
+    card.hidden = false;
+    var dp = salesDateParts(latest.date);
+    $('awardDate').textContent = dp.md + (dp.wd ? ' (' + dp.wd + ')' : '') + ' 마감';
+    var bigs = res.awards.filter(function (a) { return a.tier === 'big'; });
+    var chips = res.awards.filter(function (a) { return a.tier !== 'big'; });
+    $('awardList').innerHTML =
+      (bigs.length ? '<div class="award-bigs">' + bigs.map(awardChipHtml).join('') + '</div>' : '') +
+      (chips.length ? '<div class="award-chips">' + chips.map(awardChipHtml).join('') + '</div>' : '');
+
+    var dec = awardsAutoDecision(res, awardsEnabledRead(), awardsSeenRead());
+    if (dec.changed) awardsSeenWrite(dec.seen);
+    if (dec.fire) showAwardCelebration(dec.fresh, { preview: false });
+  }
+
+  /* ---------- 🎉 축하(컨페티) 오버레이 + Canvas 폭죽 (외부 라이브러리 없음) ---------- */
+  var awardFx = { raf: 0, closeTimer: 0, burstTimers: [], particles: [], ctx: null, w: 0, h: 0, dpr: 1, last: 0 };
+
+  function awardCelebrationVisible() {
+    var ov = $('awardCelebrate');
+    return !!(ov && !ov.hidden);
+  }
+  function awardFxResize() {
+    var cv = $('awardCanvas');
+    if (!cv) return;
+    var w = window.innerWidth || 390;
+    var h = window.innerHeight || 844;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.max(1, Math.round(w * dpr));
+    cv.height = Math.max(1, Math.round(h * dpr));
+    awardFx.w = w; awardFx.h = h; awardFx.dpr = dpr;
+    var ctx = cv.getContext ? cv.getContext('2d') : null;
+    awardFx.ctx = ctx;
+    if (ctx) { try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch (err) { /* ignore */ } }
+  }
+  function awardFxBurst(originX, originY, dirDeg, count, speed, spreadRad) {
+    var base = dirDeg * Math.PI / 180;
+    var spread = spreadRad == null ? 0.5 : spreadRad;
+    for (var i = 0; i < count; i++) {
+      var a = base + (Math.random() - 0.5) * 2 * spread;
+      var v = speed * (0.55 + Math.random() * 0.75);
+      awardFx.particles.push({
+        x: originX, y: originY,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        g: 760 + Math.random() * 260,
+        size: 5 + Math.random() * 6,
+        color: AWARD_FX_COLORS[Math.floor(Math.random() * AWARD_FX_COLORS.length)],
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 14,
+        shape: Math.random() < 0.3 ? 'circle' : 'ribbon',
+        life: 0, ttl: 2200 + Math.random() * 1400
+      });
+    }
+  }
+  function awardFxTick(ts) {
+    if (!awardCelebrationVisible()) return;
+    var fx = awardFx;
+    var now = Number(ts) || 0;
+    if (!fx.last) fx.last = now;
+    var dt = Math.min(0.04, Math.max(0.001, (now - fx.last) / 1000));
+    fx.last = now;
+    var ctx = fx.ctx;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, fx.w, fx.h);
+    var keep = [];
+    for (var i = 0; i < fx.particles.length; i++) {
+      var p = fx.particles[i];
+      p.life += dt * 1000;
+      if (p.life > p.ttl) continue;
+      keep.push(p);
+      p.vy += p.g * dt;
+      p.vx *= Math.max(0, 1 - 0.9 * dt);
+      p.vy *= Math.max(0, 1 - 0.25 * dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      var alpha = Math.min(1, Math.max(0, (p.ttl - p.life) / 500));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.size * 0.5, -p.size * 0.28, p.size, p.size * 0.56);
+      }
+      ctx.restore();
+    }
+    fx.particles = keep;
+    fx.raf = requestAnimationFrame(awardFxTick);
+  }
+  function awardFxStop() {
+    if (awardFx.raf) { cancelAnimationFrame(awardFx.raf); awardFx.raf = 0; }
+    awardFx.burstTimers.forEach(function (t) { clearTimeout(t); });
+    awardFx.burstTimers = [];
+    awardFx.particles = [];
+    awardFx.last = 0;
+    var ctx = awardFx.ctx;
+    if (ctx) { try { ctx.clearRect(0, 0, awardFx.w, awardFx.h); } catch (err) { /* ignore */ } }
+  }
+  function awardFxStart() {
+    awardFxStop();
+    var cv = $('awardCanvas');
+    if (!cv) return;
+    awardFxResize();
+    var reduce = false;
+    try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) { reduce = false; }
+    if (reduce) return;   // 모션 최소화 설정이면 말풍선만 보여 준다
+    var w = awardFx.w || 390;
+    var h = awardFx.h || 844;
+    /* 빠빵! — 좌우 아래 모서리에서 위쪽 안쪽으로 두 발, 가운데 위쪽서 한 번 더 */
+    awardFxBurst(w * 0.02, h * 0.97, -58, 70, Math.max(520, h * 1.05), 0.42);
+    awardFxBurst(w * 0.98, h * 0.97, -122, 70, Math.max(520, h * 1.05), 0.42);
+    awardFx.burstTimers.push(setTimeout(function () {
+      awardFxBurst(w * 0.5, h * 0.30, -90, 46, Math.max(360, h * 0.72), Math.PI);
+    }, 220));
+    awardFx.burstTimers.push(setTimeout(function () {
+      awardFxBurst(w * 0.18, h * 0.92, -72, 34, Math.max(420, h * 0.86), 0.4);
+      awardFxBurst(w * 0.82, h * 0.92, -108, 34, Math.max(420, h * 0.86), 0.4);
+    }, 520));
+    awardFx.raf = requestAnimationFrame(awardFxTick);
+  }
+  function awardCheerItemsHtml(awards) {
+    return (awards || []).map(function (a) {
+      return '<div class="award-cheer-item">' +
+        '<span class="award-cheer-icon" aria-hidden="true">' + esc(a.icon || '🏆') + '</span>' +
+        '<span class="award-cheer-text">' +
+          '<strong>' + esc(a.label) + '</strong>' +
+          (a.detail ? '<em>' + esc(a.detail) + '</em>' : '') +
+        '</span>' +
+      '</div>';
+    }).join('');
+  }
+  function awardClose() {
+    if (awardFx.closeTimer) { clearTimeout(awardFx.closeTimer); awardFx.closeTimer = 0; }
+    awardFxStop();
+    var ov = $('awardCelebrate');
+    if (ov) ov.hidden = true;
+  }
+  function showAwardCelebration(awards, opts) {
+    var ov = $('awardCelebrate');
+    if (!ov) return false;
+    opts = opts || {};
+    var list = (Array.isArray(awards) ? awards : []).filter(function (a) { return a && a.label; });
+    if (!list.length) return false;
+    var title = $('awardCelebrateTitle');
+    if (title) title.textContent = '사장님, 대박!';
+    var host = $('awardBubbleList');
+    if (host) host.innerHTML = awardCheerItemsHtml(list);
+    var tag = $('awardPreviewTag');
+    if (tag) tag.hidden = !opts.preview;
+    ov.hidden = false;
+    awardFxStart();
+    if (awardFx.closeTimer) clearTimeout(awardFx.closeTimer);
+    awardFx.closeTimer = setTimeout(function () { awardFx.closeTimer = 0; awardClose(); }, AWARD_CELEBRATE_MS);
+    return true;
+  }
+
+  /* 설정 탭 — 판매 축하 알림·효과 ON/OFF + 축하 효과 미리보기(preview · 기록 오염 없음) */
+  function applyAwardsToggleUi() {
+    var chk = $('awardsToggle');
+    if (!chk) return;
+    var on = awardsEnabledRead();
+    chk.checked = on;
+    chk.setAttribute('aria-checked', on ? 'true' : 'false');
+    var st = $('awardsToggleState');
+    if (st) st.textContent = on ? '새 기록을 세우면 폭죽으로 축하해요' : '축하 효과가 꺼져 있어요';
+  }
+  function awardsPreview() {
+    if (isGonjiamMode() || currentStationId() !== 'dolgorae') return;
+    var store = activeStore();
+    var res = salesAwardsEvaluate(store && store.salesHistory, store && store.monthlyPnL);
+    var picks = (res.awards || []).filter(function (a) { return a.tier === 'big'; });
+    if (!picks.length) picks = res.awards || [];
+    if (!picks.length) picks = [{ icon: '🎉', label: '판매 신기록 축하', detail: '새 기록을 세우면 이렇게 축하해요' }];
+    showAwardCelebration(picks.slice(0, 2), { preview: true });   // preview — ksj_awards_seen_v1 에 저장하지 않는다
+  }
+  function initAwards() {
+    var chk = $('awardsToggle');
+    if (chk) {
+      chk.addEventListener('change', function () {
+        awardsEnabledWrite(!!chk.checked);
+        applyAwardsToggleUi();
+        toast(chk.checked ? '판매 축하 효과를 켰어요' : '판매 축하 효과를 껐어요');
+      });
+    }
+    var pv = $('awardsPreviewBtn');
+    if (pv) pv.addEventListener('click', awardsPreview);
+    var ov = $('awardCelebrate');
+    if (ov) ov.addEventListener('click', function () { awardClose(); });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.key === 'Esc') && awardCelebrationVisible()) awardClose();
+    });
+    window.addEventListener('resize', function () { if (awardCelebrationVisible()) awardFxResize(); });
+    applyAwardsToggleUi();
+  }
+
   function renderPrices(store) {
     var p = store.prices || { rows: [] };
     var upd = $('priceUpdated');
@@ -3166,6 +3638,7 @@
     renderFuelSummary(store);
     renderIntradaySales(store);
     renderSales(store);
+    renderAwards(store);   // v0.1.93: 🏆 판매 어워드 (돌고래주유소 전용 · gonjiam.html 은 영역 없음 → no-op)
     renderPrices(store);
     renderPriceAdviceEntry();
     renderConnections(store);
@@ -6545,6 +7018,7 @@
   applyNavCols();        // v0.1.92: 남은 하단 탭 버튼 수에 맞춰 열 수 적용 — 돌고래 index.html 4탭(nav-4) · 곤지암 5탭(nav-5)
   applyViewModeDom();
   initTheme();   // v0.1.83: 화면 테마 3단(라이트/밤낮 자동/다크) 적용 + 1분 재점검
+  initAwards();  // v0.1.93: 🏆 판매 축하 ON/OFF 토글 · 미리보기 버튼 · 축하 오버레이 닫기 바인딩 (돌고래 전용)
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   initPnlPin();
