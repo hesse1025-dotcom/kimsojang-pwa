@@ -110,6 +110,17 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.102 업데이트 (2026-12-29) — 🧹 설정 탭 `🎉 축하 효과 미리보기` 버튼 제거 (돌고래 · 곤지암)
+
+- **사용자 지시**: `"이제 돌고래 도 미리 보기 축하했지 미리 보기는 버튼 없애도 되잖아"`(축하했지 = 축하 효과) → 어워드 정식 오픈(v0.1.101)이 끝났으니 **돌고래(`index.html`)와 곤지암(`gonjiam.html`) 양 지점 설정 탭에서 `🎉 축하 효과 미리보기` 버튼(`#awardsPreviewBtn`)을 제거**.
+- **HTML 제거**: `index.html` · `gonjiam.html` `#awardsSettingCard` 에서 `<button id="awardsPreviewBtn">🎉 축하 효과 미리보기</button>` 삭제 · 축하 팝업 말풍선의 `#awardPreviewTag`(`미리보기` 태그) 삭제. `🏆 판매 축하 알림·효과` ON/OFF 토글(`#awardsToggle`)과 설명 한 줄(`새 기록을 세우면 폭죽으로 축하해요`)만 깔끔하게 남김.
+- **app.js 정리**: 미리보기 전용 코드 `AWARD_PREVIEW_ITEMS`(6종 샘플) · `awardPreview` 상태 · `awardPreviewStop/Show/Next` · `awardsPreview` · `#awardsPreviewBtn` 바인딩 삭제. `showAwardCelebration(awards)` 는 미리보기 태그 처리 없이 단일 인자로 정리, 확인 버튼(`#awardCloseBtn`)은 `awardClose` 직결. **실제 발동 판정 · 폭죽 팝업 · hero/sub 렌더링 · 지점별 dedupe key(`dolgorae:`/`gonjiam:`) · `?mode=ops` 보안 가드는 100% 그대로.**
+- **styles.css**: 미리보기 태그 규칙 `.award-preview-tag` 삭제(그 외 어워드 스타일 무변경).
+- **캐시/버전**: `APP_VERSION = 'v0.1.102'` · `styles.css?v=86` · `app.js?v=115` · `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.102'`.
+- **검증 · 배포**: 신규 `work/kimsojang-pwa-v01102-tests/test_preview_button_removed.py` **260/260 PASS** — 미리보기 버튼·태그·문구·코드 0건, 토글 ON/OFF, 실제 어워드 발동, 지점별 dedupe 분리, `?mode=ops` 마진 비노출, 확인·Esc 닫힘 검증. 기존 스위트 v0199(214)·v0198(99)·v0197(119)·v0196(178)·v0195(151)·v0194(99)·v0193(255)·v0192(97)·v0189(79)·v0188(70)·v0187(123)·v0186(100)·v0185(96)·v0184(77)·v0183(78)·v0181(47)·v01101(216) 를 v0.1.102 기대값(미리보기 제거 · 버전·캐시버스터)으로 갱신 후 전부 PASS — **합계 2,358건 PASS (0 FAIL)**. GitHub Pages `built` (commit `7eeb97e`, 배포 5개 파일 md5 로컬과 일치 · 배포 `app.js` `APP_VERSION='v0.1.102'`). 실배포 `https://hesse1025-dotcom.github.io/kimsojang-pwa/` (390×844 iframe) — `gonjiam.html` 설정 탭: `🏆 판매 축하 알림·효과` 토글만(미리보기 버튼 없음) · `v0.1.102` 확인. `index.html` 돌고래 설정 탭: 같은 토글만 · `v0.1.102` 확인.
+- **스크린샷**: `downloads/kimsojang_v01102_dolgorae_settings.png` (`index.html` 돌고래 설정 탭) · `downloads/kimsojang_v01102_gonjiam_settings.png` (`gonjiam.html` 설정 탭) (모두 390×844, 라이트 모드).
+- **변경 파일**: `app.js`(v0.1.102 · 미리보기 코드 제거) · `index.html`(v0.1.102 · `#awardsPreviewBtn`·`#awardPreviewTag` 삭제 · `styles.css?v=86` · `app.js?v=115`) · `gonjiam.html`(동일) · `styles.css`(`.award-preview-tag` 삭제) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.102'` · APP_SHELL `?v=86` · `?v=115` · 캐시 이력) · `README.md`. `data/live.json` · Worker · `scheduled-actions/` 무수정.
+
 ### v0.1.101 업데이트 (2026-12-29) — 🏆 판매 어워드 · 🎉 폭죽 축하 팝업 · 낮 시간 배지 돌고래·곤지암 양 지점 정식 오픈
 
 - **사용자 지시**: `"그래 이제 테스트는 된 거 같애 인제 돌고래 랑 곤지암에 둘 다 정식으로 붙여서 돌려봐"` → 돌고래에서 시범 검증을 마친 판매 어워드·폭죽 축하 팝업·낮 시간 배지를 **돌고래(`index.html`)와 곤지암(`gonjiam.html` 및 `index.html` 지점 전환 곤지암) 양 지점에 정식 적용**.
