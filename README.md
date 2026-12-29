@@ -110,6 +110,21 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.97 업데이트 (2026-12-29) — 🧹 돌고래주유소 현황 카드 문구·박스 다이어트 (금일 판매량 % 박스 · 일일 판매량 추이 라벨/기간 줄 · 국제유가 카드 부제/점수/목표재고/안내문 제거)
+
+- **사용자 지시(빨간 동그라미 캡처 IMG_6621~6623 · 2026-12-29)**: ① `"금일 판매량에 전주 기준% 카드는 빼 버리자"` → ② `"이 부분도 빼버려버"` · `"전체까지"` → ③ `"이 부분도 빼버려버"` (아래 3개 카드). **모두 돌고래주유소(`index.html`) 전용** — `gonjiam.html` 마크업·5탭·동작 무수정(버전·캐시버스터 3줄만).
+
+| 카드 | 제거한 것 | 남는 것 |
+| --- | --- | --- |
+| ⛽ `금일 판매량` | 우측 상단 목표 % 비교 박스(`목표 194.3 드럼 / 41.9% / 전주 ○ 기준` = **전주 기준%** 박스) · 그 바로 아래 목표 % 초록 **진행 바** | `81.4 드럼 (16,278 L)` 큰 숫자 + `진행 중` 칩 + 유종별 4칸(`경유 · 무연 · 고급 · 등유`). 판매량 숫자를 32px → **38px** 로 키워(`#intradaySalesCard.is-clean`) 4칸이 바로 이어짐 |
+| 📈 `일일 판매량 추이` 히어로 | 라벨 앞 `최근 일일 판매량 · 전체` 문구(→ `전체 · 12/29 (화)` 였던 것을 `전체` 까지 제거 · 유종 필터는 `경유 · 12/29 (화)` 유지) · 리터 아래 기간 줄 `12/28 14:03 → 12/29 14:03`(`.sales-hero-period`) | 라벨 **`12/29 (화)`** · 큰 숫자 `167.0 드럼` · `33,391 L` · 오른쪽 `전주 화 대비 −14.6 드럼 −8.0%` 박스 · 통계·필터·차트 |
+| 🌍 `국제유가 · 가격 신호` | ① 부제 `시범 표시 · 1/9 주평 전환 대비`(`#msSub`) ② 세부 점수 줄 `유가 −1 · 환율 +1 · 지정학 +2 · 수급 −1 · 국내 −1`(`#msAxes`) ③ 초록 뱃지 `목표 재고 2.5~3.0일분`(`#msTarget`) ④ 맨 아래 안내문 `업데이트 12/29 09:16 · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`(`#msFoot`) | 헤더 + 우측 신호 뱃지(`─ 보합 · 유지`) + 4칸(WTI · 브렌트 · 두바이 · 원/달러) + `총점 0점` 뱃지 + 핵심 요약 불릿 3줄 |
+
+- **구현 방식**: DOM 요소는 지우지 않고 `hidden` 처리 — `renderIntradaySales()` 는 `!isGonjiamMode() && store.id === 'dolgorae'` 에서 `#intradayAvg`·`#intradayBar`·`#intradayAvgSub` 를 숨기고 `#intradaySalesCard` 에 `.is-clean` 부여(목표·% 계산 `intradaySameWeekdayTarget()` 값은 그대로 계산해 둠 · 과거 캐시 HTML 대비 안전). `renderSales()` 는 `store.id === 'dolgorae'` 에서 라벨을 `12/29 (화)` / `경유 · 12/29 (화)` 로, `salesHeroSub` 에서 `.sales-hero-period` 줄을 뺀다. `renderMarketSignal()` 은 `!isGonjiamStation()` 에서 `#msSub`·`#msAxes`·`#msTarget`·`#msFoot` 을 숨기고 `#marketSignalCard.is-clean` 부여. 곤지암(gonjiam.html · 지점 전환 곤지암)은 세 카드 모두 기존 문구 그대로.
+- **어워드 무영향**: `v0.1.93~96` 판매 어워드(마감 전 조기 돌파! 등)는 `dailySalesHistory`·`intradaySales` 값을 직접 참조하며 화면 박스와 무관 — 유지. `intradaySameWeekdayTarget` 등 계산 함수도 그대로.
+- **변경 파일**: `index.html`(v0.1.97 · `styles.css?v=81` · `app.js?v=110`) · `app.js`(`renderIntradaySales` `hideTargetBox` · `renderSales` `cleanSalesHero` · `renderMarketSignal` `cleanMarket` · `APP_VERSION='v0.1.97'`) · `styles.css`(`.intraday-card.is-clean` 3규칙 · `?v=81`) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.97'` · APP_SHELL `?v=81` · `?v=110` · 캐시 이력) · `gonjiam.html`(버전·캐시버스터 3줄만) · `README.md`. `data/live.json` · Worker · `scheduled-actions/` 무수정.
+- **실배포 검증 스크린샷**: `downloads/kimsojang_v0197_dolgorae_intraday_clean.png` · `downloads/kimsojang_v0197_dolgorae_daily_clean.png` · `downloads/kimsojang_v0197_dolgorae_oil_clean.png` · 테스트 `work/kimsojang-pwa-v0197-tests/test_intraday_sales_clean.py`.
+
 ### v0.1.96 업데이트 (2026-12-29) — 🔥 마감 전 조기 돌파! · 💰 오늘 마진 좋아요! (돌고래 낮 시간 실시간 배지·축하) + 헤드라인 교체 + 미리보기 6종 순차 큐
 
 - **사용자 지시**: "마감 이외에 뭔가 하루 중에 밤 빼고 낮에 하루 일과 중 중에 뭐 출 만한 폭죽이 있을까" → "일단은 돌고래 먼저 시험을 해 보자". 같은 v0.1.96 에서 ① 축하 팝업 헤드라인 `사장님, 대박!` → **`사장님, 축하해요!`**(`오늘 대박!` 과 '대박' 중복 지적) ② 설정 탭 `🎉 축하 효과 미리보기` → **빅 어워드 6종 순차 큐**(`미리보기 1/6` ~ `6/6`) 를 함께 반영했습니다.

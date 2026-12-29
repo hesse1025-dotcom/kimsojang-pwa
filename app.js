@@ -10,7 +10,15 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.96';
+  var APP_VERSION = 'v0.1.97';
+  /* v0.1.97: 🧹 돌고래주유소(index.html) `금일 판매량` 카드 — 우측 상단 목표 % 비교 박스(`목표 XXX.X 드럼 / XX.X% / 전주 ○ 기준`)와
+     그 아래 목표 % 진행 바 제거 (2026-12-29 · 사용자 지시 `"금일 판매량에 전주 기준% 카드는 빼 버리자"` + 빨간 동그라미 캡처로 진행 바까지 제거 확정).
+     - 판매량 큰 숫자(`XX.X 드럼 (XX,XXX L)`) 바로 아래 유종별 4칸(경유 · 무연 · 고급 · 등유)이 깔끔하게 이어짐 · `#intradaySalesCard.is-clean`.
+     - `!isGonjiamMode() && store.id === 'dolgorae'` 에서만 숨김 — gonjiam.html · 곤지암 업장 표시는 기존 그대로(목표 % 박스·진행 바 유지).
+     - DOM 요소(#intradayAvg · #intradayBar)는 남겨 두고 hidden 처리 · 어워드 판정(dailySalesHistory 직접 참조) 무영향 · intradaySameWeekdayTarget 등 계산 함수 유지.
+     - 같은 v0.1.97: 돌고래 `일일 판매량 추이` 히어로 문구 정리 — 라벨 `최근 일일 판매량 · 전체 · 12/29 (화)` → `12/29 (화)` (유종 필터는 `경유 · 12/29 (화)` 유지) · 리터 아래 기간 줄(`12/28 14:03 → 12/29 14:03`) 제거(store.id === 'dolgorae' 전용 · 곤지암 무수정).
+     - 같은 v0.1.97: 돌고래 `🌍 국제유가 · 가격 신호` 카드 다이어트 — 부제(`시범 표시 · 1/9 주평 전환 대비`) · 세부 점수 줄(`유가 −1 · 환율 +1 · 지정학 +2 · 수급 −1 · 국내 −1`) · 초록 뱃지(`목표 재고 2.5~3.0일분`) · 맨 아래 안내문(`업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`) 제거. 헤더 + 우측 신호 뱃지 + 4칸(WTI · 브렌트 · 두바이 · 원/달러) + `총점 X점` 뱃지 + 요약 불릿 3줄만 남김(!isGonjiamStation() 전용 · 곤지암 무수정 · `#marketSignalCard.is-clean`).
+     - 캐시: APP_VERSION = 'v0.1.97', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.97', styles.css?v=81 · app.js?v=110 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.96: 🔥 마감 전 조기 돌파! · 💰 오늘 마진 좋아요! — 돌고래 낮 시간(08:00~20:59 KST) 실시간 배지·축하 2종 + 축하 팝업 헤드라인 교체 + 미리보기 6종 순차 큐 (2026-12-29)
      - 낮 시간대(08:00 <= KST hour < 21:00)만 활성 · 밤(21:00~07:59 KST)은 자동 발동·칩 표시 모두 조용히 생략.
      - 🔥 마감 전 조기 돌파!(big · 폭죽 ON · 확인 눌러야 닫힘): 오늘 마감(돌고래 14시) 전 진행 중 누적 판매량(dolgorae.intradaySales.total)이 지난주 같은 요일 마감(date-7, 없으면 어제 마감 date-1)을 넘은 순간.
@@ -2126,8 +2134,12 @@
     var pct = targetLiters > 0 ? total / targetLiters * 100 : null;
     var avgBox = $('intradayAvg');
     var bar = $('intradayBar');
-    if (avgBox) avgBox.hidden = pct == null;
-    if (bar) bar.hidden = pct == null;
+    /* v0.1.97: 돌고래주유소(index.html)는 우측 목표 % 비교 박스와 진행 바를 숨긴다 — 판매량 숫자 아래 유종별 4칸이 바로 이어짐.
+       곤지암(gonjiam.html · 지점 전환 곤지암 · store.id === 'gonjiam')은 기존대로 목표 % 박스·진행 바 표시. */
+    var hideTargetBox = !isGonjiamMode() && !!store && store.id === 'dolgorae';
+    card.classList.toggle('is-clean', hideTargetBox);
+    if (avgBox) avgBox.hidden = hideTargetBox || pct == null;
+    if (bar) bar.hidden = hideTargetBox || pct == null;
     $('intradayAvgLabel').textContent = targetLabel;
     var avgSub = $('intradayAvgSub');
     if (!avgSub && avgBox && avgBox.appendChild) {   // 과거 캐시 HTML 대비 — 없으면 만들어 붙인다
@@ -2138,7 +2150,7 @@
     }
     if (avgSub) {
       avgSub.textContent = basis ? basis.subLabel : '';
-      avgSub.hidden = !basis;
+      avgSub.hidden = hideTargetBox || !basis;
     }
     if (avgBox) avgBox.title = basis ? basis.title : (avgInfo.total > 0 ? avgInfo.label : '');
     $('intradayAvgVal').textContent = pct != null ? fmt1(pct) + '%' : '—';
@@ -2225,9 +2237,15 @@
 
     var latestVal = salesEntryVal(latest, flt.key);
     var latestDate = salesDateParts(latest.date);
-    $('salesHeroLabel').textContent = '최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : '');
+    /* v0.1.97: 돌고래주유소(index.html) `일일 판매량 추이` 히어로 문구 정리 —
+       ① 라벨 `최근 일일 판매량 · 전체 · 12/29 (화)` → `12/29 (화)` (유종 필터 선택 시 `경유 · 12/29 (화)` 처럼 유종명은 유지 · 전체는 맨 앞 문구 생략)
+       ② 리터 아래 기간 줄(`12/28 14:03 → 12/29 14:03` · .sales-hero-period) 제거. 곤지암(gonjiam.html · 곤지암 업장)은 기존 그대로. */
+    var cleanSalesHero = !isGonjiamMode() && !!store && store.id === 'dolgorae';
+    $('salesHeroLabel').textContent = cleanSalesHero
+      ? ((flt.key === 'total' ? '' : flt.label + ' · ') + (latestDate.wd ? latestDate.md + ' (' + latestDate.wd + ')' : latestDate.md))
+      : ('최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : ''));
     $('salesHeroNum').innerHTML = fmtDrums(latestVal) + '<span class="unit"> 드럼</span>';
-    $('salesHeroSub').innerHTML = esc(fmt(latestVal) + ' L') + (latest.period ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
+    $('salesHeroSub').innerHTML = esc(fmt(latestVal) + ' L') + ((!cleanSalesHero && latest.period) ? '<br><span class="sales-hero-period">' + esc(latest.period) + '</span>' : '');
 
     /* v0.1.79: 히어로 오른쪽 박스 — 7일 평균 대비 → 같은 요일 대비(전주 같은 요일 → 4주 쌓이면 4주 평균 자동 전환).
        salesWeekdayCompare() 재사용 · 요일은 오늘이 아니라 이 날짜(최근 마감일)의 요일 · 비교 대상 0개면 — */
@@ -5316,6 +5334,12 @@
     var ms = state.marketSignal;
     if (!marketSignalHasContent(ms)) { card.hidden = true; return; }
     var gon = isGonjiamStation();
+    /* v0.1.97: 돌고래주유소(index.html · !isGonjiamStation())만 국제유가 카드 다이어트 —
+       부제(`시범 표시 · 1/9 주평 전환 대비`) · 세부 점수 줄(`유가 −1 · 환율 +1 · …`) · `목표 재고 2.5~3.0일분` 뱃지 ·
+       맨 아래 안내문(`업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`) 제거.
+       남는 구성: 헤더 + 우측 신호 뱃지 + 4칸 가격/환율 + `총점 X점` 뱃지 + 핵심 요약 불릿 3줄. 곤지암(gonjiam.html · 지점 전환 곤지암)은 기존 그대로. */
+    var cleanMarket = !gon;
+    card.classList.toggle('is-clean', cleanMarket);
     var sig = ms.signal === 'up' || ms.signal === 'down' ? ms.signal : 'hold';
     card.hidden = false;
     card.classList.remove('is-up', 'is-down', 'is-hold');
@@ -5330,8 +5354,14 @@
     }
     var sub = $('msSub');
     if (sub) {
-      var note = msSafe(ms.note) || '시범 표시 · 1/9 주평 전환 대비';
-      sub.textContent = gon ? ('참고 지표 · ' + note) : note;
+      if (cleanMarket) {
+        sub.textContent = '';
+        sub.hidden = true;
+      } else {
+        var note = msSafe(ms.note) || '시범 표시 · 1/9 주평 전환 대비';
+        sub.textContent = gon ? ('참고 지표 · ' + note) : note;
+        sub.hidden = false;
+      }
     }
 
     // 핵심 숫자 4칸: WTI · 브렌트 · 두바이 · 원/달러
@@ -5360,18 +5390,23 @@
     var ax = ms.axes || {};
     var axesEl = $('msAxes');
     if (axesEl) {
-      var parts = [];
-      if (ax.oil != null) parts.push('유가 ' + msInt(ax.oil));
-      if (ax.fx != null) parts.push('환율 ' + msInt(ax.fx));
-      if (ax.geo != null) parts.push('지정학 ' + msInt(ax.geo));
-      if (ax.supply != null) parts.push('수급 ' + msInt(ax.supply));
-      if (ax.domestic != null) parts.push('국내 ' + msInt(ax.domestic));
-      axesEl.textContent = parts.join(' · ');
-      axesEl.hidden = !parts.length;
+      if (cleanMarket) {
+        axesEl.textContent = '';
+        axesEl.hidden = true;
+      } else {
+        var parts = [];
+        if (ax.oil != null) parts.push('유가 ' + msInt(ax.oil));
+        if (ax.fx != null) parts.push('환율 ' + msInt(ax.fx));
+        if (ax.geo != null) parts.push('지정학 ' + msInt(ax.geo));
+        if (ax.supply != null) parts.push('수급 ' + msInt(ax.supply));
+        if (ax.domestic != null) parts.push('국내 ' + msInt(ax.domestic));
+        axesEl.textContent = parts.join(' · ');
+        axesEl.hidden = !parts.length;
+      }
     }
     var targetEl = $('msTarget');
     if (targetEl) {
-      var td = msSafe(ms.targetDays);
+      var td = cleanMarket ? '' : msSafe(ms.targetDays);
       targetEl.textContent = td ? ('목표 재고 ' + td) : '';
       targetEl.hidden = !td;
     }
@@ -5390,11 +5425,17 @@
     }
     var foot = $('msFoot');
     if (foot) {
-      var upd = msSafe(ms.updated);
-      var footParts = [];
-      if (upd) footParts.push('업데이트 ' + upd);
-      footParts.push(gon ? '곤지암 주문과 별개인 시장 참고 지표' : '참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동');
-      foot.textContent = footParts.join(' · ');
+      if (cleanMarket) {
+        foot.textContent = '';
+        foot.hidden = true;
+      } else {
+        var upd = msSafe(ms.updated);
+        var footParts = [];
+        if (upd) footParts.push('업데이트 ' + upd);
+        footParts.push(gon ? '곤지암 주문과 별개인 시장 참고 지표' : '참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동');
+        foot.textContent = footParts.join(' · ');
+        foot.hidden = false;
+      }
     }
   }
 
