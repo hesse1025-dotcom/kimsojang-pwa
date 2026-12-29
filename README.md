@@ -8,9 +8,9 @@
 
 | 파일 | 설명 |
 | --- | --- |
-| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), **v0.1.93** 대표님 화면 하단 **4탭**(`현황 · 주문·입금 · 손익·지출 · 설정`) — v0.1.90 `CCTV` 탭·`#tab-cctv` 패널·v0.1.91 설정 탭 CCTV 주소 설정 카드는 전부 제거, **v0.1.93** 현황 탭 `🏆 판매 어워드` 카드(`#awardCard`) · 설정 탭 `🏆 판매 축하 알림·효과` 카드(`#awardsSettingCard`) · 축하 오버레이(`#awardCelebrate`) 추가, 업장 선택/추가/사전예약/재고 입력 모달 |
+| `index.html` | iOS PWA 메타태그(`apple-mobile-web-app-capable`, `viewport-fit=cover`, `apple-touch-icon`, `theme-color` — 상태바 스타일 메타는 두지 않음: iOS 26+ 상단 블러 방지), **v0.1.94** 대표님 화면 하단 **4탭**(`현황 · 주문·입금 · 손익·지출 · 설정`) — v0.1.90 `CCTV` 탭·`#tab-cctv` 패널·v0.1.91 설정 탭 CCTV 주소 설정 카드는 전부 제거, **v0.1.93** 현황 탭 `🏆 판매 어워드` 카드(`#awardCard`) · 설정 탭 `🏆 판매 축하 알림·효과` 카드(`#awardsSettingCard`) · 축하 오버레이(`#awardCelebrate`) 추가(**v0.1.94** 오버레이는 자동 종료 없이 `확인` 버튼·`Esc`로만 닫힘), 업장 선택/추가/사전예약/재고 입력 모달 |
 | `styles.css` | 세이프 에어리어 대응, 상단 헤더 `김소장 AI` 오른쪽 같은 줄 지점명 라운드 캡슐 뱃지(**v0.1.88** 확대 — v0.1.87 B안: `돌고래주유소` / `곤지암셀프` · 기본 14px·4px 12px · 곤지암 14.5px · 큰 글씨 15.5px · ≤420px 13px, `● 온라인` 뱃지 제거 — 본문 업장 배너 제거 · **v0.1.89** A안 S-OIL 에메랄드 그린 색상 — 다크 #0f4c36·테두리 #2dd494·글씨 #d1fae5 / 라이트 rgba(6,78,59,.55)·테두리 rgba(110,231,183,.55)·글씨 #ecfdf5), 하단 고정 네비게이션(대표님 `index.html` **v0.1.92** 4탭 · 곤지암 `gonjiam.html` 5탭), 라이트/다크 모드, 한 줄 7열 2D 세로형 탱크 게이지(T3 고급은 `#DC2626`) |
-| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.92** 돌고래 CCTV 탭·`CCTV_API_URL`/`cctv*` 로직·`/api/cctv/url` 자동 조회 제거(4탭) · **v0.1.93** `salesAwardsEvaluate()` 판매 어워드 판정(돌고래 전용) · Canvas 컨페티 오버레이(`showAwardCelebration`) · `localStorage` `ksj_awards_seen_v1` 1회 발동 · `ksj_awards_enabled_v1` ON/OFF + 미리보기 |
+| `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.92** 돌고래 CCTV 탭·`CCTV_API_URL`/`cctv*` 로직·`/api/cctv/url` 자동 조회 제거(4탭) · **v0.1.93** `salesAwardsEvaluate()` 판매 어워드 판정(돌고래 전용) · Canvas 컨페티 오버레이(`showAwardCelebration`) · `localStorage` `ksj_awards_seen_v1` 1회 발동 · `ksj_awards_enabled_v1` ON/OFF + 미리보기 · **v0.1.94** 축하 오버레이 자동 종료·배경 탭 닫기 제거(`확인` 버튼·`Esc`로만 닫힘 · 컨페티 Canvas만 자연 종료 후 루프 정지) · `prev-month-50`(전월 판매량 50% 돌파) 어워드 제거(`prev-month-100` = `🏆 지난달 기록 돌파!`만 유지) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
 | `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
@@ -110,7 +110,24 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.94 업데이트 (2026-12-29) — 🎉 축하 팝업 확인 버튼 고정 · 전월 판매량 50% 돌파 어워드 제거
+
+- **사용자 지시**: "폭죽 터지는 거 좋은데 그냥 사라지니까 어리둥절 하고 사라진 거 같애 **확인을 눌러야지 사라지는 걸로** 바꿨으면 좋겠어".
+- **축하 오버레이 `#awardCelebrate` 닫힘 방식 고정**
+  - 3.8초 자동 종료(`AWARD_CELEBRATE_MS` · `setTimeout(→ awardClose)`)를 **완전히 제거**했습니다. 오버레이 빈 공간(배경)을 스쳐도 닫히지 않도록 **배경 탭 닫기도 제거** — 닫힘은 **`확인` 버튼(`#awardCloseBtn`) 클릭**과 **`Esc` 키**로만 가능합니다.
+  - Canvas 컨페티 파티클은 각자 수명(약 2.2~3.6초)이 끝나면 자연스럽게 떨어져 사라지고, 파티클과 예약 버스트가 모두 끝나면 `requestAnimationFrame` 루프를 스스로 멈추고 캔버스를 비웁니다(CPU 절약). **김소장 말풍선 카드와 `확인` 버튼은 누를 때까지 그대로 유지**됩니다.
+  - 미리보기(`preview:true`)와 실제 자동 발동 모두 동일하게 동작합니다.
+- **판매 어워드 규정 정정(사용자 피드백)**
+  - 사용자: "전월 판매량 50% 돌파 100% 돌파는 100% 능가하는 건 좋은데 **50%는 시기에 따라 다르잖아**. 50%를 언제 돌파하느냐에 따라 기분이 좋고 안 좋을 수 있는데 그건 아닌 거 같고."
+  - **`prev-month-50`(전월 판매량 50% 돌파) 어워드를 완전히 제거**했습니다 — 현황 탭 배지 · 폭죽 자동 발동 대상에서 모두 빠집니다(v0.1.93 규칙 폐기).
+  - **`prev-month-100`(전월 판매량 100% 돌파)만 빅 어워드로 유지**합니다. 즉 당월 누적이 전월 `monthlyPnL.volume`의 100% 이상일 때만 **`🏆 지난달 기록 돌파!`** 가 뜨며(보조 텍스트 `N월 누적 XXX,XXX L · N%` 유지), 문구는 v0.1.93의 `N월 판매량 100% 돌파`(🎯)에서 변경되었습니다.
+  - 현재 실데이터(12월 누적 ○○○ L = 11월 ○○○.2 L의 55.7%)는 **달성 0건 → 현황 탭 `#awardCard` 깔끔하게 숨김**이 정상입니다. 설정 탭 `🎉 축하 효과 미리보기`는 달성 어워드가 없어도 기본 축하 문구(`🎉 판매 신기록 축하`)로 정상 동작합니다.
+- **변경 파일**: `index.html`(오버레이 주석 · v0.1.94 · `?v=78` · `?v=107`) · `app.js`(자동 종료·배경 탭 닫기 제거 · 확인 버튼 리스너 · rAF 자연 종료 · `prev-month-50` 제거 · `APP_VERSION='v0.1.94'`) · `styles.css`(주석 갱신 · `?v=78`) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.94'` · APP_SHELL `?v=78` · `?v=107`) · `gonjiam.html`(버전·캐시버스터 3줄만) · `README.md`. `data/live.json` · Worker · `scheduled-actions/` 무수정.
+- **스크린샷(390×844 실배포)**: `downloads/kimsojang_v0194_confetti_persist.png`(미리보기 발동 후 5초 경과 — 팝업 유지) · `downloads/kimsojang_v0194_confetti_closed.png`(확인 버튼 클릭 후 닫힘) · `downloads/kimsojang_v0194_award_card_hidden.png`(달성 0건 → 어워드 카드 숨김)
+
 ### v0.1.93 업데이트 (2026-12-29) — 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 (돌고래주유소 시범)
+
+> ※ `prev-month-50`(전월 판매량 50% 돌파)과 3.8초 자동 종료·배경 탭 닫기는 **v0.1.94에서 제거**되었습니다. 아래 v0.1.93 설명은 당시 이력입니다.
 
 - **사용자 의도**: "오늘 어제 보다 더 많이 팔았다 하면 푸시알림으로 축하합니다 ... 이번 달 최고 매출 달성 빠빵 하고 뭔가가 터진다 ... 앱에 들어가면 축하해 준다" → "**그래 돌고래 먼저 1번 해 보자**".
 - **판정(돌고래 전용 · `station === 'dolgorae'`)**: `data/live.json`의 `dolgorae.dailySalesHistory`(일일 판매량 L, 최신 마감일 기준)와 `dolgorae.monthlyPnL`(전월 `volume`)만으로 계산하고, 비교 자료가 없는 항목은 조용히 생략합니다(가짜·더미 수치 없음).

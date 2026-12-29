@@ -2981,7 +2981,7 @@ html.font-large .pa-info-line { font-size: 13.5px; }
 /* ==========================================================================
    v0.1.93: 🏆 판매 어워드 카드 · 🎉 축하(컨페티) 오버레이 — 돌고래주유소 전용
    - 현황 탭 #awardCard: 일상 달성(chip) + 빅 어워드(big · 트로피) 배지
-   - #awardCelebrate: 순수 Canvas 컨페티 + 김소장 말풍선 (라이트/다크 공통, 3.8초 자동 종료)
+   - #awardCelebrate: 순수 Canvas 컨페티 + 김소장 말풍선 (라이트/다크 공통, v0.1.94 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음)
    ========================================================================== */
 .award-card { border-color: rgba(245, 184, 0, .42); }
 .award-card .card-head { align-items: center; margin-bottom: 10px; }

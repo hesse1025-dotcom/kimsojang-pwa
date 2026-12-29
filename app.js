@@ -10,7 +10,14 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.93';
+  var APP_VERSION = 'v0.1.94';
+  /* v0.1.94: 🎉 축하 팝업 확인 버튼 고정 — 자동 종료 제거, 확인 버튼(·Esc)으로만 닫힘 (2026-12-29)
+     - 사용자 지시: "폭죽 터지는 거 좋은데 그냥 사라지니까 어리둥절 하고 사라진 거 같애 확인을 눌러야지 사라지는 걸로 바꿨으면 좋겠어"
+     - #awardCelebrate 자동 종료 타이머(3.8초 setTimeout → awardClose) 제거 · 오버레이 배경 탭 닫기도 제거 → 닫힘은 #awardCloseBtn(확인) 클릭 · Esc 키만.
+     - Canvas 컨페티 파티클은 각자 ttl(2.2~3.6초)이 끝나면 자연스럽게 사라지고, 파티클·예약 버스트가 모두 끝나면 requestAnimationFrame 루프를 스스로 멈춰 캔버스를 비운다(CPU 절약). 말풍선 카드는 확인 버튼을 누를 때까지 그대로 유지.
+     - 미리보기(preview:true)와 실제 자동 발동 모두 동일 동작. gonjiam.html · 곤지암 5탭·동작 무변경.
+     - 판매 어워드 규정 정정(사용자 피드백): "전월 판매량 50% 돌파는 시기에 따라 다르잖아. 50%를 언제 돌파하느냐에 따라 기분이 좋고 안 좋을 수 있는데" → prev-month-50 어워드 완전 제거 · prev-month-100(전월 판매량 100% 돌파)만 빅 어워드로 유지 — 문구는 제목 `지난달 기록 돌파!` · 아이콘 🏆 (보조 텍스트 `N월 누적 XXX,XXX L · N%` 유지). 현 실데이터(전월 100% 미만)는 어워드 0건 → 현황 #awardCard 숨김(미리보기는 기본 축하 문구로 정상 동작).
+     - 캐시: APP_VERSION = 'v0.1.94', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.94', styles.css?v=78 · app.js?v=107 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.93: 🏆 판매 어워드 · 🎉 축하(컨페티) 효과 — 돌고래주유소 전용 시범 (2026-12-29)
      - 사용자 의도: "오늘 어제 보다 더 많이 팔았다 하면 푸시알림으로 축하합니다 ... 이번 달 최고 매출 달성 빠빵 하고 뭔가가 터진다 ... 앱에 들어가면 축하해 준다" → "그래 돌고래 먼저 1번 해 보자"
      - 데이터: data/live.json dolgorae.dailySalesHistory(일일 판매량 L) + dolgorae.monthlyPnL(전월 판매량 volume)만으로 판정. 비교 자료가 없는 항목은 조용히 생략(가짜·더미 수치 없음).
@@ -2384,7 +2391,6 @@
   /* ------------------------------------------------------------------ */
   var AWARDS_ENABLED_KEY = 'ksj_awards_enabled_v1';
   var AWARDS_SEEN_KEY = 'ksj_awards_seen_v1';
-  var AWARD_CELEBRATE_MS = 3800;
   var AWARD_FX_COLORS = ['#006B3F', '#34D399', '#F5B800', '#FFD54A', '#EF4444', '#3B82F6', '#F472B6', '#FFFFFF'];
 
   function awardsEnabledRead() {
@@ -2559,8 +2565,9 @@
       });
     }
 
-    /* 6) 🎯 당월 누적 판매량 — 전월 전체 판매량(monthlyPnL.volume)의 50% / 100% 돌파.
-          월별 일별 자료가 없어 '전월 동기간 대비'는 계산할 수 없으므로 생략한다. */
+    /* 6) 🎯 당월 누적 판매량 — 전월 전체 판매량(monthlyPnL.volume)의 100% 돌파만.
+          월별 일별 자료가 없어 '전월 동기간 대비'는 계산할 수 없다.
+          v0.1.94: 전월 50% 돌파는 시기에 따라 기분이 갈릴 수 있다는 사용자 피드백으로 제거 — 100% 만 유지. */
     var monthEntries = list.filter(function (e) { return String(e.date).slice(0, 7) === curMonth; });
     var monthSum = monthEntries.reduce(function (s, e) { return s + salesEntryVal(e, 'total'); }, 0);
     out.monthSum = monthSum;
@@ -2576,18 +2583,10 @@
       var cumDetail = awardMonthNum(curMonth) + '월 누적 ' + fmt(monthSum) + ' L · ' + out.monthPct.toFixed(1) + '%';
       if (pct >= 100) {
         out.awards.push({
-          id: 'prev-month-100', tier: 'big', icon: '🎯',
-          label: awardMonthNum(prevKey) + '월 판매량 100% 돌파',
+          id: 'prev-month-100', tier: 'big', icon: '🏆',
+          label: '지난달 기록 돌파!',
           detail: cumDetail,
           key: curMonth + ':prev-month-100',
-          value: out.monthPct
-        });
-      } else if (pct >= 50) {
-        out.awards.push({
-          id: 'prev-month-50', tier: 'big', icon: '🎯',
-          label: awardMonthNum(prevKey) + '월 판매량 50% 돌파',
-          detail: cumDetail,
-          key: curMonth + ':prev-month-50',
           value: out.monthPct
         });
       }
@@ -2654,7 +2653,7 @@
   }
 
   /* ---------- 🎉 축하(컨페티) 오버레이 + Canvas 폭죽 (외부 라이브러리 없음) ---------- */
-  var awardFx = { raf: 0, closeTimer: 0, burstTimers: [], particles: [], ctx: null, w: 0, h: 0, dpr: 1, last: 0 };
+  var awardFx = { raf: 0, pendingBursts: 0, burstTimers: [], particles: [], ctx: null, w: 0, h: 0, dpr: 1, last: 0 };
 
   function awardCelebrationVisible() {
     var ov = $('awardCelebrate');
@@ -2730,12 +2729,20 @@
       ctx.restore();
     }
     fx.particles = keep;
-    fx.raf = requestAnimationFrame(awardFxTick);
+    if (keep.length || fx.pendingBursts > 0) {
+      fx.raf = requestAnimationFrame(awardFxTick);
+    } else {
+      /* v0.1.94: 폭죽 파티클이 모두 사라지면 루프를 멈춘다 — 말풍선·확인 버튼은 그대로 유지 */
+      fx.raf = 0;
+      fx.last = 0;
+      try { ctx.clearRect(0, 0, fx.w, fx.h); } catch (err) { /* ignore */ }
+    }
   }
   function awardFxStop() {
     if (awardFx.raf) { cancelAnimationFrame(awardFx.raf); awardFx.raf = 0; }
     awardFx.burstTimers.forEach(function (t) { clearTimeout(t); });
     awardFx.burstTimers = [];
+    awardFx.pendingBursts = 0;
     awardFx.particles = [];
     awardFx.last = 0;
     var ctx = awardFx.ctx;
@@ -2754,10 +2761,13 @@
     /* 빠빵! — 좌우 아래 모서리에서 위쪽 안쪽으로 두 발, 가운데 위쪽서 한 번 더 */
     awardFxBurst(w * 0.02, h * 0.97, -58, 70, Math.max(520, h * 1.05), 0.42);
     awardFxBurst(w * 0.98, h * 0.97, -122, 70, Math.max(520, h * 1.05), 0.42);
+    awardFx.pendingBursts += 2;
     awardFx.burstTimers.push(setTimeout(function () {
+      awardFx.pendingBursts = Math.max(0, awardFx.pendingBursts - 1);
       awardFxBurst(w * 0.5, h * 0.30, -90, 46, Math.max(360, h * 0.72), Math.PI);
     }, 220));
     awardFx.burstTimers.push(setTimeout(function () {
+      awardFx.pendingBursts = Math.max(0, awardFx.pendingBursts - 1);
       awardFxBurst(w * 0.18, h * 0.92, -72, 34, Math.max(420, h * 0.86), 0.4);
       awardFxBurst(w * 0.82, h * 0.92, -108, 34, Math.max(420, h * 0.86), 0.4);
     }, 520));
@@ -2775,7 +2785,6 @@
     }).join('');
   }
   function awardClose() {
-    if (awardFx.closeTimer) { clearTimeout(awardFx.closeTimer); awardFx.closeTimer = 0; }
     awardFxStop();
     var ov = $('awardCelebrate');
     if (ov) ov.hidden = true;
@@ -2793,9 +2802,7 @@
     var tag = $('awardPreviewTag');
     if (tag) tag.hidden = !opts.preview;
     ov.hidden = false;
-    awardFxStart();
-    if (awardFx.closeTimer) clearTimeout(awardFx.closeTimer);
-    awardFx.closeTimer = setTimeout(function () { awardFx.closeTimer = 0; awardClose(); }, AWARD_CELEBRATE_MS);
+    awardFxStart();   // v0.1.94: 폭죽만 자연 종료 · 오버레이는 확인 버튼(·Esc)을 누를 때까지 유지
     return true;
   }
 
@@ -2829,8 +2836,9 @@
     }
     var pv = $('awardsPreviewBtn');
     if (pv) pv.addEventListener('click', awardsPreview);
-    var ov = $('awardCelebrate');
-    if (ov) ov.addEventListener('click', function () { awardClose(); });
+    /* v0.1.94: 배경(오버레이 빈 공간) 클릭으로는 닫지 않는다 — 확인 버튼·Esc 로만 닫힘 */
+    var closeBtn = $('awardCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', function () { awardClose(); });
     document.addEventListener('keydown', function (e) {
       if ((e.key === 'Escape' || e.key === 'Esc') && awardCelebrationVisible()) awardClose();
     });
