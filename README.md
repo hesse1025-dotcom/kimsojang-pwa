@@ -110,6 +110,26 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.99 업데이트 (2026-12-29) — 🎉 어워드 축하 팝업 주인공 숫자 `hero` 대왕 강조 + 중복 문구 제거
+
+- **사용자 지시**: `"역대 최고 신기록 이거는 255 드럼이 중요한 건데 그게 좀 강조가 되야지"`(첨부 `IMG_6624`) · `"강조가 되는 숫자가 있다면 그걸 강조 해야지"` → 축하 팝업(`#awardCelebrate`)의 각 어워드 항목을 **label(위쪽 작은 제목) · hero(주인공 큰 숫자 32px) · sub(아래 보조 한 줄)** 3단 구조로 개편.
+- **6종 hero · sub**:
+
+| 어워드 | label | hero (32px · 굵은 900 · 골드/에메랄드) | sub |
+| --- | --- | --- | --- |
+| 👑 역대 최고 신기록 | 역대 최고 신기록 | **255.4 드럼** | `51,077 L` (`역대 최고!` 중복 삭제) |
+| 🏆 이달 최고 신기록 | 이달 최고 신기록 | **215.0 드럼** | `이전 최고 대비 +6.4%` |
+| 🏆 지난달 기록 돌파! | 지난달 기록 돌파! | **101.6%** | `12월 누적 ○○○ L` |
+| 🔥 N일 연속 돌파 | 3일 연속 돌파 | **3일 연속** | `지난주 같은 요일 대비 상승` |
+| 🎉 오늘 대박! | 오늘 대박! | **+23.5%** (에메랄드) | `평소 170.0드럼 대비` |
+| 🔥 마감 전 조기 돌파! | 마감 전 조기 돌파! | **185.2 드럼** | `12:40 기준 · 지난주 화요일(181.6드럼) 추월` |
+
+- **실제 판정 객체도 동일**: `salesAwardsEvaluate()`의 `monthly-high`(`curDrums + ' 드럼'` / `이전 최고 대비 +X.X%`) · `alltime-high`(`curDrums + ' 드럼'` / `fmt(curTotal) + ' L'`) · `prev-month-100`(`monthPct.toFixed(1) + '%'` / `N월 누적 XXX,XXX L`) · `streak`(`N일 연속` / `지난주 같은 요일 대비 상승`) · `daily-big-20`(`+X.X%` · `tone:'emerald'` / `평소 XXX.X드럼 대비`) 와 `intradayEarlyBeatEvaluate()`(`XX.X 드럼` / `HH:MM 기준 · 지난주 ○요일(XXX.X드럼) 추월`)가 모두 `hero` · `sub`를 채운다. `AWARD_PREVIEW_ITEMS` 6종도 같은 `hero` · `sub` 구조(중복 문구 제거)라 미리보기와 실제 발동 팝업이 완전히 같은 디자인. 현황 카드 배지용 `detail`은 그대로 유지(문자열 무변경).
+- **렌더 · 스타일**: `awardCheerItemsHtml()`이 `award-cheer-label` → `award-cheer-hero` → `award-cheer-sub` 순서로 출력(`tone: 'emerald'` → `.is-emerald` · hero 없는 칩 항목은 기존 `detail` 폴백). 팝업 말풍선은 `display:grid` + `.award-bubble-body display:contents` 로 아바타·이름 헤더 아래 **어워드 항목이 말풍선 전체 너비**를 쓰도록 폭 확보(`max-width:350px`). `.award-cheer-hero` — `font-size:32px` · `font-weight:900` · 라이트 `#8A5A00`(에메랄드 `#006B3F`) / 다크 `#fde047`(에메랄드 `#34d399`) + 은은한 글로우. `.award-cheer-label` 13px muted, `.award-cheer-sub` 12.5px muted.
+- **유지(v0.1.98까지 확정)**: `확인`·`Esc` 닫힘, 컨페티 자연 소멸, 헤드라인 `사장님, 축하해요!`, 08:00~20:59 KST 낮/밤 게이트, 6종 미리보기 순차 큐·`ksj_awards_seen_v1` 미오염, `gonjiam.html` 무수정(버전·캐시버스터 3줄만), `⛽ 금일 판매량` 초록 진행 바 유지·목표 % 박스 숨김, `🌍 국제유가` 총점·세부 점수·시범 표시·안내문 숨김.
+- **테스트**: 신규 `work/kimsojang-pwa-v0199-tests/test_award_hero_emphasis.py` 234/234 PASS. 갱신 v0198(99/99) + 기존 v0181(47)·v0183(78)·v0184(77)·v0185(96)·v0186(100)·v0187(123)·v0188(70)·v0189(79)·v0192(97)·v0193(253)·v0194(102)·v0195(150)·v0196(203)·v0197(119) 전부 PASS — 합계 1,927건 PASS (0 FAIL).
+- **변경 파일**: `app.js`(v0.1.99 · 판정 객체 `hero`·`sub` · `awardCheerItemsHtml` 3단 렌더 · `AWARD_PREVIEW_ITEMS` hero/sub) · `styles.css`(팝업 말풍선 grid · `.award-cheer-label`·`.award-cheer-hero`·`.award-cheer-sub` · 다크 보정 · `?v=83`) · `index.html`(v0.1.99 · `styles.css?v=83` · `app.js?v=112`) · `sw.js`(`CACHE_NAME='kimsojang-pwa-v0.1.99'` · APP_SHELL `?v=83` · `?v=112` · 캐시 이력) · `gonjiam.html`(버전·캐시버스터 3줄만) · `README.md`. `data/live.json` · Worker · `scheduled-actions/` 무수정.
+
 ### v0.1.98 업데이트 (2026-12-29) — 🌍 국제유가 · 가격 신호 `총점 0점` 뱃지 제거 + ⛽ 금일 판매량 초록 진행 바 복원
 
 - **사용자 지시**: `"국제 육가에서 총 점 영 점 도 삭제해버려"`(음성인식 `국제 육가` = 국제유가) → `🌍 국제유가 · 가격 신호` 카드에서 `총점 0점` 뱃지가 포함된 점수 행 전체 제거. 같은 v0.1.98 추가 지시: `"그리고 금일 판매량에서 밑에 그래프 에너지 채워 주는 거는 없으니까 좀 심심하네"` → `⛽ 금일 판매량` 카드의 우측 목표 % 박스(`#intradayAvg`)는 숨김 유지, 그 아래 초록 진행 바(`#intradayBar`)만 다시 표시.

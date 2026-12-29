@@ -10,7 +10,14 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.98';
+  var APP_VERSION = 'v0.1.99';
+  /* v0.1.99: 🎉 어워드 축하 팝업 — 주인공 숫자 `hero` 대왕 강조 + 중복 문구 제거 (2026-12-29 · 사용자 지시 `"역대 최고 신기록 이거는 255 드럼이 중요한 건데 그게 좀 강조가 되야지"` · `"강조가 되는 숫자가 있다면 그걸 강조 해야지"`)
+     - 각 어워드 항목을 label(위쪽 작은 제목) · hero(중앙 큰 주인공 숫자 32px · 골드/에메랄드) · sub(아래 보조 한 줄) 3단 구조로 개편.
+     - 6종: 👑 역대 최고(`255.4 드럼` / 리터 환산 `L` · `역대 최고!` 중복 삭제) · 🏆 이달 최고(`215.0 드럼` / `이전 최고 대비 +6.4%`) · 🏆 지난달 기록 돌파!(`101.6%` / `12월 누적 ○○○ L`) · 🔥 N일 연속 돌파(`N일 연속` / `지난주 같은 요일 대비 상승`) · 🎉 오늘 대박!(`+23.5%` / `평소 170.0드럼 대비` · 에메랄드) · 🔥 마감 전 조기 돌파!(`185.2 드럼` / `12:40 기준 · 지난주 화요일(181.6드럼) 추월`).
+     - AWARD_PREVIEW_ITEMS(미리보기 6종 큐)와 실제 salesAwardsEvaluate() / intradayEarlyBeatEvaluate() 판정 객체 모두 같은 hero · sub 를 채운다(현황 카드용 detail 은 그대로 유지).
+     - awardCheerItemsHtml: label → hero → sub 순서로 렌더 · hero 없으면 기존 detail 로 폴백 · `tone: 'emerald'` 는 `.is-emerald`.
+     - v0.1.98까지 확정한 동작 유지(확인·Esc 닫힘 · 컨페티 자연 소멸 · 헤드라인 `사장님, 축하해요!` · 낮/밤 게이트 · gonjiam.html 무수정 · 금일 판매량 초록 바 · 국제유가 총점 숨김).
+     - 캐시: APP_VERSION = 'v0.1.99', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.99', styles.css?v=83 · app.js?v=112 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.98: 🧹 돌고래주유소(index.html) `🌍 국제유가 · 가격 신호` 카드 — `총점 0점` 뱃지가 포함된 점수 행(`.ms-score-row`) 전체를 hidden 처리 (2026-12-29 · 사용자 지시 `"국제 유가에서 총점 영 점도 삭제해버려"`).
      - 남는 구성: 헤더(`🌍 국제유가 · 가격 신호` + `─ 보합 · 유지`) + 4칸 시세(WTI · 브렌트 · 두바이 · 원/달러) + 핵심 요약 3줄.
      - `#msScoreRow`(index.html 신규 id) hidden + `#msScore` hidden·빈 문자열 · 과거 캐시 HTML(id 없는 경우)는 `#msScore` 부모 행 폴백 · `!isGonjiamStation()` 전용 · 곤지암 무수정 · 뒷단 점수 계산(live.json)은 그대로.
@@ -2592,6 +2599,9 @@
           out.awards.push({
             id: 'daily-big-20', tier: 'big', icon: '🎉',
             label: '오늘 대박!',
+            hero: '+' + usualPct.toFixed(1) + '%',
+            sub: '평소 ' + fmt1(toDrums(usual.avg)) + '드럼 대비',
+            tone: 'emerald',
             detail: usualDetail,
             key: curDate + ':daily-big-20',
             value: usualPct
@@ -2619,6 +2629,8 @@
       out.awards.push({
         id: 'monthly-high', tier: 'big', icon: '🏆',
         label: '이달 최고 신기록',
+        hero: curDrums + ' 드럼',
+        sub: '이전 최고 대비 +' + monthHighGain.toFixed(1) + '%',
         detail: curDp.md + ' ' + curDrums + ' 드럼',
         key: curDate + ':monthly-high',
         value: curTotal
@@ -2631,6 +2643,8 @@
       out.awards.push({
         id: 'alltime-high', tier: 'big', icon: '👑',
         label: '역대 최고 신기록',
+        hero: curDrums + ' 드럼',
+        sub: fmt(curTotal) + ' L',
         detail: curDp.md + ' ' + curDrums + ' 드럼',
         key: curDate + ':alltime-high',
         value: curTotal
@@ -2648,6 +2662,8 @@
       out.awards.push({
         id: streak >= 5 ? 'streak-5' : 'streak-3', tier: 'big', icon: '🔥',
         label: streak + '일 연속 돌파',
+        hero: streak + '일 연속',
+        sub: '지난주 같은 요일 대비 상승',
         detail: startDp.md + '~' + curDp.md,
         key: markDate + ':streak-' + step,
         value: streak
@@ -2674,6 +2690,8 @@
         out.awards.push({
           id: 'prev-month-100', tier: 'big', icon: '🏆',
           label: '지난달 기록 돌파!',
+          hero: out.monthPct.toFixed(1) + '%',
+          sub: awardMonthNum(curMonth) + '월 누적 ' + fmt(monthSum) + ' L',
           detail: cumDetail,
           key: curMonth + ':prev-month-100',
           value: out.monthPct
@@ -2769,10 +2787,13 @@
     if (!(total > cmpTotal)) return null;
     var cmpDp = salesDateParts(cmpDate);
     var cmpLabel = (cmpSrc === 'lastweek') ? ('지난주 ' + cmpDp.wd + '요일') : '어제 마감';
+    var ebTime = awardAsOfTimeLabel(data.asOf, nowMs);
     return {
       id: 'intraday-early-beat', tier: 'big', icon: '🔥',
       label: '마감 전 조기 돌파!',
-      detail: awardAsOfTimeLabel(data.asOf, nowMs) + ' 기준 ' + fmt1(toDrums(total)) + '드럼 · ' +
+      hero: fmt1(toDrums(total)) + ' 드럼',
+      sub: ebTime + ' 기준 · ' + cmpLabel + '(' + fmt1(toDrums(cmpTotal)) + '드럼) 추월',
+      detail: ebTime + ' 기준 ' + fmt1(toDrums(total)) + '드럼 · ' +
         cmpLabel + '(' + fmt1(toDrums(cmpTotal)) + '드럼) 추월!',
       key: closeKey + ':intraday-early-beat',
       value: total - cmpTotal,
@@ -2995,11 +3016,15 @@
   }
   function awardCheerItemsHtml(awards) {
     return (awards || []).map(function (a) {
-      return '<div class="award-cheer-item">' +
+      var hero = (a.hero != null && a.hero !== '') ? String(a.hero) : '';
+      var sub = (a.sub != null && a.sub !== '') ? String(a.sub) : (a.detail ? String(a.detail) : '');
+      var cls = 'award-cheer-item' + (hero ? ' has-hero' : '') + (a.tone ? ' is-' + esc(a.tone) : '');
+      return '<div class="' + cls + '">' +
         '<span class="award-cheer-icon" aria-hidden="true">' + esc(a.icon || '🏆') + '</span>' +
         '<span class="award-cheer-text">' +
-          '<strong>' + esc(a.label) + '</strong>' +
-          (a.detail ? '<em>' + esc(a.detail) + '</em>' : '') +
+          '<strong class="award-cheer-label">' + esc(a.label) + '</strong>' +
+          (hero ? '<span class="award-cheer-hero">' + esc(hero) + '</span>' : '') +
+          (sub ? '<em class="award-cheer-sub">' + esc(sub) + '</em>' : '') +
         '</span>' +
       '</div>';
     }).join('');
@@ -3043,12 +3068,12 @@
   /* v0.1.96: 🎉 축하 효과 미리보기 — 빅 어워드 6종을 확인 버튼으로 하나씩 순차 표시.
      preview: true → ksj_awards_seen_v1 절대 건드리지 않음 · Esc 로 즉시 종료. */
   var AWARD_PREVIEW_ITEMS = [
-    { icon: '👑', label: '역대 최고 신기록', detail: '255.4드럼 (51,077 L) · 역대 최고!' },
-    { icon: '🏆', label: '이달 최고 신기록', detail: '215.0드럼 (43,000 L) · 이전 최고 대비 +6.4%' },
-    { icon: '🏆', label: '지난달 기록 돌파!', detail: '12월 누적 ○○○ L · 101.6%' },
-    { icon: '🔥', label: '3일 연속 돌파', detail: '지난주 같은 요일보다 3일 연속 상승' },
-    { icon: '🎉', label: '오늘 대박!', detail: '평소 170.0드럼 대비 +23.5%' },
-    { icon: '🔥', label: '마감 전 조기 돌파!', detail: '12:40 기준 185.2드럼 · 지난주 화요일(181.6드럼) 추월!' }
+    { icon: '👑', label: '역대 최고 신기록', hero: '255.4 드럼', sub: '51,077 L' },
+    { icon: '🏆', label: '이달 최고 신기록', hero: '215.0 드럼', sub: '이전 최고 대비 +6.4%' },
+    { icon: '🏆', label: '지난달 기록 돌파!', hero: '101.6%', sub: '12월 누적 ○○○ L' },
+    { icon: '🔥', label: '3일 연속 돌파', hero: '3일 연속', sub: '지난주 같은 요일 대비 상승' },
+    { icon: '🎉', label: '오늘 대박!', hero: '+23.5%', sub: '평소 170.0드럼 대비', tone: 'emerald' },
+    { icon: '🔥', label: '마감 전 조기 돌파!', hero: '185.2 드럼', sub: '12:40 기준 · 지난주 화요일(181.6드럼) 추월' }
   ];
   var awardPreview = { active: false, idx: 0 };
   function awardPreviewStop() { awardPreview.active = false; awardPreview.idx = 0; }
