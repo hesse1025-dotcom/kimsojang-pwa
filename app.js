@@ -10,7 +10,14 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.103';
+  var APP_VERSION = 'v0.1.104';
+  /* v0.1.104: 👑🏆 판매 어워드 — 역대 최고·이달 최고 신기록 중복 표시 제거 (2026-12-30 · 사용자 지시 `"두 개가 중복 되니까 좀 조금 어색하긴 해"` · IMG_6632 곤지암 `판매 어워드` 카드에서 `이달 최고 신기록 66.5 드럼` + `역대 최고 신기록 66.5 드럼` 동시 표시 지적)
+     - salesAwardsEvaluate(): 같은 마감일에 `alltime-high`(👑 역대 최고 신기록)가 달성된 날에는 `monthly-high`(🏆 이달 최고 신기록)를 추가하지 않음 — 상위 기록인 👑 역대 최고 1개만 표시(현황 카드·폭죽 팝업 둘 다).
+     - `alltime-high` 가 아닌 보통의 `monthly-high` 달성(8일째 이후 · 직전 당월 최고 대비 +5% 이상 · 역대 최고 미달)은 그대로 정상 표시.
+     - 다른 어워드(prev-month-100 · streak · daily-big-20 · daily-good-10 · weekday-beat · day-up · 조기 돌파 · 마진 배지) 판정·문구 무수정.
+     - 같은 v0.1.104 — 과거 입고 내역 주문량·탱크 번호 보강 (사용자 지시 `"내가 표시한 것처럼 저렇게 정보가 들어가야 되는데 밑에는 하나도 정보가 왜 안 들어간 거야?"` · IMG_6633): notes.md · e-Biz · 하이레벨 검증 기록으로 100% 확인된 data/live.json 보강 — 돌고래 12/27(21434896) `(주문 28,000L)` + `T1` · 12/25(21434899·21434900) 경유·휘발유 각 28,000L 주문 · 경유 T1·T6 / 휘발유 T2·T5 · 12/24(21431954·21431955) 경유·휘발유 각 28,000L 주문 · 경유 T1·T4 / 휘발유 T2·T5 · 곤지암 12/26(21434507·21434509) 경유 24,000L · 등유 4,000L 주문 · 경유 T2·T3 / 등유 T7 (`tanks` + `tanksByFuel`).
+     - cleanInboundDesc 복합 표기 지원: `inboundOrderQtyText`(단일 `28,000L 주문` · 같은 값 2개 `각 28,000L 주문` · 다른 값 2개 `경유 24,000·등유 4,000L 주문`) · `inboundTankGroups`/`inboundTankText`(`tanksByFuel` 묶음 → `T1·T6 · T2·T5 분할` / `T2·T3 · T7` · 모든 묶음이 2탱크 이상일 때만 끝에 ` 분할`). 멱등(정리된 문구를 다시 넣어도 동일) · 단순 1유종 형식 무변경 · order 정규화에 `tanksByFuel` 보존.
+     - 캐시: APP_VERSION = 'v0.1.104', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.104', styles.css?v=88(내용 무수정) · app.js?v=117 (index.html · gonjiam.html · sw.js APP_SHELL). Worker 무수정. */
   /* v0.1.103: 🧹 주문·입금 탭 입고완료 내역 부제 정리 + 탱크 배분 표시 (2026-12-30 · 사용자 지시 `"이것도 필요 없는 정보야"` → `"심지어 위 위에 실출혈량이 있잖아 성남 이만 8000 주문 이렇게만 있으면 됐겠다 밑에 작은 글씨는"` → `"분할 입고 된 거만 아니면은 몇 번 탱크에 들어간 거를 얼마 들어 갔다는 거를 조금만 글씨로 알려 주는 것도 좋을 거 같은 데"` → 정정 `"그거는 정확히 알 수는 없지 정확한 수치는 몇 번째 그 얼마 들어갔다"`)
      - 입고완료 항목 부제에서 실출하량 중복(`실출하량 28,280L`) · 탱크 반영 로그(`06:03~07:03 T2 반영 완료 (21434897)` · `14:03 탱크 반영 완료` · `탱크 반영 완료`) · 주문번호 꼬리 제거.
      - 최종 표시: `성남 · 28,000L 주문 · T2`(단일 탱크) · `성남 · 28,000L 주문 · T1·T6 분할`(분할 입고 — 탱크별 리터는 입고 중 주유로 정확히 알 수 없어 숫자 없이 탱크 번호+`분할`만) · 탱크 정보 없으면 `성남 · 28,000L 주문` / 주문량도 없으면 `성남`. 온산·인천 등 다른 출하지도 동일.
@@ -1292,7 +1299,8 @@
           status: o.status != null ? String(o.status) : '',
           cls: o.cls || 'tag-neutral',
           tanks: o.tanks,
-          note: o.note
+          note: o.note,
+          tanksByFuel: o.tanksByFuel
         };
       });
       applied = true;
@@ -1480,7 +1488,8 @@
           status: o.status != null ? String(o.status) : '',
           cls: o.cls || 'tag-neutral',
           tanks: o.tanks,
-          note: o.note
+          note: o.note,
+          tanksByFuel: o.tanksByFuel
         };
       });
       applied = true;
@@ -2670,12 +2679,16 @@
 
     /* 4) 🏆 이달 최고 신기록 (v0.1.95 최종 기준)
           - 초반 유예: 매달 1~7일(day <= 7)은 아예 판정하지 않음(8일째부터)
-          - 쿨다운: 직전 당월 최고치 대비 +5% 이상 높을 때만 발동(살짝 넘은 날은 조용히 기록만 넘김) */
+          - 쿨다운: 직전 당월 최고치 대비 +5% 이상 높을 때만 발동(살짝 넘은 날은 조용히 기록만 넘김)
+          - v0.1.104: 같은 마감일에 👑 역대 최고 신기록(alltime-high)이 달성되면 상위 기록인
+            역대 최고 1개만 표시하고 이달 최고는 넣지 않는다(중복 표시 제거). */
+    var allPriorMax = list.slice(0, lastIdx).reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
+    var isAllTimeHigh = list.length >= 2 && curTotal > allPriorMax;
     var monthPrior = list.slice(0, lastIdx).filter(function (e) { return String(e.date).slice(0, 7) === curMonth; });
     var monthPriorMax = monthPrior.reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
     var curDayNum = Number(curDate.slice(8, 10));
     var monthHighGain = (monthPriorMax > 0) ? (curTotal - monthPriorMax) / monthPriorMax * 100 : -1;
-    if (curDayNum >= 8 && monthPrior.length && monthHighGain >= 5 - 1e-9) {
+    if (!isAllTimeHigh && curDayNum >= 8 && monthPrior.length && monthHighGain >= 5 - 1e-9) {
       out.awards.push({
         id: 'monthly-high', tier: 'big', icon: '🏆',
         label: '이달 최고 신기록',
@@ -2688,8 +2701,7 @@
     }
 
     /* 5) 👑 역대 최고 신기록 — 보유 기록 전체(2일 이상) 중 최고 (날짜 무관 · 즉시 발동) */
-    var allPriorMax = list.slice(0, lastIdx).reduce(function (m, e) { return Math.max(m, salesEntryVal(e, 'total')); }, -1);
-    if (list.length >= 2 && curTotal > allPriorMax) {
+    if (isAllTimeHigh) {
       out.awards.push({
         id: 'alltime-high', tier: 'big', icon: '👑',
         label: '역대 최고 신기록',
@@ -3257,7 +3269,12 @@
          '성남 · 실출하량 28,288L (주문 28,000L) · 08:09~09:09 T5·T6 반영 완료' → '성남 · 28,000L 주문 · T5·T6 분할'
          '인천 06:30 적재 · 실출하량 · 08:09~09:09 탱크 반영 완료' → '인천'
      탱크별 리터 수는 입고 중 주유로 정확히 알 수 없어 표시하지 않는다(탱크 번호만 · 2개 이상은 `분할`).
-     입고완료가 아닌 다른 상태(보류·입금대기·취소됨·배차대기·출하완료 등)는 손대지 않는다. */
+     입고완료가 아닌 다른 상태(보류·입금대기·취소됨·배차대기·출하완료 등)는 손대지 않는다.
+     v0.1.104: 유종이 2개 이상 섞인 입고의 복합 표기 지원 —
+       `성남 · 실출하량 28,190L (경유 주문 28,000L) + 28,227L (휘발유 주문 28,000L) · …` + tanksByFuel →
+       `성남 · 각 28,000L 주문 · T1·T6 · T2·T5 분할`
+       `인천 06:30 적재 · 실출하량 24,185L (경유 주문 24,000L) + 4,000L (등유 주문 4,000L) · …` + tanksByFuel →
+       `인천 · 경유 24,000·등유 4,000L 주문 · T2·T3 · T7` */
   function inboundTankIds(order, desc) {
     var ids = [];
     function addText(v) {
@@ -3269,6 +3286,10 @@
     function addVal(v) {
       if (v == null || v === '') return;
       if (typeof v === 'object') {
+        if (Object.prototype.toString.call(v.tanks) === '[object Array]') {
+          for (var k = 0; k < v.tanks.length; k++) addVal(v.tanks[k]);
+          return;
+        }
         addText(v.id != null ? v.id : (v.tank != null ? v.tank : (v.name != null ? v.name : v.label)));
       } else {
         addText(v);
@@ -3285,11 +3306,115 @@
     if (!ids.length) addText(desc);
     return ids;
   }
+  /* v0.1.104: 유종별 탱크 배분 묶음 — order.tanksByFuel([{fuel, tanks:[...]}]) 또는
+     order.tanks 안의 {fuel, tanks:[...]} 객체 배열. 없으면 탱크/note 정보를 단일 묶음으로,
+     그것도 없으면 desc 의 ` · ` 구간 중 T번호가 있는 구간을 묶음으로 본다
+     (이미 정리된 `T1·T6 · T2·T5 분할` 도 두 번째 적용에서 같은 묶음을 유지). */
+  function inboundTankGroups(order, desc) {
+    function normGroup(g) {
+      if (!g || typeof g !== 'object') return null;
+      var raw = g.tanks != null ? g.tanks : g.ids;
+      if (raw == null) return null;
+      var ids = [];
+      var arr = Object.prototype.toString.call(raw) === '[object Array]' ? raw : [raw];
+      for (var i = 0; i < arr.length; i++) {
+        var v = arr[i];
+        var txt = (v && typeof v === 'object') ? (v.id != null ? v.id : (v.tank != null ? v.tank : v.label)) : v;
+        var m = String(txt == null ? '' : txt).match(/T\d+/g);
+        if (m) { for (var j = 0; j < m.length; j++) { if (ids.indexOf(m[j]) === -1) ids.push(m[j]); } }
+      }
+      if (!ids.length) return null;
+      return { fuel: g.fuel != null ? String(g.fuel) : '', ids: ids };
+    }
+    var out = [];
+    if (order) {
+      var src = null;
+      if (Object.prototype.toString.call(order.tanksByFuel) === '[object Array]') {
+        src = order.tanksByFuel;
+      } else if (Object.prototype.toString.call(order.tanks) === '[object Array]') {
+        var grouped = false;
+        for (var k = 0; k < order.tanks.length; k++) {
+          var t = order.tanks[k];
+          if (t && typeof t === 'object' && t.fuel != null && (t.tanks != null || t.ids != null)) { grouped = true; break; }
+        }
+        if (grouped) src = order.tanks;
+      }
+      if (src) {
+        for (var i = 0; i < src.length; i++) {
+          var g = normGroup(src[i]);
+          if (g) out.push(g);
+        }
+      }
+      if (out.length) return out;
+      /* 구조화된 묶음이 없으면 order.tanks · order.note 의 T번호를 단일 묶음으로 */
+      var own = inboundTankIds(order, '');
+      if (own.length) return [{ fuel: '', ids: own }];
+    }
+    if (desc != null) {
+      var segs = String(desc).split(/\s+·\s+/);
+      var descGroups = [];
+      for (var s = 0; s < segs.length; s++) {
+        var mm = segs[s].match(/T\d+/g);
+        if (mm && mm.length) {
+          var u = [];
+          for (var q = 0; q < mm.length; q++) { if (u.indexOf(mm[q]) === -1) u.push(mm[q]); }
+          descGroups.push({ fuel: '', ids: u });
+        }
+      }
+      if (descGroups.length) return descGroups;
+    }
+    return null;
+  }
   function inboundTankText(order, desc) {
+    var groups = inboundTankGroups(order, desc);
+    if (groups) {
+      var allSplit = true;
+      var texts = groups.map(function (g) {
+        if (g.ids.length < 2) allSplit = false;
+        return g.ids.join('·');
+      });
+      /* 묶음이 2개 이상이면 각 묶음을 ` · ` 로 잇는다. 모든 묶음이 2탱크 이상 분할일 때만 끝에 ` 분할`.
+         예) 경유 T1·T6 + 휘발유 T2·T5 → `T1·T6 · T2·T5 분할` · 경유 T2·T3 + 등유 T7 → `T2·T3 · T7` */
+      return texts.join(' · ') + (allSplit ? ' 분할' : '');
+    }
     var ids = inboundTankIds(order, desc);
     if (!ids.length) return '';
     if (ids.length === 1) return ids[0];
     return ids.join('·') + ' 분할';
+  }
+  /* v0.1.104: 주문량 문구 — desc 의 `주문 N L` 을 모두 찾아 한 줄로 만든다.
+     - 1개: `28,000L 주문`
+     - 2개 이상 같은 값: `각 28,000L 주문`
+     - 2개 이상 다른 값(유종 표기 있음): `경유 24,000·등유 4,000L 주문`
+     이미 정리된 문구(`각 28,000L 주문` · `경유 24,000·등유 4,000L 주문`)는 그대로 유지(멱등). */
+  function inboundOrderQtyText(desc) {
+    var s = desc == null ? '' : String(desc);
+    var mEq = s.match(/각\s*[0-9][0-9,]*L\s*주문/);
+    if (mEq) return mEq[0];
+    var mMix = s.match(/(?:[가-힣A-Za-z]+\s*[0-9][0-9,]*)(?:·[가-힣A-Za-z]+\s*[0-9][0-9,]*)+L\s*주문/);
+    if (mMix) return mMix[0];
+    var re = /(?:([가-힣A-Za-z]+)\s+)?주문\s*([0-9][0-9,]*)\s*L/g, m;
+    var list = [];
+    while ((m = re.exec(s)) !== null) {
+      list.push({ fuel: m[1] || '', qty: m[2] });
+    }
+    if (!list.length) {
+      var m2 = s.match(/([0-9][0-9,]*)\s*L\s*주문/);
+      if (m2) list.push({ fuel: '', qty: m2[1] });
+    }
+    if (!list.length) return '';
+    if (list.length === 1) return list[0].qty + 'L 주문';
+    var firstNorm = list[0].qty.replace(/,/g, '');
+    var allSame = true, allLabeled = true;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].qty.replace(/,/g, '') !== firstNorm) allSame = false;
+      if (!list[i].fuel) allLabeled = false;
+    }
+    if (allSame) return '각 ' + list[0].qty + 'L 주문';
+    if (allLabeled) {
+      return list.map(function (e) { return e.fuel + ' ' + e.qty; }).join('·') + 'L 주문';
+    }
+    return list[0].qty + 'L 주문';
   }
 
   function cleanInboundDesc(desc, status, order) {
@@ -3297,14 +3422,14 @@
     if (!s) return '';
     var st = status == null ? '' : String(status);
     if (st.indexOf('입고완료') === -1) return s;
-    /* 주문량: '(주문 28,000L)' 또는 '주문 28,000L' 에서 숫자만 뽑는다 */
-    var orderM = s.match(/주문\s*([0-9][0-9,]*)\s*L/) || s.match(/([0-9][0-9,]*)\s*L\s*주문/);
+    /* 주문량: desc 의 `주문 N L` (유종이 여러 개면 `각 28,000L 주문` · `경유 24,000·등유 4,000L 주문`) */
+    var orderQty = inboundOrderQtyText(s);
     /* 출하지: 첫 ' · ' 구간에서 뒤에 붙은 시각·적재 문구를 떼고 이름만 (예: '인천 06:30 적재' → '인천') */
     var first = s.split(/\s+·\s+/)[0].replace(/\s*\d{1,2}:\d{2}.*$/, '').trim();
     if (/실출하량|반영|탱크/.test(first)) first = '';
     var parts = [];
     if (first) parts.push(first);
-    if (orderM) parts.push(orderM[1] + 'L 주문');
+    if (orderQty) parts.push(orderQty);
     var tankText = inboundTankText(order, s);
     if (tankText) parts.push(tankText);
     if (parts.length) return parts.join(' · ');

@@ -26,6 +26,7 @@
    캐시 v0.1.90 (2026-12-29 돌고래주유소 실시간 CCTV 전용 탭 — 대표님 화면 하단 4번째 탭 `업무지시` → `CCTV` 교체(현황|주문·입금|손익·지출|CCTV|설정) · 탭을 누를 때만 iframe 생성 · 다른 탭으로 옮기면 제거 · 설정 탭 `📹 CCTV 주소 설정`(localStorage ksj_cctv_url_dolgorae · 기본값 trycloudflare 주소) · gonjiam.html 은 `업무지시` 탭 그대로 · styles.css?v=74 · app.js?v=103)
    캐시 v0.1.91 (2026-12-29 CCTV 자동 주소 연동 — Worker v20 GET /api/cctv/url?station=dolgorae 를 CCTV 탭 활성화 · 새로고침 · 설정 탭 진입 시 비동기 조회(fetch cache:'no-store') · 우선순위: 직접 입력(ksj_cctv_url_dolgorae) > 자동 연동(streamUrl) > 기본값 trycloudflare 폴백 · 설정 카드 `자동 연동` 버튼으로 수동 저장 지우고 즉시 복귀 · 모드 뱃지(자동 연동 중/직접 입력) · 현재 적용 주소 표시 · gonjiam.html 미노출 · styles.css?v=75 · app.js?v=104)
    캐시 v0.1.92 (2026-12-29 돌고래주유소 CCTV 탭·설정 카드·JS/CSS 일괄 제거 → 하단 4탭 현황 | 주문·입금 | 손익·지출 | 설정 · #tab-cctv/#cctvSettingsCard/.cctv-* 삭제 · /api/cctv/url 호출 0건 · gonjiam.html 5탭(업무지시 포함) 그대로 · styles.css?v=76 · app.js?v=105)
+   캐시 v0.1.104 (2026-12-30 판매 어워드 역대 최고·이달 최고 신기록 중복 제거 — 같은 마감일에 👑 역대 최고 신기록(alltime-high)이 달성되면 상위 기록 1개만 표시하고 🏆 이달 최고 신기록(monthly-high)은 추가하지 않음 · salesAwardsEvaluate() 판정만 수정 · 보통의 monthly-high·다른 어워드 그대로 · 같은 v0.1.104 과거 입고 내역 보강: data/live.json 돌고래 12/27(주문 28,000L·T1) · 12/25(각 28,000L 주문 · T1·T6 / T2·T5) · 12/24(각 28,000L 주문 · T1·T4 / T2·T5) · 곤지암 12/26(경유 24,000·등유 4,000L 주문 · T2·T3 / T7) + tanksByFuel · cleanInboundDesc 복합 표기(`각 28,000L 주문` · `T1·T6 · T2·T5 분할`) · styles.css?v=88(내용 무수정) · app.js?v=117)
    캐시 v0.1.103 (2026-12-30 주문·입금 탭 최근 주문 · 입고 대조 정리 — 입고완료 부제 실출하량 중복·탱크 반영 로그(HH:MM~HH:MM T2 반영 완료 (주문번호))·괄호 주문번호 제거 + 탱크 배분 표시 `성남 · 28,000L 주문 · T2` / 분할 `T1·T6 분할`(탱크별 리터 숫자 없음) · cleanInboundDesc() 표시 전용(data/live.json 원본 보존) · 취소됨 숨김 · 최근 7일(KST) 기본 노출 + 7일 초과 `더 보기 (N건)`/`접기` 버튼(#recentOrdersMoreBtn) · 곤지암도 v0.1.97/98 미니멀 UI 동일 적용(국제유가 부제·총점행·5축·목표재고·안내문 hidden · 금일 판매량 목표% 박스 hidden+바 표시 · 일일 판매량 추이 라벨 날짜만+기간 줄 제거 · gonjiam.html #msScoreRow id 추가) · styles.css?v=87(.list-more-btn) · app.js?v=116)
    캐시 v0.1.102 (2026-12-29 축하 효과 미리보기 버튼 제거 — index.html · gonjiam.html 설정 탭 #awardsSettingCard 에서 #awardsPreviewBtn 삭제 · #awardPreviewTag 삭제 · app.js 미리보기 코드(AWARD_PREVIEW_ITEMS 등) 제거 · 판매 축하 토글·실제 발동·dedupe·?mode=ops 가드는 그대로 · styles.css?v=86 · app.js?v=115)
    캐시 v0.1.101 (2026-12-29 판매 어워드·폭죽 축하 팝업·낮 시간 배지 양 지점 정식 오픈 — 돌고래 + 곤지암 · gonjiam.html 에 #awardCard·#awardsSettingCard·#awardCelebrate 추가 · ksj_awards_seen_v1 지점별 prefix key(dolgorae:/gonjiam:) · 💰 오늘 마진 좋아요! 배지는 liveMarginAllowed() 일 때만 · 곤지암 5탭·큰 글씨 유지 · styles.css?v=85 · app.js?v=114)
@@ -39,7 +40,7 @@
    캐시 v0.1.93 (2026-12-29 돌고래주유소 판매 어워드·축하 효과 — 일일 판매량 기반 어워드(현황 #awardCard) · Canvas 컨페티 + 김소장 말풍선(#awardCelebrate) · localStorage ksj_awards_seen_v1 1회 발동 · 설정 ON/OFF(#awardsToggle·ksj_awards_enabled_v1) + 미리보기(#awardsPreviewBtn) · gonjiam.html 5탭 그대로 · styles.css?v=77 · app.js?v=106) */
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.103';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.104';
 var APP_SHELL = [
   './',
   './index.html',
@@ -47,8 +48,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=87',
-  './app.js?v=116',
+  './styles.css?v=88',
+  './app.js?v=117',
   './manifest.json',
   './icons/header-avatar.png?v=2',
   './icons/apple-touch-icon.png?v=6',
