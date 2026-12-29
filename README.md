@@ -128,6 +128,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **공개 파일 정리**: `data/pnl_history_2026.json` **삭제** · `data/live.json` 에서 `dolgorae`/`gonjiam` 의 `monthlyPnL`·`liveMargin`·`priceAdvice.purchaseCost` 제거(30,015 → 22,495 B) · `app.js` `defaultDolgorae()` 의 11월 손익·12월 예정지출·고정지출·여신 기본값 하드코딩 제거 · README 손익 금액 문장 일반화 · `manual.html` 보안 설명 현실화.
 - **캐시**: `APP_VERSION = 'v0.1.106'`, `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.106'`, `styles.css?v=90`, `app.js?v=119` (index.html · gonjiam.html · sw.js APP_SHELL) · `sw.js` 의 `pnl_history_2026.json` network-only 규칙 제거. Worker **v21**.
 - **기존 기능·UI·어워드·v0.1.105 캐릭터(돌고래만 새 캐릭터, 곤지암 기존 유지)** 그대로. `price_learn.py` 는 `liveMargin` 을 Worker `pnl:live` 로 업로드(`KIMSOJANG_ADMIN_SECRET`), `price_optimizer.py` 는 `priceAdvice` 에 사입가를 더 이상 쓰지 않습니다.
+- **검증 (2026-12-30 08:30 KST · Pages 배포 후 실측)**: 신규 `work/kimsojang-pwa-v01106-tests/test_v01106_security_optimization.py` **127/127 PASS** · Worker 하네스 `work/tmp-v21/harness.py` **130/130 PASS**(실서버 PIN 실패·잠금 테스트는 하지 않음) · 실배포 `data/pnl_history_2026.json` **404** · `/api/pnl/history`·`/api/pnl/live` 무인증 **401** · ADMIN Bearer **200**(돌고래·곤지암 각 11개월 · `live` 3필드) · `/api/state` `ETag` + `If-None-Match` → **304** · `data/live.json` 민감 필드 **0건** · 실배포 `app.js` **343,791 B**(gzip 전송 91,933 B) · `CHANGELOG.md` 200 · 스크린샷 `downloads/kimsojang_v01106_dolgorae_locked.png` · `downloads/kimsojang_v01106_gonjiam_ops.png` · Git 히스토리 재작성(`data/pnl_history_2026.json` 전 이력 제거 + 금액 마스킹 · force push) 완료.
 
 ### v0.1.105 업데이트 (2026-12-30) — 🎨 김소장 새 3D 캐릭터 — 돌고래 전용 앱 아이콘 · 헤더 아바타 · 어워드 축하 팝업 캐릭터 3종 (곤지암 기존 유지)
 
