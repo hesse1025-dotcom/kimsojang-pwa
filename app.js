@@ -16,6 +16,7 @@
      - 최종 표시: `성남 · 28,000L 주문 · T2`(단일 탱크) · `성남 · 28,000L 주문 · T1·T6 분할`(분할 입고 — 탱크별 리터는 입고 중 주유로 정확히 알 수 없어 숫자 없이 탱크 번호+`분할`만) · 탱크 정보 없으면 `성남 · 28,000L 주문` / 주문량도 없으면 `성남`. 온산·인천 등 다른 출하지도 동일.
      - 탱크 정보 출처: order.tanks(배열/문자열) · order.note · desc 의 반영 로그 T번호 (`inboundTankIds` · `inboundTankText`).
      - 표시 함수 `cleanInboundDesc(desc, status, order)`(cleanOrderDesc · renderRecentOrders 에서 호출) 전용 — data/live.json 원본 · 다른 상태(보류·입금대기·취소됨·배차대기·출하완료) 문구 무수정.
+     - 목록 필터(사용자 지시 `"취소 된 건 보여주지 말고 입고 된 것만 으로 하자 그리고 더 보기로 하면 7일 이상 쌓인 데이터 더 볼 수 있게 하면 좋을 거 같애"`): `취소됨`(취소·cancel) 건 숨김 · 오늘(KST) 포함 최근 7일(오늘~6일 전) + 예정(미래) 건만 기본 노출(`recentOrderDayDiffKst`) · 7일 초과 비취소 건은 목록 아래 `더 보기 (N건)` 버튼(`#recentOrdersMoreBtn`) → 펼치면 `접기` 토글(`recentOrdersShowAll`). data/live.json 원본 보존.
      - 캐시: APP_VERSION = 'v0.1.103', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.103', styles.css?v=87 · app.js?v=116 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.102: 🧹 축하 효과 미리보기 버튼 제거 (2026-12-29 · 사용자 지시 `"이제 돌고래 도 미리 보기 축하했지 미리 보기는 버튼 없애도 되잖아"`)
      - 어워드 정식 오픈(v0.1.101) 이후 — index.html · gonjiam.html 설정 탭 `#awardsSettingCard` 에서 `🎉 축하 효과 미리보기` 버튼(#awardsPreviewBtn) 제거. `🏆 판매 축하 알림·효과` ON/OFF 토글과 설명 한 줄은 그대로.
@@ -3321,26 +3322,85 @@
     return s.split('·').map(function (p) { return p.trim(); }).filter(function (p) { return p; }).join(' · ');
   }
 
+  /* v0.1.103: 주문·입금 탭 `최근 주문 · 입고 대조` —
+     · 취소 상태(취소됨·cancelled 등)는 화면에 표시하지 않음 (data/live.json 원본은 그대로)
+     · 오늘(KST) 포함 최근 7일 이내(오늘 ~ 6일 전)와 예정(미래) 건만 기본 표시
+     · 7일 넘은 비취소 건이 있으면 목록 아래 `더 보기 (N건)` 버튼 → 펼치면 `접기` 로 토글 */
+  var recentOrdersShowAll = false;
+
+  function isCancelledOrderStatus(status) {
+    return /취소|cancel/i.test(String(status == null ? '' : status));
+  }
+
+  /* 주문 제목의 `M/D` 를 오늘(KST) 기준 일수 차이로 — 미래(예정)면 음수, 해석 불가면 null */
+  function recentOrderDayDiffKst(title, nowMs) {
+    var md = autoOrderMonthDay(title);
+    if (!md) return null;
+    var kd = new Date((nowMs != null && isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()) + 9 * 3600 * 1000);
+    var y = kd.getUTCFullYear();
+    var today = Date.UTC(y, kd.getUTCMonth(), kd.getUTCDate());
+    var t = Date.UTC(y, md.mo - 1, md.d);
+    var diff = Math.round((today - t) / 86400000);
+    /* 연말·연초 보정: 30일 넘게 과거면 내년 예정, 30일 넘게 미래면 지난해 날짜 */
+    if (diff > 30) diff = Math.round((today - Date.UTC(y + 1, md.mo - 1, md.d)) / 86400000);
+    else if (diff < -30) diff = Math.round((today - Date.UTC(y - 1, md.mo - 1, md.d)) / 86400000);
+    return diff;
+  }
+
+  function recentOrderRowHtml(o, autoList) {
+    /* v0.1.81: 배차대기/출하대기 주문 + 같은 날짜·유종 10분 자동 입고 감지 → `입고확인`(초록) 전환.
+       live.json 이 `입고완료`(실출하량)로 갱신된 주문은 autoReceiveMatch 가 null → 기존 표시 그대로. */
+    var m = autoReceiveMatch(o, autoList);
+    var status = m ? m.status : o.status;
+    var cls = m ? m.cls : (o.cls || 'tag-neutral');
+    /* v0.1.103: 입고완료 내역 부제 정리 — 실출하량 중복 · 탱크 반영 로그 · 주문번호 제거 + 탱크 배분 표시 */
+    var desc = m ? autoReceiveDesc(m.deltaLiters) : cleanInboundDesc(o.desc, status, o);
+    return '<div class="row-item">' +
+      '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(desc)) + '</div></div>' +
+      '<span class="tag ' + esc(cls) + '">' + esc(status) + '</span>' +
+    '</div>';
+  }
+
   function renderRecentOrders(store) {
     var el = $('recentOrders');
+    var emptyHtml = '<p class="footnote" style="margin-top:0;">아직 주문·입고 내역이 없어요.</p>';
     if (!store.recentOrders || !store.recentOrders.length) {
-      el.innerHTML = '<p class="footnote" style="margin-top:0;">아직 주문·입고 내역이 없어요.</p>';
+      el.innerHTML = emptyHtml;
       return;
     }
     var autoList = store.autoDeliveries || [];
-    el.innerHTML = store.recentOrders.map(function (o) {
-      /* v0.1.81: 배차대기/출하대기 주문 + 같은 날짜·유종 10분 자동 입고 감지 → `입고확인`(초록) 전환.
-         live.json 이 `입고완료`(실출하량)로 갱신된 주문은 autoReceiveMatch 가 null → 기존 표시 그대로. */
-      var m = autoReceiveMatch(o, autoList);
-      var status = m ? m.status : o.status;
-      var cls = m ? m.cls : (o.cls || 'tag-neutral');
-      /* v0.1.103: 입고완료 내역 부제 정리 — 실출하량 중복 · 탱크 반영 로그 · 주문번호 제거 + 탱크 배분 표시 */
-      var desc = m ? autoReceiveDesc(m.deltaLiters) : cleanInboundDesc(o.desc, status, o);
-      return '<div class="row-item">' +
-        '<div><div class="row-title">' + esc(shortFuelLabel(o.title)) + '</div><div class="row-desc">' + esc(shortFuelLabel(desc)) + '</div></div>' +
-        '<span class="tag ' + esc(cls) + '">' + esc(status) + '</span>' +
-      '</div>';
-    }).join('');
+    var rows = [];
+    for (var i = 0; i < store.recentOrders.length; i++) {
+      var o = store.recentOrders[i];
+      if (!o) continue;
+      if (isCancelledOrderStatus(o.status)) continue;   /* v0.1.103: 취소 건 숨김 */
+      rows.push(o);
+    }
+    if (!rows.length) {
+      el.innerHTML = emptyHtml;
+      return;
+    }
+    var recent = [], older = [];
+    for (var j = 0; j < rows.length; j++) {
+      var diff = recentOrderDayDiffKst(rows[j].title);
+      /* 최근 7일(오늘 포함 6일 전까지) · 예정(미래) · 날짜 해석 불가 건은 기본 표시 */
+      if (diff === null || diff <= 6) recent.push(rows[j]);
+      else older.push(rows[j]);
+    }
+    var shown = recentOrdersShowAll ? recent.concat(older) : recent;
+    var html = shown.map(function (o) { return recentOrderRowHtml(o, autoList); }).join('');
+    if (older.length) {
+      html += '<button type="button" class="list-more-btn" id="recentOrdersMoreBtn">' +
+        (recentOrdersShowAll ? '접기' : ('더 보기 (' + older.length + '건)')) + '</button>';
+    }
+    el.innerHTML = html;
+    var moreBtn = $('recentOrdersMoreBtn');
+    if (moreBtn && moreBtn.addEventListener) {
+      moreBtn.addEventListener('click', function () {
+        recentOrdersShowAll = !recentOrdersShowAll;
+        renderRecentOrders(store);
+      });
+    }
   }
 
   /* ------------------------------------------------------------------ */
