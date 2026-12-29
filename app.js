@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.104';
+  var APP_VERSION = 'v0.1.105';
+  /* v0.1.105: 🎨 김소장 새 3D 캐릭터 적용 — 돌고래주유소 전용 앱 아이콘 + 헤더 아바타 + 어워드 축하 팝업 캐릭터 3종 (2026-12-30 · 사용자 확정 — 연노랑+주유건·엄지척 1번 = 앱 아이콘 전체 + 헤더 원형 골드링 아바타 · 연민트+엄지척 2번 = `N일 연속 돌파` · 진한 초록+윙크·황금 게이지 3번 = `역대 최고 신기록`/`이달 최고 신기록`/`오늘 대박!` · 연노랑+황금 게이지·엄지척 4번 = `지난달 기록 돌파!`/`마감 전 조기 돌파!` · 사용자 지시로 돌고래만 변경 · 곤지암은 기존 아이콘·아바타·팝업 그대로)
+     - 4종 원본의 오른쪽 아래 4각 별 워터마크를 배경 그라데이션으로 복원해 제거 → 돌고래 전용 `icons/dolgorae-icon-512·192·apple-touch-icon·favicon-32·maskable-512·192` · `icons/dolgorae-header-avatar.png`(얼굴 중심 크롭) · `icons/ksj-char-*.png`(256px) 생성. 곤지암이 쓰는 기존 `icons/icon-*.png` · `header-avatar.png` 무수정.
+     - `index.html` · `manifest.json` 만 `dolgorae-*` 를 가리킨다. `gonjiam.html` · `gonjiam-manifest.json` 은 기존 아이콘·헤더 아바타(`header-avatar.png?v=2`) 그대로.
+     - `showAwardCelebration()`: 돌고래(`!isGonjiamStation()`)일 때만 어워드 id 에 따라 `#awardAvatar` 를 `ksj-char-green-wink.png` / `ksj-char-yellow-gauge.png` / `ksj-char-mint-thumb.png` 로 자동 전환하고 오버레이에 `is-dolgorae-char` 클래스(아바타 60px)를 붙인다. 곤지암은 기존 `header-avatar.png` · 46px 그대로. label·hero·sub·`확인` 버튼·Esc 닫힘·자동 종료 없음·dedupe 로직은 그대로.
+     - 캐시: APP_VERSION = 'v0.1.105', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.105', styles.css?v=89 · app.js?v=118 · 돌고래 아이콘/아바타 ?v=1 · 어워드 캐릭터 ?v=1. data/live.json · Worker 무수정. */
   /* v0.1.104: 👑🏆 판매 어워드 — 역대 최고·이달 최고 신기록 중복 표시 제거 (2026-12-30 · 사용자 지시 `"두 개가 중복 되니까 좀 조금 어색하긴 해"` · IMG_6632 곤지암 `판매 어워드` 카드에서 `이달 최고 신기록 66.5 드럼` + `역대 최고 신기록 66.5 드럼` 동시 표시 지적)
      - salesAwardsEvaluate(): 같은 마감일에 `alltime-high`(👑 역대 최고 신기록)가 달성된 날에는 `monthly-high`(🏆 이달 최고 신기록)를 추가하지 않음 — 상위 기록인 👑 역대 최고 1개만 표시(현황 카드·폭죽 팝업 둘 다).
      - `alltime-high` 가 아닌 보통의 `monthly-high` 달성(8일째 이후 · 직전 당월 최고 대비 +5% 이상 · 역대 최고 미달)은 그대로 정상 표시.
@@ -3108,6 +3113,30 @@
     var ov = $('awardCelebrate');
     if (ov) ov.hidden = true;
   }
+  /* v0.1.105: 돌고래 전용 축하 팝업 캐릭터 —
+       2번 연민트(ksj-char-mint-thumb) = N일 연속 돌파 · 3번 초록 윙크(ksj-char-green-wink) = 역대/이달 최고 신기록·오늘 대박!
+       4번 노랑 게이지(ksj-char-yellow-gauge) = 지난달 기록 돌파!·마감 전 조기 돌파! · 그 외 = 돌고래 헤더 아바타
+       곤지암(isGonjiamStation)은 기존 header-avatar.png · 46px 팝업 그대로 유지한다. */
+  var AWARD_CHAR_BY_ID = {
+    'alltime-high': 'icons/ksj-char-green-wink.png?v=1',
+    'monthly-high': 'icons/ksj-char-green-wink.png?v=1',
+    'daily-big-20': 'icons/ksj-char-green-wink.png?v=1',
+    'prev-month-100': 'icons/ksj-char-yellow-gauge.png?v=1',
+    'intraday-early-beat': 'icons/ksj-char-yellow-gauge.png?v=1',
+    'streak-5': 'icons/ksj-char-mint-thumb.png?v=1',
+    'streak-3': 'icons/ksj-char-mint-thumb.png?v=1'
+  };
+  var AWARD_CHAR_PRIORITY = ['alltime-high', 'monthly-high', 'daily-big-20', 'prev-month-100', 'intraday-early-beat', 'streak-5', 'streak-3'];
+  var AWARD_CHAR_DEFAULT = 'icons/dolgorae-header-avatar.png?v=1';
+  var AWARD_CHAR_GONJIAM = 'icons/header-avatar.png';
+  function awardCharSrc(awards) {
+    var ids = {};
+    (Array.isArray(awards) ? awards : []).forEach(function (a) { if (a && a.id) ids[a.id] = 1; });
+    for (var i = 0; i < AWARD_CHAR_PRIORITY.length; i++) {
+      if (ids[AWARD_CHAR_PRIORITY[i]]) return AWARD_CHAR_BY_ID[AWARD_CHAR_PRIORITY[i]];
+    }
+    return AWARD_CHAR_DEFAULT;
+  }
   function showAwardCelebration(awards) {
     var ov = $('awardCelebrate');
     if (!ov) return false;
@@ -3115,6 +3144,13 @@
     if (!list.length) return false;
     var title = $('awardCelebrateTitle');
     if (title) title.textContent = '사장님, 축하해요!';
+    var isDolgorae = (typeof isGonjiamStation === 'function') ? !isGonjiamStation() : true;
+    var avatar = $('awardAvatar');
+    if (avatar) avatar.src = isDolgorae ? awardCharSrc(list) : AWARD_CHAR_GONJIAM;
+    if (ov.classList) {
+      if (isDolgorae) ov.classList.add('is-dolgorae-char');
+      else ov.classList.remove('is-dolgorae-char');
+    }
     var host = $('awardBubbleList');
     if (host) host.innerHTML = awardCheerItemsHtml(list);
     ov.hidden = false;

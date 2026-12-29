@@ -21,8 +21,10 @@
 | `wallet.html` · `wallet.js` | **v0.1.67 앱에서 제거** (손님 묶음 지갑 v0.1.28) — 백업 `work/archive/voucher-backup-20261227/` |
 | `qrcode.js` | **v0.1.67 앱에서 제거** (오프라인 QR 코드 생성기) — 백업 `work/archive/voucher-backup-20261227/` |
 | `icons/staff-*` | **v0.1.67 앱에서 제거** (직원용 보관증 아이콘 4개) — 백업 `work/archive/voucher-backup-20261227/icons/` |
-| `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `icons/favicon-32.png`, `icons/icon-maskable-512.png` | '김소장' 3D 캐릭터 마스코트 앱 아이콘 (Lanczos 리사이즈·언샤프 보정) |
-| `scripts/generate_icons.py` | 아이콘 재생성 스크립트 (`python3 scripts/generate_icons.py [원본 마스코트 PNG]`) |
+| `icons/dolgorae-*.png` (v0.1.105) | **돌고래주유소 전용** 새 김소장 3D 캐릭터 아이콘 — `dolgorae-icon-192.png` · `dolgorae-icon-512.png` · `dolgorae-apple-touch-icon.png` · `dolgorae-favicon-32.png` · `dolgorae-icon-maskable-192.png` · `dolgorae-icon-maskable-512.png` · `dolgorae-header-avatar.png`(헤더 원형 골드링 아바타 · 얼굴 중심 크롭 192px) |
+| `icons/ksj-char-*.png` (v0.1.105) | **돌고래 전용 어워드 축하 팝업 캐릭터** 256px — `ksj-char-mint-thumb.png`(연민트+엄지척 · N일 연속 돌파) · `ksj-char-green-wink.png`(진한 초록+윙크·황금 게이지 · 역대/이달 최고 신기록·오늘 대박!) · `ksj-char-yellow-gauge.png`(연노랑+황금 게이지·엄지척 · 지난달 기록 돌파!·마감 전 조기 돌파!) |
+| `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `icons/favicon-32.png`, `icons/icon-maskable-512.png`, `icons/icon-maskable-192.png`, `icons/header-avatar.png` | '김소장' 3D 캐릭터 마스코트 앱 아이콘 (Lanczos 리사이즈·언샤프 보정) — **v0.1.105부터 곤지암셀프(`gonjiam.html` · `gonjiam-manifest.json`) 전용으로 그대로 유지** (돌고래는 `dolgorae-*` 사용) |
+| `scripts/generate_icons.py` | 아이콘 재생성 스크립트 (`python3 scripts/generate_icons.py`) — v0.1.105부터 워터마크 제거 마스터(`downloads/kimsojang_v01105_master_*.png`)에서 돌고래 전용 `dolgorae-*` 아이콘 + `ksj-char-*` 캐릭터 생성 |
 
 ## 하단 탭
 
@@ -109,6 +111,23 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.105 업데이트 (2026-12-30) — 🎨 김소장 새 3D 캐릭터 — 돌고래 전용 앱 아이콘 · 헤더 아바타 · 어워드 축하 팝업 캐릭터 3종 (곤지암 기존 유지)
+
+- **사용자 확정**: 새 김소장 3D 캐릭터 4종 중 **1번(연노랑 + 주유건·엄지척) = 앱 아이콘 + 헤더 원형 골드링 아바타**, **2번(연민트 + 엄지척) = `N일 연속 돌파`**, **3번(진한 초록 + 윙크·황금 게이지) = `역대 최고 신기록` · `이달 최고 신기록` · `오늘 대박!`**, **4번(연노랑 + 황금 게이지·엄지척) = `지난달 기록 돌파!` · `마감 전 조기 돌파!`** 로 적용. 이어서 범위 변경 지시 — `"그러면 그냥 돌고래 것만 변경 해 곤지암은 그대로 두고"` → **돌고래주유소(`index.html` · `manifest.json`)만 변경, 곤지암(`gonjiam.html` · `gonjiam-manifest.json`)은 기존 아이콘·헤더 아바타·팝업 그대로**.
+- **워터마크 제거**: 4종 원본 2048×2048 오른쪽 아래 4각 별(스파클)을 배경 그라데이션과 어우러지게 제거 — 별 영역(중심 1935.5, 1935.5 · 반지름 67px)의 배경을 주변 순수 배경 밴드에서 2D 이차 곡면으로 적합하고 같은 그레인을 입혀 채운 뒤 6px 페더링. 처리 후 300×300 코너 확대 600×600 검수에서 별 흔적 0.
+- **돌고래 전용 아이콘·아바타** (기존 공용 파일은 덮어쓰지 않음 — 곤지암은 기존 그대로):
+  - `icons/dolgorae-icon-512.png` · `dolgorae-icon-192.png` · `dolgorae-apple-touch-icon.png` · `dolgorae-favicon-32.png` · `dolgorae-icon-maskable-512.png` · `dolgorae-icon-maskable-192.png` — 1번 캐릭터 정사각 프레임 전체(모자·주유건·엄지 보존), maskable 은 가운데 80% 안전영역 + 모서리 배경색.
+  - `icons/dolgorae-header-avatar.png` (192px) — 모자 꼭대기·안경·얼굴이 원형(42px 골드링) 안에 들어오는 얼굴 중심 크롭(○○○)-(1○○○5).
+  - `index.html`: apple-touch-icon · favicon · icon-192/512 · 헤더 `.brand-icon` 를 모두 `dolgorae-*` 로 교체(새 파일 쿼리 ?v=1) · `manifest.json` 아이콘 3개도 `dolgorae-*` · `manifest.json?v=6`.
+  - `gonjiam.html` · `gonjiam-manifest.json`: 기존 `icons/icon-*.png?v=6` · `header-avatar.png?v=2` 그대로. 기존 공용 아이콘 7개 md5 무수정 확인.
+- **어워드 축하 팝업 캐릭터** (돌고래 전용):
+  - `icons/ksj-char-mint-thumb.png` · `ksj-char-green-wink.png` · `ksj-char-yellow-gauge.png` (256px · 얼굴 중심 크롭).
+  - `app.js` `awardCharSrc()` + `AWARD_CHAR_BY_ID` / `AWARD_CHAR_PRIORITY`: `alltime-high` · `monthly-high` · `daily-big-20` → green-wink · `prev-month-100` · `intraday-early-beat` → yellow-gauge · `streak-5` · `streak-3` → mint-thumb · 그 외 기본값 `dolgorae-header-avatar.png?v=1`. 여러 어워드가 함께 뜨면 `alltime-high → monthly-high → daily-big-20 → prev-month-100 → intraday-early-beat → streak-5 → streak-3` 우선순위.
+  - `showAwardCelebration()`: `!isGonjiamStation()` 인 돌고래일 때만 `#awardAvatar` 를 위 캐릭터로 바꾸고 `#awardCelebrate` 에 `is-dolgorae-char` 클래스를 붙인다. 곤지암은 기존 `icons/header-avatar.png` · 기존 46px 팝업 그대로(클래스 제거·아바타 원복). label · hero · sub · `확인` 버튼 · Esc 닫힘 · 자동 종료 없음 · dedupe 로직은 무수정.
+  - `styles.css`: 기존 `.award-avatar` 46px 규칙 유지 + `.award-celebrate.is-dolgorae-char .award-avatar` 60px 원형 골드링(`border-width: 2.5px` · 그림자 · `award-avatar-pop` 애니메이션).
+- **캐시/버전**: `APP_VERSION = 'v0.1.105'` · `styles.css?v=89` · `app.js?v=118` · `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.105'` · APP_SHELL 에 돌고래 전용 아이콘·캐릭터 추가(기존 공용 아이콘 ?v=6 유지) · `index.html`·`gonjiam.html` appVersion `v0.1.105`.
+- **검증**: 신규 `work/kimsojang-pwa-v01105-tests/test_character_refresh.py` — 결과는 아래 검증 줄 참조.
 
 ### v0.1.104 업데이트 (2026-12-30) — 👑🏆 판매 어워드 역대 최고·이달 최고 신기록 중복 제거 · 🧾 과거 입고 내역 주문량·탱크 번호 보강(복합 표기)
 

@@ -3001,7 +3001,7 @@ html.font-large .pa-info-line { font-size: 13.5px; }
    - v0.1.101: 양 지점 정식 오픈 · 곤지암 큰 글씨 모드(font-large) 보정 추가
    - v0.1.102: 미리보기 버튼 제거에 따라 .award-preview-tag(미리보기 태그) 규칙 삭제
    - 현황 탭 #awardCard: 일상 달성(chip) + 빅 어워드(big · 트로피) 배지
-   - #awardCelebrate: 순수 Canvas 컨페티 + 김소장 말풍선 (라이트/다크 공통, v0.1.94 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음)
+   - #awardCelebrate: 순수 Canvas 컨페티 + 김소장 말풍선 (라이트/다크 공통, v0.1.94 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음 · v0.1.105 어워드별 캐릭터 아바타 60px)
    ========================================================================== */
 .award-card { border-color: rgba(245, 184, 0, .42); }
 .award-card .card-head { align-items: center; margin-bottom: 10px; }
@@ -3073,6 +3073,19 @@ html.font-large .pa-info-line { font-size: 13.5px; }
   object-fit: cover;
   border: 2px solid var(--yellow);
   background: var(--surface-2);
+}
+/* v0.1.105: 돌고래 전용 어워드 축하 팝업 — 어워드별 캐릭터(2·3·4번) 60px 원형 골드링 · 곤지암은 기존 46px 그대로 */
+.award-celebrate.is-dolgorae-char .award-avatar {
+  width: 60px;
+  height: 60px;
+  border-width: 2.5px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .18), 0 0 0 3px rgba(245, 184, 0, .16);
+  animation: award-avatar-pop .5s cubic-bezier(.2, 1.35, .4, 1);
+}
+@keyframes award-avatar-pop {
+  0% { opacity: 0; transform: scale(.55) rotate(-8deg); }
+  70% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+  100% { opacity: 1; transform: none; }
 }
 .award-bubble-body { display: contents; }
 .award-bubble-top { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
