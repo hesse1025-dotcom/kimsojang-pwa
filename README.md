@@ -113,6 +113,13 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.107 업데이트 (2026-12-30) — 🔒 손익 잠금 4자리 PIN UI 정리 (동그라미 4개 · 4번째 숫자 자동 제출 · 확인 버튼 제거)
+
+- **손익 잠금 게이트 4자리 전용**: 입력 동그라미 8개 → **4개**, 안내 문구 `보관증 비밀번호 4~8자리` → **`보관증 비밀번호 4자리를 입력해 주세요`**, 4번째 숫자를 누르면 **자동 제출**(`POST /api/pnl/unlock`)되고 `확인` 버튼은 제거했습니다(대표·곤지암·`?mode=s` 모두 동일).
+- **변경 없음**: 서버 Worker **v21** 검증 로직(4~8자리 호환) · 7일 `pn_` 토큰 · 401/429 처리 · `?mode=ops` 0요청 · `data/live.json` · 토큰/401/429/ops 0요청/민감값 제거 로직은 그대로입니다.
+- **캐시**: `APP_VERSION = 'v0.1.107'` · `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.107'` · `styles.css?v=91` · `app.js?v=120` · `index.html`·`gonjiam.html` `appVersion v0.1.107`.
+- **검증**: `work/kimsojang-pwa-v01106-tests/test_v01106_security_optimization.py` 를 v0.1.107 기준으로 최소 갱슱 후 **127/127 PASS** · 신근 `work/kimsojang-pwa-v01107-tests/test_v01107_pin4_ui.py` PASS · 실배포 스크린샷 `downloads/kimsojang_v01107_dolgorae_pin4.png`.
+
 ### v0.1.106 업데이트 (2026-12-30) — 🔒 손익 서버 잠금 (Worker v21) · ⚡ 폴링 최적화 · 🧹 버전 주석 CHANGELOG 분리 · 공개 파일 정리
 
 - **🔒 손익 서버 잠금 (Worker `v21`)**: 월별 손익(`data/pnl_history_2026.json`)과 실시간 마진·월별 손익·사입가를 공개 저장소·`data/live.json` 에서 걷어내고 Cloudflare KV(`pnl:history`·`pnl:live`) 뒤로 옮겼습니다.

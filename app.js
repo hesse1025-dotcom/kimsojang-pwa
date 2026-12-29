@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.106';
+  var APP_VERSION = 'v0.1.107';
   
 
 
@@ -7009,9 +7009,8 @@
     if (title) title.textContent = '🔒 손익 잠금';
     var bioReady = pnlTokenValid() && pnlBioHas() && pnlBio.supported === true;
     if (sub) {
-      var maxLen = pnlWho() === '안소현' ? 4 : 8;
-      sub.textContent = (pnlWho() === '안소현' ? '보관증 비밀번호 4자리' : '보관증 비밀번호 4~8자리') + '를 입력해 주세요' + (bioReady ? ' · Face ID는 아래 버튼' : '');
-      if (maxLen < 4) sub.textContent = '';
+      /* 4자리 PIN 전용 안내(전체 모드 공통) */
+      sub.textContent = '보관증 비밀번호 4자리를 입력해 주세요' + (bioReady ? ' · Face ID는 아래 버튼' : '');
     }
     if (foot) foot.textContent = '손익 데이터는 서버가 비밀번호를 확인한 뒤에만 불러와요. 한 번 열면 이 기기에서 7일 동안 유지돼요.';
     pnlSetDots('pnlPinGateDots', pnlGate.buf.length);
@@ -7023,11 +7022,6 @@
     var pad = $('pnlPinGatePad');
     if (pad) {
       Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = lockedOut || pnlGate.busy || pnlBio.busy; });
-    }
-    var okBtn = $('pnlPinConfirmBtn');
-    if (okBtn) {
-      okBtn.hidden = pnlWho() === '안소현';
-      okBtn.disabled = lockedOut || pnlGate.busy || pnlGate.buf.length < 4;
     }
     pnlBioRender();
   }
@@ -7057,13 +7051,12 @@
       return;
     }
     if (!/^[0-9]$/.test(key)) return;
-    var maxLen = pnlWho() === '안소현' ? 4 : 8;
-    if (pnlGate.buf.length >= maxLen) return;
+    /* 4자리 PIN 전용 — 4번째 숫자를 누르면 자동 제출 */
+    if (pnlGate.buf.length >= 4) return;
     pnlGate.buf += key;
     pnlGate.msg = '';
     pnlGateRender();
-    /* 안소현님 짧은 PIN(4자리)은 4자리에서 자동 제출 · 대표님(4~8자리)은 확인 버튼 */
-    if (maxLen === 4 && pnlGate.buf.length === 4) {
+    if (pnlGate.buf.length === 4) {
       pnlGate.busy = true;
       setTimeout(pnlGateSubmit, 120);
     }
@@ -7073,7 +7066,7 @@
     pnlGate.busy = false;
     if (pnlGate.lockUntil > Date.now()) { pnlGateRender(); return; }
     if (!pnlGate.buf || pnlGate.buf.length < 4) {
-      pnlGate.msg = '보관증 비밀번호를 입력해 주세요';
+      pnlGate.msg = '보관증 비밀번호 4자리를 입력해 주세요';
       pnlGateRender();
       return;
     }
@@ -7119,8 +7112,6 @@
 
   function initPnlPin() {
     pnlBuildPad($('pnlPinGatePad'), pnlGatePress);
-    var okBtn = $('pnlPinConfirmBtn');
-    if (okBtn) okBtn.addEventListener('click', pnlGateSubmit);
     var act = $('pnlPinActionBtn');
     if (act) act.addEventListener('click', function () {
       if (!pnlTokenValid()) { toast('이미 잠겨 있어요'); return; }

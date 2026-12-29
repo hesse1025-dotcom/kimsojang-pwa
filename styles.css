@@ -2265,15 +2265,7 @@ body.gonjiam-mode .ms-target { display: none; }
   color: var(--bad);
   word-break: keep-all;
 }
-/* v0.1.106: 서버 잠금 게이트 — 확인 버튼 · 안내문 */
-.pnl-confirm-btn {
-  display: block;
-  width: 100%;
-  max-width: 276px;
-  margin: 14px auto 0;
-}
-.pnl-confirm-btn[hidden] { display: none !important; }
-.pnl-confirm-btn:disabled { opacity: .45; }
+/* v0.1.107: 4자리 PIN 전용 게이트 — 확인 버튼 제거 · 안내문 */
 .pnl-gate-foot {
   margin: 12px 0 0;
   text-align: center;
@@ -2283,7 +2275,6 @@ body.gonjiam-mode .ms-target { display: none; }
   word-break: keep-all;
 }
 html.font-large .pnl-gate-foot { font-size: 15px; }
-html.font-large .pnl-confirm-btn { min-height: 60px; font-size: 19px; }
 .pnl-pad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
