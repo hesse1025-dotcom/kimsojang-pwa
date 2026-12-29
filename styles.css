@@ -2983,8 +2983,9 @@ html.font-large .pa-info-line { font-size: 13.5px; }
 :root[data-theme="dark"] .switch::after { background: #f8fafc; }
 
 /* ==========================================================================
-   v0.1.93~101: 🏆 판매 어워드 카드 · 🎉 축하(컨페티) 오버레이 — 돌고래주유소 · 곤지암셀프
+   v0.1.93~102: 🏆 판매 어워드 카드 · 🎉 축하(컨페티) 오버레이 — 돌고래주유소 · 곤지암셀프
    - v0.1.101: 양 지점 정식 오픈 · 곤지암 큰 글씨 모드(font-large) 보정 추가
+   - v0.1.102: 미리보기 버튼 제거에 따라 .award-preview-tag(미리보기 태그) 규칙 삭제
    - 현황 탭 #awardCard: 일상 달성(chip) + 빅 어워드(big · 트로피) 배지
    - #awardCelebrate: 순수 Canvas 컨페티 + 김소장 말풍선 (라이트/다크 공통, v0.1.94 확인 버튼·Esc 로만 닫힘 · 자동 종료 없음)
    ========================================================================== */
@@ -3062,7 +3063,6 @@ html.font-large .pa-info-line { font-size: 13.5px; }
 .award-bubble-body { display: contents; }
 .award-bubble-top { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .award-bubble-name { font-size: 12.5px; font-weight: 800; color: var(--brand); }
-.award-preview-tag { font-size: 11px; font-weight: 800; color: var(--warn); background: var(--warn-bg); border-radius: 999px; padding: 2px 8px; }
 .award-bubble-title { grid-column: 1 / -1; grid-row: 2; font-size: 22px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.2; color: var(--text); }
 .award-bubble-list { grid-column: 1 / -1; grid-row: 3; display: grid; gap: 8px; }
 /* v0.1.99: 어워드 한 건 = label(위쪽 작은 제목) · hero(주인공 큰 숫자) · sub(아래 보조 한 줄) */

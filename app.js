@@ -10,7 +10,12 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.101';
+  var APP_VERSION = 'v0.1.102';
+  /* v0.1.102: 🧹 축하 효과 미리보기 버튼 제거 (2026-12-29 · 사용자 지시 `"이제 돌고래 도 미리 보기 축하했지 미리 보기는 버튼 없애도 되잖아"`)
+     - 어워드 정식 오픈(v0.1.101) 이후 — index.html · gonjiam.html 설정 탭 `#awardsSettingCard` 에서 `🎉 축하 효과 미리보기` 버튼(#awardsPreviewBtn) 제거. `🏆 판매 축하 알림·효과` ON/OFF 토글과 설명 한 줄은 그대로.
+     - app.js: 미리보기 전용 코드(AWARD_PREVIEW_ITEMS · awardPreview · awardPreviewStop/Show/Next · awardsPreview · 버튼 바인딩) 제거 · showAwardCelebration 에서 미리보기 태그 처리 제거 → 실제 발동 판정 · 폭죽 팝업 · hero/sub 렌더링 · 지점별 dedupe key · `?mode=ops` 보안 가드는 그대로.
+     - index.html · gonjiam.html: `#awardsPreviewBtn` · `#awardPreviewTag` 제거. styles.css: `.award-preview-tag` 규칙 제거.
+     - 캐시: APP_VERSION = 'v0.1.102', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.102', styles.css?v=86 · app.js?v=115 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.101: 🏆 판매 어워드 · 🎉 폭죽 축하 팝업 · 낮 시간 배지 — 돌고래주유소 + 곤지암셀프 양 지점 정식 오픈 (2026-12-29 · 사용자 지시 `"그래 이제 테스트는 된 거 같애 인제 돌고래 랑 곤지암에 둘 다 정식으로 붙여서 돌려봐"`)
      - 곤지암(gonjiam.html)에도 어워드 DOM 추가: 현황 탭 `#awardCard`(일일 판매량 추이 아래) · 설정 탭 `#awardsSettingCard`(판매 축하 알림·효과 토글 + 미리보기 버튼) · `#awardCelebrate`(사장님, 축하해요! · 확인 · Canvas 컨페티). 곤지암 기존 5탭·큰 글씨 모드·금일 판매량·일일 판매량 추이·국제유가 그대로.
      - 양 지점 독립 판정: `intradayEarlyBeatEvaluate()` · `marginGoodEvaluate()` · `liveAwardsEvaluate()` · `renderAwards()` · `awardsPreview()` 의 돌고래 전용 가드 제거 → `store.id` 가 `dolgorae` / `gonjiam` 이면 각자의 `salesHistory`·`monthlyPnL`·`intradaySales` 로 판정(자료가 없으면 조용히 생략 · 가짜/더미 숫자 없음).
@@ -2933,7 +2938,7 @@
     if (liveSync && liveSync.at != null && !(opts && opts.noAuto)) {
       var dec = awardsAutoDecision({ awards: allAwards }, awardsEnabledRead(), awardsSeenRead(), stationId);
       if (dec.changed) awardsSeenWrite(dec.seen);
-      if (dec.fire) showAwardCelebration(dec.fresh, { preview: false });
+      if (dec.fire) showAwardCelebration(dec.fresh);
     }
   }
 
@@ -3074,32 +3079,25 @@
     }).join('');
   }
   function awardClose() {
-    awardPreviewStop();   // v0.1.96: 미리보기 순차 큐도 함께 종료
     awardFxStop();
     var ov = $('awardCelebrate');
     if (ov) ov.hidden = true;
   }
-  function showAwardCelebration(awards, opts) {
+  function showAwardCelebration(awards) {
     var ov = $('awardCelebrate');
     if (!ov) return false;
-    opts = opts || {};
     var list = (Array.isArray(awards) ? awards : []).filter(function (a) { return a && a.label; });
     if (!list.length) return false;
     var title = $('awardCelebrateTitle');
     if (title) title.textContent = '사장님, 축하해요!';
     var host = $('awardBubbleList');
     if (host) host.innerHTML = awardCheerItemsHtml(list);
-    var tag = $('awardPreviewTag');
-    if (tag) {
-      tag.hidden = !opts.preview;
-      tag.textContent = opts.preview ? (opts.previewLabel || '미리보기') : '미리보기';
-    }
     ov.hidden = false;
     awardFxStart();   // v0.1.94: 폭죽만 자연 종료 · 오버레이는 확인 버튼(·Esc)을 누를 때까지 유지
     return true;
   }
 
-  /* 설정 탭 — 판매 축하 알림·효과 ON/OFF + 축하 효과 미리보기(preview · 기록 오염 없음) */
+  /* 설정 탭 — 판매 축하 알림·효과 ON/OFF (v0.1.102: 미리보기 버튼 제거) */
   function applyAwardsToggleUi() {
     var chk = $('awardsToggle');
     if (!chk) return;
@@ -3108,36 +3106,6 @@
     chk.setAttribute('aria-checked', on ? 'true' : 'false');
     var st = $('awardsToggleState');
     if (st) st.textContent = on ? '새 기록을 세우면 폭죽으로 축하해요' : '축하 효과가 꺼져 있어요';
-  }
-  /* v0.1.96: 🎉 축하 효과 미리보기 — 빅 어워드 6종을 확인 버튼으로 하나씩 순차 표시.
-     preview: true → ksj_awards_seen_v1 절대 건드리지 않음 · Esc 로 즉시 종료. */
-  var AWARD_PREVIEW_ITEMS = [
-    { icon: '👑', label: '역대 최고 신기록', hero: '255.4 드럼', sub: '51,077 L' },
-    { icon: '🏆', label: '이달 최고 신기록', hero: '215.0 드럼', sub: '이전 최고 대비 +6.4%' },
-    { icon: '🏆', label: '지난달 기록 돌파!', hero: '101.6%', sub: '12월 누적 4,750드럼 (○○○ L)' },
-    { icon: '🔥', label: '3일 연속 돌파', hero: '3일 연속', sub: '지난주 같은 요일 대비 상승' },
-    { icon: '🎉', label: '오늘 대박!', hero: '210.0 드럼', sub: '평소 170.0드럼 대비 +23.5%', tone: 'emerald' },
-    { icon: '🔥', label: '마감 전 조기 돌파!', hero: '185.2 드럼', sub: '12:40 기준 · 지난주 화요일(181.6드럼) 추월' }
-  ];
-  var awardPreview = { active: false, idx: 0 };
-  function awardPreviewStop() { awardPreview.active = false; awardPreview.idx = 0; }
-  function awardPreviewShow(idx) {
-    var item = AWARD_PREVIEW_ITEMS[idx];
-    if (!item) return false;
-    awardPreview.active = true;
-    awardPreview.idx = idx;
-    return showAwardCelebration([item], { preview: true, previewLabel: '미리보기 ' + (idx + 1) + '/' + AWARD_PREVIEW_ITEMS.length });
-  }
-  function awardPreviewNext() {
-    if (!awardPreview.active) return false;
-    var next = awardPreview.idx + 1;
-    if (next >= AWARD_PREVIEW_ITEMS.length) { awardClose(); return false; }
-    return awardPreviewShow(next);
-  }
-  function awardsPreview() {
-    /* v0.1.101: 돌고래·곤지암 양 지점 공통 — 미리보기 6종 순차 큐 (ksj_awards_seen_v1 미변경) */
-    if (!$('awardCelebrate')) return;
-    awardPreviewShow(0);
   }
   function initAwards() {
     var chk = $('awardsToggle');
@@ -3148,15 +3116,10 @@
         toast(chk.checked ? '판매 축하 효과를 켰어요' : '판매 축하 효과를 껐어요');
       });
     }
-    var pv = $('awardsPreviewBtn');
-    if (pv) pv.addEventListener('click', awardsPreview);
     /* v0.1.94: 배경(오버레이 빈 공간) 클릭으로는 닫지 않는다 — 확인 버튼·Esc 로만 닫힘
-       v0.1.96: 미리보기 순차 큐에서는 확인 버튼 = 다음 항목(6/6 에서는 닫힘). Esc 는 언제나 즉시 종료. */
+       v0.1.102: 미리보기 제거 → 확인 버튼은 언제나 닫기. Esc 도 즉시 종료. */
     var closeBtn = $('awardCloseBtn');
-    if (closeBtn) closeBtn.addEventListener('click', function () {
-      if (awardPreview.active) { awardPreviewNext(); return; }
-      awardClose();
-    });
+    if (closeBtn) closeBtn.addEventListener('click', awardClose);
     document.addEventListener('keydown', function (e) {
       if ((e.key === 'Escape' || e.key === 'Esc') && awardCelebrationVisible()) awardClose();
     });
@@ -7380,7 +7343,7 @@
   applyNavCols();        // v0.1.92: 남은 하단 탭 버튼 수에 맞춰 열 수 적용 — 돌고래 index.html 4탭(nav-4) · 곤지암 5탭(nav-5)
   applyViewModeDom();
   initTheme();   // v0.1.83: 화면 테마 3단(라이트/밤낮 자동/다크) 적용 + 1분 재점검
-  initAwards();  // v0.1.101: 🏆 판매 축하 ON/OFF 토글 · 미리보기 버튼 · 축하 오버레이 닫기 바인딩 (돌고래·곤지암 공통)
+  initAwards();  // v0.1.102: 🏆 판매 축하 ON/OFF 토글 · 축하 오버레이 닫기 바인딩 (돌고래·곤지암 공통 · 미리보기 버튼 제거)
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   initPnlPin();
