@@ -875,41 +875,41 @@
     }
   },
   "marketSignal": {
-    "updated": "12/28 09:08",
-    "syncedAt": "2026-12-28T09:08:00+09:00",
+    "updated": "12/29 09:16",
+    "syncedAt": "2026-12-29T09:16:00+09:00",
     "note": "시범 표시 · 1/9 주평 전환 대비",
     "score": 0,
     "signal": "hold",
     "label": "보합 · 유지",
     "targetDays": "2.5~3.0일분",
     "wti": {
-      "price": 80.93,
-      "changePct": -0.44
+      "price": 79.89,
+      "changePct": -1.29
     },
     "brent": {
-      "price": 90.8,
-      "changePct": 0.17
+      "price": 90.15,
+      "changePct": -0.72
     },
     "dubai": {
-      "price": 81.8,
-      "changePct": -3.21
+      "price": 83.24,
+      "changePct": 1.76
     },
     "usdkrw": {
-      "price": 1335.9,
-      "change": 3.1
+      "price": 1338.8,
+      "change": 3.0
     },
     "axes": {
-      "oil": 0,
-      "fx": 0,
+      "oil": -1,
+      "fx": 1,
       "geo": 2,
       "supply": -1,
       "domestic": -1
     },
     "summary": "",
     "drivers": [
-      "유가 보합 · 1,335원대 환율 박스권",
-      "중동 선박 피격 등 지정학 리스크 지속",
-      "2027 공급과잉 · 국내 32주 하락으로 상쇄"
+      "유가 약세 · 1,339원 환율 상승",
+      "호르무즈 유조선 피격·후티 사우디 타격 지속",
+      "OPEC+ 동결·2027 공급과잉 vs 국내 하락"
     ],
     "history": [
       {
@@ -929,6 +929,11 @@
       },
       {
         "date": "2026-12-28",
+        "score": 0,
+        "signal": "hold"
+      },
+      {
+        "date": "2026-12-29",
         "score": 0,
         "signal": "hold"
       }
