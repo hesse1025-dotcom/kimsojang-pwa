@@ -118,7 +118,7 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **손익 잠금 게이트 4자리 전용**: 입력 동그라미 8개 → **4개**, 안내 문구 `보관증 비밀번호 4~8자리` → **`보관증 비밀번호 4자리를 입력해 주세요`**, 4번째 숫자를 누르면 **자동 제출**(`POST /api/pnl/unlock`)되고 `확인` 버튼은 제거했습니다(대표·곤지암·`?mode=s` 모두 동일).
 - **변경 없음**: 서버 Worker **v21** 검증 로직(4~8자리 호환) · 7일 `pn_` 토큰 · 401/429 처리 · `?mode=ops` 0요청 · `data/live.json` · 토큰/401/429/ops 0요청/민감값 제거 로직은 그대로입니다.
 - **캐시**: `APP_VERSION = 'v0.1.107'` · `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.107'` · `styles.css?v=91` · `app.js?v=120` · `index.html`·`gonjiam.html` `appVersion v0.1.107`.
-- **검증**: `work/kimsojang-pwa-v01106-tests/test_v01106_security_optimization.py` 를 v0.1.107 기준으로 최소 갱슱 후 **127/127 PASS** · 신근 `work/kimsojang-pwa-v01107-tests/test_v01107_pin4_ui.py` PASS · 실배포 스크린샷 `downloads/kimsojang_v01107_dolgorae_pin4.png`.
+- **검증 (2026-12-30 08:45 KST · Pages 배포 후 실측)**: `work/kimsojang-pwa-v01106-tests/test_v01106_security_optimization.py` 를 v0.1.107(4 dots · 확인 버튼 제거 · 버전/캐시버스터) 기준으로 최소 갱슱 후 **127/127 PASS** · 신근 `work/kimsojang-pwa-v01107-tests/test_v01107_pin4_ui.py` **58/58 PASS**(대표·`?mode=s`·곤지암 3자리까지 요청 0 → 4번째 숫자 자동 `POST /api/pnl/unlock` · 5번째 무시 · 지우기 · 401 처리 · ops 0요청 · `data/live.json` 무변경) · 실배포 `index.html`(손익 탭)·`gonjiam.html`(owner)·`?mode=s` 모두 동그라미 **4개** · `확인` 버튼 없음 · 문구 `보관증 비밀번호 4자리를 입력해 주세요` · `v0.1.107` · 3자리 입력 시 3/4 채워지고 오류 없음 확인 · 스크린샷 `downloads/kimsojang_v01107_dolgorae_pin4.png`.
 
 ### v0.1.106 업데이트 (2026-12-30) — 🔒 손익 서버 잠금 (Worker v21) · ⚡ 폴링 최적화 · 🧹 버전 주석 CHANGELOG 분리 · 공개 파일 정리
 
