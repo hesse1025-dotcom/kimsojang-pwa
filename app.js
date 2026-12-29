@@ -17,6 +17,7 @@
      - 탱크 정보 출처: order.tanks(배열/문자열) · order.note · desc 의 반영 로그 T번호 (`inboundTankIds` · `inboundTankText`).
      - 표시 함수 `cleanInboundDesc(desc, status, order)`(cleanOrderDesc · renderRecentOrders 에서 호출) 전용 — data/live.json 원본 · 다른 상태(보류·입금대기·취소됨·배차대기·출하완료) 문구 무수정.
      - 목록 필터(사용자 지시 `"취소 된 건 보여주지 말고 입고 된 것만 으로 하자 그리고 더 보기로 하면 7일 이상 쌓인 데이터 더 볼 수 있게 하면 좋을 거 같애"`): `취소됨`(취소·cancel) 건 숨김 · 오늘(KST) 포함 최근 7일(오늘~6일 전) + 예정(미래) 건만 기본 노출(`recentOrderDayDiffKst`) · 7일 초과 비취소 건은 목록 아래 `더 보기 (N건)` 버튼(`#recentOrdersMoreBtn`) → 펼치면 `접기` 토글(`recentOrdersShowAll`). data/live.json 원본 보존.
+     - 곤지암 동일 적용(사용자 지시 `"아까 삭제하라고 지시한 짜잘한 이런 글들 곤지암 셀프는 삭제 안했어?"`): v0.1.97/98 미니멀 UI 를 돌고래 전용 가드(`!isGonjiamMode() && store.id === 'dolgorae'` · `cleanMarket = !gon`) 제거 → 양 지점 공통 — ① 국제유가 카드: 부제·#msScoreRow 총점·#msAxes 5축·#msTarget 목표재고·#msFoot 안내문 hidden(헤더+4칸+핵심 3줄만) ② 금일 판매량: #intradayAvg 목표 % 박스 숨김 + 초록 바 #intradayBar·4유종만 ③ 일일 판매량 추이: 라벨 `12/29 (화)` 만(유종 필터 `경유 · 12/29 (화)`) + 기간 줄(.sales-hero-period) 제거. gonjiam.html `.ms-score-row` 에 id="msScoreRow" 추가. 곤지암 5탭·큰 글씨·?mode=ops 마진 비노출·어워드는 그대로.
      - 캐시: APP_VERSION = 'v0.1.103', sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.103', styles.css?v=87 · app.js?v=116 (index.html · gonjiam.html · sw.js APP_SHELL). data/live.json · Worker 무수정. */
   /* v0.1.102: 🧹 축하 효과 미리보기 버튼 제거 (2026-12-29 · 사용자 지시 `"이제 돌고래 도 미리 보기 축하했지 미리 보기는 버튼 없애도 되잖아"`)
      - 어워드 정식 오픈(v0.1.101) 이후 — index.html · gonjiam.html 설정 탭 `#awardsSettingCard` 에서 `🎉 축하 효과 미리보기` 버튼(#awardsPreviewBtn) 제거. `🏆 판매 축하 알림·효과` ON/OFF 토글과 설명 한 줄은 그대로.
@@ -2176,8 +2177,8 @@
     var bar = $('intradayBar');
     /* v0.1.97: 돌고래주유소(index.html)는 우측 목표 % 비교 박스를 숨긴다.
        v0.1.98: 우측 목표 % 박스(#intradayAvg)는 계속 숨기되, 아래 초록 진행 바(#intradayBar)는 다시 표시 — 라벨 없이 에너지가 채워지는 바 자체만.
-       곤지암(gonjiam.html · 지점 전환 곤지암 · store.id === 'gonjiam')은 기존대로 목표 % 박스·진행 바 표시. */
-    var hideTargetBox = !isGonjiamMode() && !!store && store.id === 'dolgorae';
+       v0.1.103: 곤지암(gonjiam.html · 지점 전환 곤지암)에도 동일 적용 — 양 지점 공통 미니멀 UI(사용자 지시 `"아까 삭제하라고 지시한 짜잘한 이런 글들 곤지암 셀프는 삭제 안했어?"`). */
+    var hideTargetBox = true;
     card.classList.toggle('is-clean', hideTargetBox);
     if (avgBox) avgBox.hidden = hideTargetBox || pct == null;
     if (bar) bar.hidden = pct == null;
@@ -2280,8 +2281,9 @@
     var latestDate = salesDateParts(latest.date);
     /* v0.1.97: 돌고래주유소(index.html) `일일 판매량 추이` 히어로 문구 정리 —
        ① 라벨 `최근 일일 판매량 · 전체 · 12/29 (화)` → `12/29 (화)` (유종 필터 선택 시 `경유 · 12/29 (화)` 처럼 유종명은 유지 · 전체는 맨 앞 문구 생략)
-       ② 리터 아래 기간 줄(`12/28 14:03 → 12/29 14:03` · .sales-hero-period) 제거. 곤지암(gonjiam.html · 곤지암 업장)은 기존 그대로. */
-    var cleanSalesHero = !isGonjiamMode() && !!store && store.id === 'dolgorae';
+       ② 리터 아래 기간 줄(`12/28 14:03 → 12/29 14:03` · .sales-hero-period) 제거.
+       v0.1.103: 곤지암(gonjiam.html · 곤지암 업장)에도 동일 적용 — 양 지점 공통. */
+    var cleanSalesHero = true;
     $('salesHeroLabel').textContent = cleanSalesHero
       ? ((flt.key === 'total' ? '' : flt.label + ' · ') + (latestDate.wd ? latestDate.md + ' (' + latestDate.wd + ')' : latestDate.md))
       : ('최근 일일 판매량 · ' + flt.label + (latestDate.wd ? ' · ' + latestDate.md + ' (' + latestDate.wd + ')' : ''));
@@ -5506,12 +5508,13 @@
     var ms = state.marketSignal;
     if (!marketSignalHasContent(ms)) { card.hidden = true; return; }
     var gon = isGonjiamStation();
-    /* v0.1.97: 돌고래주유소(index.html · !isGonjiamStation())만 국제유가 카드 다이어트 —
+    /* v0.1.97: 돌고래주유소(index.html) 국제유가 카드 다이어트 —
        부제(`시범 표시 · 1/9 주평 전환 대비`) · 세부 점수 줄(`유가 −1 · 환율 +1 · …`) · `목표 재고 2.5~3.0일분` 뱃지 ·
        맨 아래 안내문(`업데이트 … · 참고 지표 · 2027-01-09 주평 전환 후 주문 판단에 연동`) 제거.
        v0.1.98: `총점 X점` 뱃지가 포함된 점수 행(`.ms-score-row` = #msScoreRow) 전체도 hidden 처리(빈 여백 없음).
-       남는 구성: 헤더 + 우측 신호 뱃지 + 4칸 가격/환율 + 핵심 요약 불릿 3줄. 곤지암(gonjiam.html · 지점 전환 곤지암)은 기존 그대로. */
-    var cleanMarket = !gon;
+       v0.1.103: 곤지암(gonjiam.html · 지점 전환 곤지암)에도 동일 적용 — 양 지점 공통.
+       남는 구성: 헤더 + 우측 신호 뱃지 + 4칸 가격/환율 + 핵심 요약 불릿 3줄. */
+    var cleanMarket = true;
     card.classList.toggle('is-clean', cleanMarket);
     var sig = ms.signal === 'up' || ms.signal === 'down' ? ms.signal : 'hold';
     card.hidden = false;
