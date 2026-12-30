@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.109';
+  var APP_VERSION = 'v0.1.110';
   
 
 
@@ -2048,14 +2048,14 @@
 
   /* ▲ 어제 돌파 — 순수 함수(돌고래·곤지암 공통).
      마감 전(낮 08:00~20:59 KST) 진행 중 누적 판매량이 직전 영업일(어제 마감 = closeKey-1일)을 넘은 순간.
-     - 탱크 간 이송(transferDetected) 감지 중에는 숫자가 부풀 수 있어 표시하지 않는다.
+     - v0.1.110: Worker v22 가 탱크 간 이송을 이미 차감한 data.total 을 내려주므로 이송 감지 중에도 차감된 숫자 기준으로 표시한다.
+       (낮 축하 팝업 intraday-early-beat 쪽 이송 보류 안전장치는 그대로 유지)
      - 조용한 칩(▲ 어제 돌파 +X.X드럼) 전용 — 폭죽·팝업·확인 버튼 없음. */
   function prevDayBeatEvaluate(store, nowMs) {
     if (!store || !isAwardStationId(store.id)) return null;
     if (!awardsDaytimeKst(nowMs)) return null;
     var data = store.intradaySales;
     if (!data || !data.baseAt) return null;
-    if (data.transferDetected) return null;
     var total = Math.max(0, Number(data.total) || 0);
     if (!(total > 0)) return null;
     var closeKey = intradayCloseDateKey(data, nowMs);
@@ -2113,38 +2113,29 @@
     card.hidden = false;
 
     var total = Math.max(0, Number(data.total) || 0);
-    var isReset = !(total > 0);   /* 마감 직후 새 하루 집계(0 L) */
-    /* ▲ 어제 돌파 조용한 배지 칩 — 어제 마감 초과 + 이송 아님일 때만.
-       이송 감지 중(transferDetected)에는 헛표시 방지로 숨기고, 진행 중 칩 자리에 '이송 제외'만 짧게 보여 준다. */
+    /* ▲ 어제 돌파 조용한 배지 칩 — 어제 마감 초과일 때만.
+       v0.1.110: Worker v22 이송 차감 후 total 기준으로 판정(이송 감지 중에도 표시).
+       탱크 이송 자동 차감(transferDetected)·낮 축하 보류 안전장치는 뒷단에서 그대로 유지. */
     var beatChip = $('intradayBeatChip');
     var beat = prevDayBeatEvaluate(store, Date.now());
     if (beatChip) {
       if (beat) { beatChip.textContent = beat.label; beatChip.hidden = false; }
       else { beatChip.textContent = ''; beatChip.hidden = true; }
     }
+    /* 금일 판매량 정리(v0.1.110): 카드 우측 상단 칩 제거 — 이송 감지 중에도 별도 칩을 띄우지 않고, 평소 상태 칩도 표시하지 않는다.
+       (▲ 어제 돌파 배지 칩만 표시 · 과거 캐시 HTML 에 칩이 남아 있어도 빈 값·숨김) */
     var chip = $('intradayChip');
     if (chip) {
-      if (data.transferDetected) {
-        chip.textContent = '이송 제외';
-        chip.classList.remove('is-reset');
-      } else {
-        chip.textContent = isReset ? '마감 직후 · 새 하루 집계 중' : '진행 중';
-        chip.classList.toggle('is-reset', isReset);
-      }
-      chip.hidden = !!beat;
+      chip.textContent = '';
+      chip.classList.remove('is-reset');
+      chip.hidden = true;
     }
-    var baseAt = data.baseAt || '';
-    var asOf = data.asOf || '';
-    var periodBits = [];
-    if (baseAt) periodBits.push(baseAt + ' 마감 이후');
-    if (asOf) {
-      // asOf 가 baseAt 과 같은 날짜면 "12/25 22:12" → "22:12" 로 줄여 표시 (예: 12/25 14:13 마감 이후 · 22:12 기준)
-      var mb = /^(\d{1,2}\/\d{1,2})\s+/.exec(baseAt);
-      var ma = /^(\d{1,2}\/\d{1,2})\s+(.+)$/.exec(asOf);
-      var asOfShort = (mb && ma && mb[1] === ma[1]) ? ma[2] : asOf;
-      periodBits.push(asOfShort + ' 기준');
+    /* 금일 판매량 정리(v0.1.110): 기간·기준 시각 줄('12/29 14:03 마감 이후 · 12/30 12:20 기준') 화면 비노출 — 과거 캐시 HTML 가드 포함 */
+    var periodEl = $('intradayPeriod');
+    if (periodEl) {
+      periodEl.textContent = '';
+      periodEl.hidden = true;
     }
-    $('intradayPeriod').textContent = periodBits.join(' · ') || '집계 중';
 
     $('intradayHeroNum').innerHTML = esc(fmtDrums(total)) + '<span class="unit"> 드럼</span>';
     $('intradayHeroSub').textContent = '(' + fmt(total) + ' L)';

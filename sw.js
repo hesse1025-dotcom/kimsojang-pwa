@@ -9,7 +9,8 @@
    - v0.1.107: 손익 잠금 게이트를 4자리 PIN 전용으로 정리(동그라미 8→4개 · 문구 '보관증 비밀번호 4자리를 입력해 주세요' · 4번째 숫자 입력 시 자동 제출 · 확인 버튼 제거)
    - v0.1.108: 탱크 간 이송(transferDetected) 감지 중 낮 축하 팝업 보류 · '이송 제외' 칩 · 금일 판매량 카드에 ▲ 어제 돌파 조용한 배지 칩(돌고래+곤지암)
    - v0.1.109: 오늘 주문 확인 모달 개편 — 경유·무연 1대(28,000L) 기준 차량 칸 분리(번호 라벨 없음 · 상단 '4대 · 112,000L' · −/+차) · 고급 8/12/16/20k · 등유 4/8/12/16k 원터치 칩 · 상단 총 주문 대수 / 하단 합계 (N대 · XX,000L)
-   캐시 v0.1.109 (2026-12-30 🧾 주문 확인 모달 차수별 칸 분리 · 소량 단위 칩 · app.js?v=122 · styles.css?v=93 · 서버 Worker v22)
+   - v0.1.110: 금일 판매량 카드의 기간/기준 시각 줄(#intradayPeriod)과 '이송 제외'/'진행 중' 칩(#intradayChip) 제거 — ▲ 어제 돌파 배지 칩만 유지 · 탱크 이송 자동 차감(transferDetected)·낮 축하 보류는 뒷단 유지
+   캐시 v0.1.110 (2026-12-30 🧹 금일 판매량 기간줄·이송칩 제거 · app.js?v=123 · styles.css?v=94 · 서버 Worker v22)
    v0.1.72 푸시 클릭 팝업 수정:
    - notificationclick: 이미 열린 같은 출처 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내
      앱(app.js)이 ?action=price-advice 팝업 · 주문 확인 · 업무지시 탭을 바로 처리한다.
@@ -19,7 +20,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.109';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.110';
 var APP_SHELL = [
   './',
   './index.html',
@@ -27,8 +28,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=93',
-  './app.js?v=122',
+  './styles.css?v=94',
+  './app.js?v=123',
   './manifest.json?v=6',
   './manifest.json',
   // 곤지암 공용(기존 캐릭터 · v0.1.105 무수정)
