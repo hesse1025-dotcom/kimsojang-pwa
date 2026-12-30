@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.107';
+  var APP_VERSION = 'v0.1.108';
   
 
 
@@ -966,6 +966,9 @@
         kerosene: hk,
         total: htotal,
         deliveryAdjusted: !!ids.deliveryAdjusted,
+        transferDetected: !!ids.transferDetected,
+        transferLiters: (isFinite(Number(ids.transferLiters)) && Number(ids.transferLiters) > 0) ? Math.round(Number(ids.transferLiters)) : 0,
+        transferNote: ids.transferNote != null ? String(ids.transferNote) : '',
         note: ids.note != null ? String(ids.note) : ''
       };
       applied = true;
@@ -1169,6 +1172,9 @@
         kerosene: idKerosene,
         total: idTotal,
         deliveryAdjusted: !!ids.deliveryAdjusted,
+        transferDetected: !!ids.transferDetected,
+        transferLiters: (isFinite(Number(ids.transferLiters)) && Number(ids.transferLiters) > 0) ? Math.round(Number(ids.transferLiters)) : 0,
+        transferNote: ids.transferNote != null ? String(ids.transferNote) : '',
         note: ids.note != null ? String(ids.note) : ''
       };
       applied = true;
@@ -1404,6 +1410,9 @@
         kerosene: gidKerosene,
         total: gidTotal,
         deliveryAdjusted: !!gids.deliveryAdjusted,
+        transferDetected: !!gids.transferDetected,
+        transferLiters: (isFinite(Number(gids.transferLiters)) && Number(gids.transferLiters) > 0) ? Math.round(Number(gids.transferLiters)) : 0,
+        transferNote: gids.transferNote != null ? String(gids.transferNote) : '',
         note: gids.note != null ? String(gids.note) : ''
       };
       applied = true;
@@ -2037,6 +2046,38 @@
     return y + '-' + pad2(now.getUTCMonth() + 1) + '-' + pad2(now.getUTCDate());
   }
 
+  /* ▲ 어제 돌파 — 순수 함수(돌고래·곤지암 공통).
+     마감 전(낮 08:00~20:59 KST) 진행 중 누적 판매량이 직전 영업일(어제 마감 = closeKey-1일)을 넘은 순간.
+     - 탱크 간 이송(transferDetected) 감지 중에는 숫자가 부풀 수 있어 표시하지 않는다.
+     - 조용한 칩(▲ 어제 돌파 +X.X드럼) 전용 — 폭죽·팝업·확인 버튼 없음. */
+  function prevDayBeatEvaluate(store, nowMs) {
+    if (!store || !isAwardStationId(store.id)) return null;
+    if (!awardsDaytimeKst(nowMs)) return null;
+    var data = store.intradaySales;
+    if (!data || !data.baseAt) return null;
+    if (data.transferDetected) return null;
+    var total = Math.max(0, Number(data.total) || 0);
+    if (!(total > 0)) return null;
+    var closeKey = intradayCloseDateKey(data, nowMs);
+    if (closeKey !== awardClockDateKey(nowMs)) return null;
+    var prevKey = awardDateShift(closeKey, -1);
+    var hist = (Array.isArray(store.salesHistory) ? store.salesHistory : []);
+    var prev = null;
+    for (var i = 0; i < hist.length; i++) {
+      if (hist[i] && String(hist[i].date || '') === prevKey) { prev = hist[i]; break; }
+    }
+    if (!prev) return null;
+    var prevTotal = salesEntryVal(prev, 'total');
+    if (!(prevTotal > 0)) return null;
+    if (!(total > prevTotal)) return null;
+    var diffDrums = toDrums(total - prevTotal);
+    return {
+      diffDrums: diffDrums,
+      prevTotal: prevTotal,
+      label: '▲ 어제 돌파 +' + fmt1(diffDrums) + '드럼'
+    };
+  }
+
   function intradaySameWeekdayTarget(store, data) {
     var hist = (store && Array.isArray(store.salesHistory) ? store.salesHistory : []).filter(function (e) {
       return e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''));
@@ -2072,10 +2113,24 @@
 
     var total = Math.max(0, Number(data.total) || 0);
     var isReset = !(total > 0);   /* 마감 직후 새 하루 집계(0 L) */
+    /* ▲ 어제 돌파 조용한 배지 칩 — 어제 마감 초과 + 이송 아님일 때만.
+       이송 감지 중(transferDetected)에는 헛표시 방지로 숨기고, 진행 중 칩 자리에 '이송 제외'만 짧게 보여 준다. */
+    var beatChip = $('intradayBeatChip');
+    var beat = prevDayBeatEvaluate(store, Date.now());
+    if (beatChip) {
+      if (beat) { beatChip.textContent = beat.label; beatChip.hidden = false; }
+      else { beatChip.textContent = ''; beatChip.hidden = true; }
+    }
     var chip = $('intradayChip');
     if (chip) {
-      chip.textContent = isReset ? '마감 직후 · 새 하루 집계 중' : '진행 중';
-      chip.classList.toggle('is-reset', isReset);
+      if (data.transferDetected) {
+        chip.textContent = '이송 제외';
+        chip.classList.remove('is-reset');
+      } else {
+        chip.textContent = isReset ? '마감 직후 · 새 하루 집계 중' : '진행 중';
+        chip.classList.toggle('is-reset', isReset);
+      }
+      chip.hidden = !!beat;
     }
     var baseAt = data.baseAt || '';
     var asOf = data.asOf || '';
@@ -2751,6 +2806,7 @@
     if (!awardsDaytimeKst(nowMs)) return null;
     var data = store.intradaySales;
     if (!data || !data.baseAt) return null;
+    if (data.transferDetected) return null;   /* v0.1.108: 탱크 간 이송 감지 중에는 낮 축하 팝업 보류 */
     var total = Math.max(0, Number(data.total) || 0);
     if (!(total > 0)) return null;
     var closeKey = intradayCloseDateKey(data, nowMs);   // 진행 중 영업일의 마감 예정일(baseAt+1일)

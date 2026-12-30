@@ -7,7 +7,8 @@
    - v0.1.106: 월별 손익 파일(data/pnl_history_2026.json) 삭제 — 손익은 Worker /api/pnl/history (잠금 해제 뒤에만 조회)
    - 버전별 캐시 이력 나열은 CHANGELOG.md 로 이동 (v0.1.106)
    - v0.1.107: 손익 잠금 게이트를 4자리 PIN 전용으로 정리(동그라미 8→4개 · 문구 '보관증 비밀번호 4자리를 입력해 주세요' · 4번째 숫자 입력 시 자동 제출 · 확인 버튼 제거)
-   캐시 v0.1.107 (2026-12-30 🔒 손익 잠금 4자리 PIN UI 정리 · app.js?v=120 · styles.css?v=91 · 서버 Worker v21 로직 무수정)
+   - v0.1.108: 탱크 간 이송(transferDetected) 감지 중 낮 축하 팝업 보류 · '이송 제외' 칩 · 금일 판매량 카드에 ▲ 어제 돌파 조용한 배지 칩(돌고래+곤지암)
+   캐시 v0.1.108 (2026-12-30 🔄 탱크 이송 자동 상계 연동 + ▲ 어제 돌파 칩 · app.js?v=121 · styles.css?v=92 · 서버 Worker v22)
    v0.1.72 푸시 클릭 팝업 수정:
    - notificationclick: 이미 열린 같은 출처 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내
      앱(app.js)이 ?action=price-advice 팝업 · 주문 확인 · 업무지시 탭을 바로 처리한다.
@@ -17,7 +18,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.107';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.108';
 var APP_SHELL = [
   './',
   './index.html',
@@ -25,8 +26,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=4',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=91',
-  './app.js?v=120',
+  './styles.css?v=92',
+  './app.js?v=121',
   './manifest.json?v=6',
   './manifest.json',
   // 곤지암 공용(기존 캐릭터 · v0.1.105 무수정)
