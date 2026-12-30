@@ -121,8 +121,9 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **어제 돌파 기준**: Worker v22 가 탱크 이송(`transferDetected`)을 이미 차감한 `intradaySales.total` 로 어제 마감과 비교 — `prevDayBeatEvaluate()` 의 이송 보류 한 줄 제거(예: 168.8 드럼 > 어제 167.0 드럼 → `▲ 어제 돌파 +1.8드럼`).
 - **유지**: Worker v22 탱크 이송 자동 차감(`transferDetected`·`transferLiters`·`transferNote` 정규화) · 낮 축하 팝업(`intraday-early-beat`) 이송 보류 안전장치 · `data/live.json`·Worker 무수정.
 - **캐시**: `APP_VERSION = 'v0.1.110'` · `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.110'` · `styles.css?v=94` · `app.js?v=123` · `index.html`·`gonjiam.html` `appVersion v0.1.110`.
-- **검증 (작성 중)**: 신규 `work/kimsojang-pwa-v01110-tests/test_v01110_intraday_clean.py` PASS 예정 · 회귀 v0.1.106/v0.1.107/v0.1.108/v0.1.109 PASS 예정.
-- **스크린샷**: `downloads/kimsojang_v01110_dolgorae_clean.png` (실배포 · 기간 줄 없음 · `이송 제외` 없음 · `▲ 어제 돌파 +X.X드럼`).
+- **검증 (2026-12-30 12:39 KST · Pages `built` `1be14f4` 배포 후 실측)**: 신규 `work/kimsojang-pwa-v01110-tests/test_v01110_intraday_clean.py` **71/71 PASS** — ① 기간 줄 비노출(새 HTML 요소 없음·과거 캐시 HTML 빈 값/hidden) ② `이송 제외`·`진행 중` 칩 비노출(이송·정상·0 L 모두) ③ 이송 감지 중에도 Worker v22 차감 `total` 그대로 표시(33,760 L → 168.8 드럼) · 차감 숫자 기준 `▲ 어제 돌파 +1.8드럼` · 낮 축하 `intraday-early-beat` 보류 유지(dolgorae·gonjiam) ④ 정상일 `▲ 어제 돌파 +6.5드럼` 유지 ⑤ 돌고래·곤지암 동일(헤더 HTML 동일 · 곤지암 이송일 +5.5드럼) · transferDetected/transferLiters/transferNote 정규화 3곳 유지 · CSS · `data/live.json` 무변경. 기존 회귀(버전·캐시버스터 기대값과 v0.1.110 변경분만 갱신한 `work/kimsojang-pwa-v01110-tests/regress/`): v0.1.106 **127/127 PASS** · v0.1.107 **58/58 PASS** · v0.1.108 **64/64 PASS** · v0.1.109 **130/130 PASS**.
+- **실배포 화면 실측 (12:39 KST · Worker v22 하이레벨 12:30 값 `transferDetected: true` · `transferLiters: 5,376` · `total: 34,233 L`)**: 돌고래 `금일 판매량` 카드 — 기간 줄 없음 · `이송 제외`/`진행 중` 칩 없음 · 차감된 34,233 L = **171.2 드럼** 기준 **`▲ 어제 돌파 +4.2드럼`** 배지 칩 표시(어제 12/29 33,391 L = 167.0 드럼 대비 +842 L).
+- **스크린샷**: `downloads/kimsojang_v01110_dolgorae_clean.png` (실배포 전체 화면 1920×945) · `downloads/kimsojang_v01110_dolgorae_clean_card.png` (금일 판매량 카드 확대 크롭).
 
 ### v0.1.109 업데이트 (2026-12-30) — 🧾 오늘 주문 확인 모달 개편 (차수별 칸 분리 · 번호 라벨 없음 · 고급/등유 소량 단위 칩)
 
