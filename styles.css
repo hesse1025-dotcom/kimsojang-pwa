@@ -1200,21 +1200,55 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .oc-meta-row strong { font-weight: 800; text-align: right; line-height: 1.4; word-break: keep-all; }
 
 .oc-items { display: grid; gap: 7px; }
+/* v0.1.109: 유종 카드 — 경유·무연은 차량 칸 분리(번호 라벨 없음) · 고급·등유는 소량 단위 칩 */
 .oc-item {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: block;
   background: var(--surface-2);
   border-radius: 13px;
-  padding: 8px 10px;
+  padding: 9px 10px;
 }
-.oc-item-main { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 96px; cursor: pointer; }
+.oc-item-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.oc-item-main { display: flex; align-items: center; gap: 7px; min-width: 0; cursor: pointer; }
 .oc-check { width: 22px; height: 22px; accent-color: var(--brand); flex-shrink: 0; margin: 0; }
 .oc-dot { width: 9px; height: 9px; border-radius: 99px; flex-shrink: 0; }
 .oc-item-name { font-size: 15px; font-weight: 800; }
-.oc-item .oc-qty { background: var(--surface); min-width: 118px; width: auto; max-width: 46%; min-height: 40px; padding: 7px 9px; font-size: 14px; }
-.oc-item .oc-custom { background: var(--surface); width: 100%; max-width: none; text-align: right; min-height: 40px; padding: 7px 10px; font-size: 14px; }
+.oc-item-sum { font-size: 12.5px; font-weight: 800; color: var(--brand); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.oc-item-sum:empty { display: none; }
+.oc-truck-ctl { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.oc-step {
+  min-width: 38px; min-height: 34px; padding: 0 12px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.oc-step-plus { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.oc-step:disabled { opacity: .4; }
+.oc-trucks { display: grid; gap: 6px; margin-top: 8px; }
+.oc-trucks[hidden] { display: none; }
+.oc-truck-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.oc-truck-sel {
+  flex: 1 1 100%; width: 100%; max-width: none; min-width: 0; min-height: 42px;
+  padding: 8px 34px 8px 12px; border: 1px solid var(--line); border-radius: 11px;
+  background-color: var(--surface); color: var(--text);
+  font-size: 14.5px; font-weight: 800; text-align: left; font-variant-numeric: tabular-nums;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23849089' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
+  cursor: pointer;
+}
+.oc-truck-custom, .oc-small-custom {
+  flex: 1 1 100%; width: 100%; max-width: none; min-height: 40px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--surface);
+  text-align: right; font-size: 14.5px; font-variant-numeric: tabular-nums;
+}
+.oc-small-custom { margin-top: 6px; }
+.oc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.oc-chip {
+  flex: 1 1 62px; min-height: 38px; padding: 0 6px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 13.5px; font-weight: 800; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.oc-chip.is-active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.oc-chips.is-off .oc-chip { opacity: .5; }
+.oc-chips.is-off .oc-chip.is-active { opacity: .8; }
 
 .oc-total {
   display: grid;
@@ -1230,6 +1264,7 @@ select.inp { text-align: left; width: auto; min-width: 152px; max-width: 58%; }
 .oc-total-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .oc-total-row > span { flex-shrink: 0; }
 .oc-total-row small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.oc-total-units { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .oc-order-total { font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 .oc-total-main strong { font-size: 21px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; }
 .oc-total-detail { font-size: 11.5px; line-height: 1.45; font-weight: 600; color: var(--muted); word-break: keep-all; white-space: pre-line; font-variant-numeric: tabular-nums; }

@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.108';
+  var APP_VERSION = 'v0.1.109';
   
 
 
@@ -4729,7 +4729,14 @@
   var serverState = { loaded: false, ok: false, pendingOrder: null, unpaidAlert: null, reportNotice: null, reportHistory: [], at: null, error: null };
   var serverStateFetching = false;
   var OC_FUELS = ['diesel', 'gasoline', 'premium', 'kerosene'];
-  var OC_PRESETS = [28000, 20000];
+  /* 주문 확인 모달 개편(v0.1.109) — 경유·무연은 1대(28,000L) 기준 차량 칸으로 분리(번호 라벨 없음),
+     고급·등유는 현실 소량 단위 원터치 칩. 제출 payload(items: 유종별 합산 qty)는 기존 Worker 스키마 그대로다. */
+  var OC_TRUCK_FUELS = ['diesel', 'gasoline'];
+  var OC_TRUCK_FULL = 28000;
+  var OC_TRUCK_PRESETS = [28000, 24000, 20000, 16000, 12000, 8000];
+  var OC_SMALL_PRESETS = { premium: [8000, 12000, 16000, 20000], kerosene: [4000, 8000, 12000, 16000] };
+  var OC_SMALL_DEFAULT = { premium: 16000, kerosene: 4000 };
+  var ocDraft = {};   // 모달에서 편집 중인 주문 초안 { diesel: { checked, trucks: [...] }, premium: { checked, qty, custom } ... }
   var ocSubmitting = false;
   var ocModalOrderId = null;      // 지금 모달에 떠 있는 주문안 orderId
   var ocDismissedOrderId = null;  // 사용자가 모달의 닫기(×)로 닫아 둔 주문안 orderId (세션 중)
@@ -4904,49 +4911,162 @@
     return null;
   }
 
-  function buildOrderItemRows(order) {
-    var el = $('ocItems');
-    if (!el) return;
-    el.innerHTML = OC_FUELS.map(function (fuel) {
+  function ocIsTruckFuel(fuel) { return OC_TRUCK_FUELS.indexOf(fuel) >= 0; }
+
+  // 합계 리터를 1대(28,000L) 기준 칸으로 분해 — 112,000 → [28,000 × 4] · 76,000 → [28,000, 28,000, 20,000]
+  function ocSplitTruckQtys(qty) {
+    var total = Math.round(Number(qty) || 0);
+    if (!(total > 0)) return [];
+    var n = Math.ceil(total / OC_TRUCK_FULL);
+    var out = [];
+    for (var i = 0; i < n - 1; i++) out.push(OC_TRUCK_FULL);
+    out.push(total - OC_TRUCK_FULL * (n - 1));
+    return out;
+  }
+
+  function ocTruckLiters(trucks) {
+    var q = 0;
+    (trucks || []).forEach(function (t) { q += Math.max(0, Math.round(Number(t) || 0)); });
+    return q;
+  }
+
+  function ocTruckSummaryText(trucks) {
+    var n = 0, q = 0;
+    (trucks || []).forEach(function (t) {
+      var v = Math.max(0, Math.round(Number(t) || 0));
+      if (v > 0) { n += 1; q += v; }
+    });
+    return n + '대 · ' + fmt(q) + 'L';
+  }
+
+  function ocDraftFromOrder(order) {
+    var draft = {};
+    OC_FUELS.forEach(function (fuel) {
       var it = findPendingItem(order, fuel);
-      var qty = it ? (Number(it.qty) || 0) : 0;
-      var checked = !!(it && qty > 0);
-      var preset;
-      if (qty > 0) preset = OC_PRESETS.indexOf(qty) >= 0 ? qty : 'custom';
-      else preset = (fuel === 'diesel' || fuel === 'gasoline') ? 28000 : 20000;
-      var isCustom = preset === 'custom';
-      return '<div class="oc-item" data-fuel="' + fuel + '">' +
+      var qty = it ? Math.round(Number(it.qty) || 0) : 0;
+      if (ocIsTruckFuel(fuel)) {
+        draft[fuel] = { checked: qty > 0, trucks: qty > 0 ? ocSplitTruckQtys(qty) : [OC_TRUCK_FULL] };
+      } else {
+        var presets = OC_SMALL_PRESETS[fuel] || [];
+        var val = qty > 0 ? qty : (OC_SMALL_DEFAULT[fuel] || 0);
+        draft[fuel] = { checked: qty > 0, qty: val, custom: presets.indexOf(val) < 0 };
+      }
+    });
+    return draft;
+  }
+
+  function ocTruckOptionsHtml(val) {
+    var v = Math.round(Number(val) || 0);
+    var isPreset = OC_TRUCK_PRESETS.indexOf(v) >= 0;
+    var html = '';
+    OC_TRUCK_PRESETS.forEach(function (p) {
+      html += '<option value="' + p + '"' + ((isPreset && p === v) ? ' selected' : '') + '>' + fmt(p) + 'L</option>';
+    });
+    html += '<option value="custom"' + (isPreset ? '' : ' selected') + '>직접 입력</option>';
+    return html;
+  }
+
+  function ocTruckRowHtml(fuel, idx, val) {
+    var v = Math.round(Number(val) || 0);
+    var isPreset = OC_TRUCK_PRESETS.indexOf(v) >= 0;
+    var label = esc(FUELS[fuel].label);
+    return '<div class="oc-truck-row">' +
+      '<select class="inp oc-truck-sel" id="ocSel_' + fuel + '_' + idx + '" aria-label="' + label + ' 수량">' +
+        ocTruckOptionsHtml(v) +
+      '</select>' +
+      '<input class="inp oc-truck-custom" id="ocTruckCustom_' + fuel + '_' + idx + '" type="number" inputmode="numeric" min="0" step="500" placeholder="직접 입력 (L)" value="' + (isPreset ? '' : v) + '"' + (isPreset ? ' hidden' : '') + ' aria-label="' + label + ' 직접 입력(L)">' +
+    '</div>';
+  }
+
+  // 차량 칸 추가/삭제 — 최솟값 1칸은 유지
+  function ocApplyTruckStep(st, step) {
+    if (!st) return false;
+    if (!st.trucks) st.trucks = [];
+    if (step === 'plus') { st.trucks.push(OC_TRUCK_FULL); return true; }
+    if (step === 'minus' && st.trucks.length > 1) { st.trucks.pop(); return true; }
+    return false;
+  }
+
+  // 차량 칸 select — 'custom' 이면 숫자 입력칸에서 받는다(값은 유지)
+  function ocApplyTruckSelect(st, idx, value) {
+    if (!st || !st.trucks) return false;
+    if (value === 'custom') return false;
+    st.trucks[idx] = Number(value) || 0;
+    return true;
+  }
+
+  // 소량 유종(고급·등유) 원터치 칩 — 누르면 체크되고 수량이 바뀐다
+  function ocApplyChip(st, chip) {
+    if (!st) return;
+    st.checked = true;
+    if (chip === 'custom') {
+      st.custom = true;
+    } else {
+      st.qty = Number(chip) || 0;
+      st.custom = false;
+    }
+  }
+
+  // 유종 카드 1개 HTML — 차량 칸에는 1차·2차·1대·2대 같은 번호 라벨을 붙이지 않는다(v0.1.109)
+  function ocItemCardHtml(fuel, st) {
+    var label = esc(FUELS[fuel].label);
+    var checked = !!(st && st.checked);
+    var isTruck = ocIsTruckFuel(fuel);
+    var html = '<div class="oc-item' + (checked ? ' is-checked' : '') + '" data-fuel="' + fuel + '" id="ocItem_' + fuel + '">' +
+      '<div class="oc-item-head">' +
         '<label class="oc-item-main">' +
           '<input type="checkbox" class="oc-check" id="ocChk_' + fuel + '"' + (checked ? ' checked' : '') + '>' +
           '<span class="oc-dot ' + FUELS[fuel].className + '" aria-hidden="true"></span>' +
-          '<span class="oc-item-name">' + esc(FUELS[fuel].label) + '</span>' +
-        '</label>' +
-        '<select class="inp oc-qty" id="ocQty_' + fuel + '" aria-label="' + esc(FUELS[fuel].label) + ' 수량">' +
-          '<option value="28000"' + (preset === 28000 ? ' selected' : '') + '>28,000L</option>' +
-          '<option value="20000"' + (preset === 20000 ? ' selected' : '') + '>20,000L</option>' +
-          '<option value="custom"' + (isCustom ? ' selected' : '') + '>직접 입력</option>' +
-        '</select>' +
-        '<input class="inp oc-custom" id="ocCustom_' + fuel + '" type="number" inputmode="numeric" min="0" step="100" placeholder="직접 입력 (L)" value="' + (isCustom ? qty : '') + '"' + (isCustom ? '' : ' hidden') + ' aria-label="' + esc(FUELS[fuel].label) + ' 직접 입력(L)">' +
-      '</div>';
-    }).join('');
+          '<span class="oc-item-name">' + label + '</span>' +
+        '</label>';
+    if (isTruck) {
+      if (checked) {
+        var trucks = (st && st.trucks) || [];
+        html += '<span class="oc-item-sum" id="ocSum_' + fuel + '">' + ocTruckSummaryText(trucks) + '</span>' +
+          '<span class="oc-truck-ctl">' +
+            '<button type="button" class="oc-step oc-step-minus" data-oc-step="minus" data-fuel="' + fuel + '" aria-label="' + label + ' 한 대 빼기"' + (trucks.length <= 1 ? ' disabled' : '') + '>−</button>' +
+            '<button type="button" class="oc-step oc-step-plus" data-oc-step="plus" data-fuel="' + fuel + '" aria-label="' + label + ' 한 대 추가">+차</button>' +
+          '</span>';
+      }
+      var rows = '';
+      if (st) (st.trucks || []).forEach(function (t, i) { rows += ocTruckRowHtml(fuel, i, t); });
+      html += '</div>' +
+        '<div class="oc-trucks" id="ocTrucks_' + fuel + '"' + (checked ? '' : ' hidden') + '>' + rows + '</div>';
+    } else {
+      html += '</div>';
+      var presets = OC_SMALL_PRESETS[fuel] || [];
+      var chips = '';
+      presets.forEach(function (p) {
+        var on = !!st && !st.custom && Math.round(Number(st.qty) || 0) === p;
+        chips += '<button type="button" class="oc-chip' + (on ? ' is-active' : '') + '" data-chip="' + p + '" data-fuel="' + fuel + '">' + fmt(p) + 'L</button>';
+      });
+      var customOn = !!(st && st.custom);
+      chips += '<button type="button" class="oc-chip' + (customOn ? ' is-active' : '') + '" data-chip="custom" data-fuel="' + fuel + '">직접 입력</button>';
+      html += '<div class="oc-chips' + (checked ? '' : ' is-off') + '" id="ocChips_' + fuel + '">' + chips + '</div>' +
+        '<input class="inp oc-custom oc-small-custom" id="ocCustom_' + fuel + '" type="number" inputmode="numeric" min="0" step="100" placeholder="직접 입력 (L)" value="' + (customOn ? (Math.round(Number(st && st.qty) || 0) || '') : '') + '"' + (customOn ? '' : ' hidden') + ' aria-label="' + label + ' 직접 입력(L)">';
+    }
+    html += '</div>';
+    return html;
   }
 
-  function updateOcCustomVisibility(fuel) {
-    var sel = $('ocQty_' + fuel);
-    var inp = $('ocCustom_' + fuel);
-    if (!sel || !inp) return;
-    inp.hidden = sel.value !== 'custom';
+  function renderOcItems() {
+    var el = $('ocItems');
+    if (!el) return;
+    el.innerHTML = OC_FUELS.map(function (fuel) { return ocItemCardHtml(fuel, ocDraft[fuel]); }).join('');
   }
 
-  function collectOrderItems() {
+  function buildOrderItemRows(order) {
+    ocDraft = ocDraftFromOrder(order || {});
+    renderOcItems();
+  }
+
+  function ocDraftItems(draft) {
     var order = serverState.pendingOrder || {};
     var items = [];
     OC_FUELS.forEach(function (fuel) {
-      var chk = $('ocChk_' + fuel);
-      var sel = $('ocQty_' + fuel);
-      var inp = $('ocCustom_' + fuel);
-      if (!chk || !sel || !chk.checked) return;
-      var qty = sel.value === 'custom' ? Math.round(Number(inp && inp.value) || 0) : Number(sel.value);
+      var st = draft && draft[fuel];
+      if (!st || !st.checked) return;
+      var qty = ocIsTruckFuel(fuel) ? ocTruckLiters(st.trucks) : Math.max(0, Math.round(Number(st.qty) || 0));
       if (!qty || qty <= 0) return;
       var orig = findPendingItem(order, fuel);
       var unitPrice = null;
@@ -4959,7 +5079,46 @@
     return items;
   }
 
+  function ocDraftTotals(draft) {
+    var trucks = 0, liters = 0, smallOn = false;
+    OC_FUELS.forEach(function (fuel) {
+      var st = draft && draft[fuel];
+      if (!st || !st.checked) return;
+      if (ocIsTruckFuel(fuel)) {
+        (st.trucks || []).forEach(function (t) {
+          var v = Math.max(0, Math.round(Number(t) || 0));
+          if (v > 0) { trucks += 1; liters += v; }
+        });
+      } else {
+        var q = Math.max(0, Math.round(Number(st.qty) || 0));
+        if (q > 0) { liters += q; smallOn = true; }
+      }
+    });
+    if (trucks === 0 && smallOn) trucks = 1;   // 소량 유종만 선택해도 1대분으로 표시
+    return { trucks: trucks, liters: liters };
+  }
+
+  function collectOrderItems() {
+    return ocDraftItems(ocDraft);
+  }
+
+  // 상단 '총 주문 대수' · 하단 '신규 주문 합계 (N대 · XX,000L)' · 유종별 '4대 · 112,000L' 실시간 갱신
+  function updateOcSums() {
+    if (!ocDraft || !ocDraft[OC_FUELS[0]]) return;
+    OC_TRUCK_FUELS.forEach(function (fuel) {
+      var el = $('ocSum_' + fuel);
+      var st = ocDraft[fuel];
+      if (el) el.textContent = (st && st.checked) ? ocTruckSummaryText(st.trucks) : '';
+    });
+    var totals = ocDraftTotals(ocDraft);
+    var topEl = $('ocTotalTrucks');
+    if (topEl) topEl.textContent = '총 ' + totals.trucks + '대 (' + fmt(totals.liters) + 'L)';
+    var unitsEl = $('ocTotalUnits');
+    if (unitsEl) unitsEl.textContent = '(' + totals.trucks + '대 · ' + fmt(totals.liters) + 'L)';
+  }
+
   function updateOcDeposit() {
+    updateOcSums();
     var order = serverState.pendingOrder || {};
     var items = collectOrderItems();
     var el = $('ocDeposit');
@@ -5924,10 +6083,9 @@
     var store = activeStore();
     $('ocArrival').textContent = order.arrivalDate || order.title || '—';
     $('ocStock').textContent = stockSummaryText(store);
-    $('ocOrderId').textContent = order.orderId || '—';
+    if ($('ocOrderId')) $('ocOrderId').textContent = order.orderId || '—';
     $('ocNote').value = order.note || '';
     buildOrderItemRows(order);
-    OC_FUELS.forEach(updateOcCustomVisibility);
     updateOcDeposit();
     syncOcButtons();
     openModal('orderConfirmModal');
@@ -6318,14 +6476,86 @@
     }
   }
   if ($('ocItems')) {
+    // v0.1.109: 주문 모달 — 체크박스 · 차량 칸 select/직접 입력 · +차/− · 소량 유종 원터치 칩
     $('ocItems').addEventListener('change', function (e) {
       var t = e.target;
-      if (t && t.id && t.id.indexOf('ocQty_') === 0) updateOcCustomVisibility(t.id.slice(6));
-      updateOcDeposit();
+      if (!t || !t.id) return;
+      if (t.id.indexOf('ocChk_') === 0) {
+        var fuel = t.id.slice(6);
+        var st = ocDraft[fuel];
+        if (st) {
+          st.checked = !!t.checked;
+          if (ocIsTruckFuel(fuel) && (!st.trucks || !st.trucks.length)) st.trucks = [OC_TRUCK_FULL];
+          renderOcItems();
+        }
+        updateOcDeposit();
+        return;
+      }
+      if (t.id.indexOf('ocSel_') === 0) {
+        var parts = t.id.slice(6).split('_');
+        var f2 = parts[0];
+        var idx = Number(parts[1]) || 0;
+        var s2 = ocDraft[f2];
+        if (!s2 || !s2.trucks) return;
+        var inp = $('ocTruckCustom_' + f2 + '_' + idx);
+        if (t.value === 'custom') {
+          if (inp) { if (!inp.value) inp.value = Math.round(Number(s2.trucks[idx]) || 0) || ''; inp.hidden = false; if (inp.focus) inp.focus(); }
+        } else {
+          ocApplyTruckSelect(s2, idx, t.value);
+          if (inp) inp.hidden = true;
+        }
+        updateOcDeposit();
+        return;
+      }
+      if (t.id.indexOf('ocCustom_') === 0) {
+        var f3 = t.id.slice(9);
+        if (ocDraft[f3]) { ocDraft[f3].qty = Math.max(0, Math.round(Number(t.value) || 0)); ocDraft[f3].custom = true; }
+        updateOcDeposit();
+      }
     });
     $('ocItems').addEventListener('input', function (e) {
       var t = e.target;
-      if (t && t.id && t.id.indexOf('ocCustom_') === 0) updateOcDeposit();
+      if (!t || !t.id) return;
+      if (t.id.indexOf('ocTruckCustom_') === 0) {
+        var parts = t.id.slice(14).split('_');
+        var st = ocDraft[parts[0]];
+        var idx = Number(parts[1]) || 0;
+        if (st && st.trucks) st.trucks[idx] = Math.max(0, Math.round(Number(t.value) || 0));
+        updateOcDeposit();
+        return;
+      }
+      if (t.id.indexOf('ocCustom_') === 0) {
+        var f2 = t.id.slice(9);
+        if (ocDraft[f2]) { ocDraft[f2].qty = Math.max(0, Math.round(Number(t.value) || 0)); ocDraft[f2].custom = true; }
+        updateOcDeposit();
+      }
+    });
+    $('ocItems').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!btn) return;
+      var step = btn.getAttribute('data-oc-step');
+      if (step) {
+        var fuel = btn.getAttribute('data-fuel');
+        var st = ocDraft[fuel];
+        if (!st) return;
+        ocApplyTruckStep(st, step);
+        renderOcItems();
+        updateOcDeposit();
+        return;
+      }
+      var chip = btn.getAttribute('data-chip');
+      if (chip != null) {
+        var f2 = btn.getAttribute('data-fuel');
+        var s2 = ocDraft[f2];
+        if (!s2) return;
+        ocApplyChip(s2, chip);
+        renderOcItems();
+        updateOcDeposit();
+        if (chip === 'custom') {
+          var inp = $('ocCustom_' + f2);
+          if (inp && inp.focus) inp.focus();
+        }
+      }
     });
   }
   if ($('ocHoldBtn')) $('ocHoldBtn').addEventListener('click', function () { submitOrderDecision('held'); });
