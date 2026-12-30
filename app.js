@@ -2071,6 +2071,7 @@
     if (!(prevTotal > 0)) return null;
     if (!(total > prevTotal)) return null;
     var diffDrums = toDrums(total - prevTotal);
+    if (!(round1(diffDrums) > 0)) return null;   /* 0.0드럼 표시 방지 — 소수 1자리 반올림이 0 보다 커야 표시 */
     return {
       diffDrums: diffDrums,
       prevTotal: prevTotal,
