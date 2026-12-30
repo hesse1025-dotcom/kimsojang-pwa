@@ -121,7 +121,9 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **최소 표시**: 평소에는 문구를 추가하지 않고, 이송이 감지된 날에만 진행 중 칩 자리에 짧게 **`이송 제외`** 를 보여 줍니다.
 - **▲ 어제 돌파 조용한 배지 칩 (돌고래+곤지암 공통 · 시안 1안)**: 마감 전(낮 08:00~20:59 KST) 현재 `intradaySales` 합계가 직전 영업일(`closeKey-1일`, 어제 마감) 판매량을 넘었고 이송 감지 중이 아닐 때만 `금일 판매량` 제목 우측에 에메랄드 톤 작은 알약 칩 **`▲ 어제 돌파 +X.X드럼`** 표시(폭죽·팝업·확인 버튼 없음). 칩이 뜨면 같은 자리의 `진행 중` 칩은 숨깁니다. `?mode=ops` 에서도 동일 표시.
 - **캐시**: `APP_VERSION = 'v0.1.108'` · `sw.js CACHE_NAME = 'kimsojang-pwa-v0.1.108'` · `styles.css?v=92` · `app.js?v=121` · `index.html`·`gonjiam.html` `appVersion v0.1.108` · `data/live.json` 무수정.
-- **검증**: `work/kimsojang-pwa-v01108-tests/test_v01108_transfer_prevday_beat.py` (이하 결과는 배포 후 기록) · Worker `work/tmp-v22/harness.py` **46/46 PASS**.
+- **검증 (2026-12-30 10:56 KST · Pages 배포 후 실측)**: 신규 `work/kimsojang-pwa-v01108-tests/test_v01108_transfer_prevday_beat.py` **63/63 PASS** — ① 어제 초과+정상 → 칩 `▲ 어제 돌파 +6.5드럼` 표시·진행 중 숨김 ② 어제 미달/동일 → 숨김 ③ 어제 초과+이송 감지 → 숨김·`이송 제외` 칩 ④ 곤지암·`?mode=ops` 정상 표시 ⑤ 밤·새벽·다른 영업일 → 숨김 ⑥ 이송 중 낮 축하(조기 돌파) 보류(dolgorae·gonjiam) · 정규화 3곳 · CSS · `data/live.json` 무변경. 기존 보안 스위트(버전·캐시버스터 기대값만 v0.1.108 로 갱신) `test_v01106_security_optimization.py` **127/127 PASS** · `test_v01107_pin4_ui.py` **58/58 PASS** (원본 그대로는 버전 문자열 10건만 FAIL). Worker `work/tmp-v22/harness.py` **46/46 PASS** · 회귀 v17 18/18 · v18 51/51 · v19 102/102 · v20 70/71 · v21 129/130 (FAIL 1건은 각각 `/api/health` 버전 기대값 뿐).
+- **실서버 (2026-12-30 10:43·10:50 KST Worker v22 배포 후)**: `/api/health` `v:22` · 수동 싱크에서 오늘 돌고래 이송 시드 **5,376 L**(`T4→T1 이송 5,376 L`) 자동 감지 · `intradaySales` 경유 **23,233 → 17,928 L** · 합계 **36,333 → 31,067 L(155.3 드럼)** → 10:50 크론 후 **31,251 L(156.3 드럼)** 유지(이전 35,415 L/177.1드럼) · 앱 `금일 판매량` 카드에 **`이송 제외`** 칩 표시 · `/api/state` ETag 304 · `/api/pnl/history`·`/api/pnl/live` 무인증 401 유지.
+- **스크린샷**: `downloads/kimsojang_v01108_dolgorae_transfer.png` (실배포 · 이송 제외 · 156.3 드럼) · `downloads/kimsojang_v01108_prevday_beat_chip.png` (실배포 화면에 시안 1안 상태를 테스트 렌더 — `▲ 어제 돌파 +10.0드럼` 칩 · 제목 우측 · 177.0 드럼).
 
 ### v0.1.107 업데이트 (2026-12-30) — 🔒 손익 잠금 4자리 PIN UI 정리 (동그라미 4개 · 4번째 숫자 자동 제출 · 확인 버튼 제거)
 
