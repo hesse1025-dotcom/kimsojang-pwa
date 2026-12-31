@@ -916,41 +916,41 @@
     ]
   },
   "marketSignal": {
-    "updated": "12/31 07:50",
-    "syncedAt": "2026-12-31T07:50:00+09:00",
+    "updated": "1/1 07:50",
+    "syncedAt": "2027-01-01T07:50:00+09:00",
     "note": "시범 표시 · 1/9 주평 전환 대비",
-    "score": -3,
-    "signal": "down",
-    "label": "하락 · 재고 축소",
-    "targetDays": "1.5~2.0일분",
+    "score": 2,
+    "signal": "hold",
+    "label": "보합 · 유지",
+    "targetDays": "2.5~3.0일분",
     "wti": {
-      "price": 76.36,
-      "changePct": -3.26
+      "price": 80.87,
+      "changePct": 5.91
     },
     "brent": {
-      "price": 87.03,
-      "changePct": -2.62
+      "price": 90.33,
+      "changePct": 7.13
     },
     "dubai": {
-      "price": 82.64,
-      "changePct": -0.72
+      "price": 80.9,
+      "changePct": 2.53
     },
     "usdkrw": {
-      "price": 1336.3,
-      "change": 3.3
+      "price": 1327.4,
+      "change": 1.5
     },
     "axes": {
-      "oil": -3,
-      "fx": 1,
-      "geo": 2,
+      "oil": 3,
+      "fx": -1,
+      "geo": 3,
       "supply": -2,
       "domestic": -1
     },
     "summary": "",
     "drivers": [
-      "WTI 76달러 · 하루 3.3% 급락",
-      "EIA 원유재고 496만 배럴 깜짝 증가",
-      "호르무즈 유조선 잇단 피격 · 이란 위협"
+      "트럼프 이란 공습 재개 검토로 유가 급등",
+      "EIA 재고 급증·2027 공급과잉 전망 부담",
+      "원화 강세·휘발유 최고가 해제로 상쇄"
     ],
     "history": [
       {
@@ -987,6 +987,11 @@
         "date": "2026-12-31",
         "score": -3,
         "signal": "down"
+      },
+      {
+        "date": "2027-01-01",
+        "score": 2,
+        "signal": "hold"
       }
     ]
   }
