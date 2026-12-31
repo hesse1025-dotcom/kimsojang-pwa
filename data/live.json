@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "description": "김소장 PWA 실시간 동기화 데이터 — 하이레벨 재고·오피넷 유가·e-Biz 여신·주문·입고. 공개 저장소이므로 계좌번호·사업자번호·전화번호·비밀번호·실제 주문/배차번호는 포함하지 않는다.",
   "dolgorae": {
-    "updated": "12/31 13:09",
-    "syncedAt": "2026-12-31T13:09:54+09:00",
+    "updated": "12/31 14:04",
+    "syncedAt": "2026-12-31T14:04:18+09:00",
     "tanks": [
       {
         "id": "T1",
         "label": "경유주",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 7892,
+        "vol": 6822,
         "cap": 50000
       },
       {
@@ -18,7 +18,7 @@
         "label": "휘발주",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 32607,
+        "vol": 31842,
         "cap": 50000
       },
       {
@@ -26,7 +26,7 @@
         "label": "고급",
         "fuel": "premium",
         "role": "premium",
-        "vol": 876,
+        "vol": 850,
         "cap": 50000
       },
       {
@@ -42,7 +42,7 @@
         "label": "휘발",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 21439,
+        "vol": 21141,
         "cap": 50000
       },
       {
@@ -50,7 +50,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 2671,
+        "vol": 2522,
         "cap": 50000
       },
       {
@@ -63,10 +63,10 @@
       }
     ],
     "dailyAvg": {
-      "diesel": 18271,
-      "gasoline": 14590,
-      "premium": 1518,
-      "kerosene": 667
+      "diesel": 18458,
+      "gasoline": 14715,
+      "premium": 1353,
+      "kerosene": 551
     },
     "dailySalesHistory": [
       {
@@ -203,21 +203,30 @@
         "premium": 1414,
         "kerosene": 780,
         "total": 38213
+      },
+      {
+        "date": "2026-12-31",
+        "period": "12/30 14:03 → 12/31 14:03",
+        "diesel": 24741,
+        "gasoline": 14766,
+        "premium": 599,
+        "kerosene": 163,
+        "total": 40269
       }
     ],
     "intradaySales": {
-      "baseAt": "12/30 14:03",
-      "asOf": "12/31 13:09",
-      "diesel": 23556,
-      "gasoline": 13703,
-      "premium": 654,
-      "kerosene": 163,
-      "total": 38076,
-      "deliveryAdjusted": true,
+      "baseAt": "12/31 14:03",
+      "asOf": "12/31 14:04",
+      "diesel": 26,
+      "gasoline": 0,
+      "premium": 22,
+      "kerosene": 0,
+      "total": 48,
+      "deliveryAdjusted": false,
       "transferDetected": false,
       "transferLiters": 0,
       "transferNote": "",
-      "note": "14:03 마감 기준 누적 (입고 보정) · e-Biz 실출하 보정 무연 28,179 L · 10분마다 자동 갱신"
+      "note": "14:03 마감 기준 누적 (입고 없음) · 10분마다 자동 갱신"
     },
     "prices": {
       "updated": "12/31 08:05",
@@ -473,8 +482,8 @@
     "name": "곤지암 셀프 S-OIL",
     "region": "경기 광주 곤지암읍",
     "address": "경기 광주시 곤지암읍 광여로 100",
-    "updated": "12/31 13:09",
-    "syncedAt": "2026-12-31T13:09:54+09:00",
+    "updated": "12/31 14:04",
+    "syncedAt": "2026-12-31T14:04:18+09:00",
     "source": "hilevel(mon.hilevel.co.kr) 곤지암셀프 · opinet API",
     "tanks": [
       {
@@ -482,7 +491,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "dieselMain",
-        "vol": 38008,
+        "vol": 37775,
         "cap": 50000
       },
       {
@@ -490,7 +499,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 10732,
+        "vol": 10441,
         "cap": 50000
       },
       {
@@ -498,7 +507,7 @@
         "label": "경유",
         "fuel": "diesel",
         "role": "aux",
-        "vol": 19028,
+        "vol": 18817,
         "cap": 50000
       },
       {
@@ -514,7 +523,7 @@
         "label": "휘발유",
         "fuel": "gasoline",
         "role": "gasMain",
-        "vol": 24233,
+        "vol": 23984,
         "cap": 50000
       },
       {
@@ -522,7 +531,7 @@
         "label": "휘발유",
         "fuel": "gasoline",
         "role": "aux",
-        "vol": 11550,
+        "vol": 11472,
         "cap": 50000
       },
       {
@@ -530,7 +539,7 @@
         "label": "등유",
         "fuel": "kerosene",
         "role": "kerosene",
-        "vol": 2509,
+        "vol": 2396,
         "cap": 10000
       }
     ],
@@ -602,14 +611,17 @@
     ],
     "intradaySales": {
       "baseAt": "12/31 13:09",
-      "asOf": "12/31 13:09",
-      "diesel": 0,
-      "gasoline": 0,
+      "asOf": "12/31 14:04",
+      "diesel": 735,
+      "gasoline": 327,
       "premium": 0,
-      "kerosene": 0,
-      "total": 0,
+      "kerosene": 113,
+      "total": 1175,
       "deliveryAdjusted": false,
-      "note": "13:09 마감 리셋 (24시간 입고 없음 · e-Biz 보정 없음) · 1/2 06:00 등유 4,000 배차대기 · T2 수분감지 이상 · T5 통신 간헐"
+      "transferDetected": false,
+      "transferLiters": 0,
+      "transferNote": "",
+      "note": "13:09 마감 기준 누적 (입고 없음) · 이상 1건 · 10분마다 자동 갱신"
     },
     "prices": {
       "updated": "12/27 10:39",
