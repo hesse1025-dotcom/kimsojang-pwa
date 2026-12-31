@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""김소장 PWA 돌고래주유소 전용 아이콘 · 헤더 아바타 · 어워드 캐릭터 생성 스크립트 (v0.1.105).
+"""김소장 PWA 아이콘 · 헤더 아바타 · 어워드 캐릭터 생성 스크립트 (v0.1.111).
 
-v0.1.105: 새 김소장 3D 캐릭터(4각 별 워터마크 제거 마스터 2048×2048, downloads/):
-  1) kimsojang_v01105_master_yellow_pump.png  — 연노랑 + 주유건·엄지척 → 돌고래 앱 아이콘 전체 + 돌고래 헤더 아바타
-  2) kimsojang_v01105_master_mint_thumb.png   — 연민트 + 엄지척        → 어워드 캐릭터 ksj-char-mint-thumb.png
-  3) kimsojang_v01105_master_green_wink.png   — 진한 초록 + 윙크·게이지 → 어워드 캐릭터 ksj-char-green-wink.png
-  4) kimsojang_v01105_master_yellow_gauge.png — 연노랑 + 게이지·엄지   → 어워드 캐릭터 ksj-char-yellow-gauge.png
-
-돌고래 전용 파일명(dolgorae-*)으로만 생성한다 — 곤지암이 쓰는 기존 icons/icon-*.png ·
-apple-touch-icon.png · favicon-32.png · header-avatar.png 는 덮어쓰지 않는다.
+v0.1.111: 사용자가 새로 보내준 김소장 3D 캐릭터(2048×2048, S-OIL 초록·골드 제복,
+동그란 금테 안경, 오른손 엄지척, 왼손 주유 노즐, 연한 노란 배경)로 앱의 모든
+캐릭터 이미지를 교체한다.
+  - 원본 오른쪽 아래(1888~1983 px)의 4각 별(Gemini 다이아몬드 워터마크)은
+    주변 배경색으로 inpaint 복원해 제거한 마스터 사용:
+    downloads/kimsojang_v01111_master_yellow_pump.png
+  - 공용(곤지암) 아이콘 icon-*.png · apple-touch-icon.png · favicon-32.png · header-avatar.png
+  - 돌고래 전용 아이콘 dolgorae-*.png
+  - 어워드 축하 팝업 캐릭터 ksj-char-green-wink / yellow-gauge / mint-thumb (256px)
 
 사용: python3 scripts/generate_icons.py
-출력: icons/dolgorae-icon-512.png, dolgorae-icon-192.png, dolgorae-apple-touch-icon.png,
-      dolgorae-favicon-32.png, dolgorae-icon-maskable-512.png, dolgorae-icon-maskable-192.png,
-      dolgorae-header-avatar.png, ksj-char-mint-thumb.png, ksj-char-green-wink.png, ksj-char-yellow-gauge.png
 """
 from pathlib import Path
 
@@ -21,16 +19,11 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "icons"
-DOWNLOADS = ROOT.parent.parent / "downloads"
+WORKSPACE = ROOT.parent.parent
+MASTER = WORKSPACE / "downloads" / "kimsojang_v01111_master_yellow_pump.png"
 
-MASTERS = {
-    "yellow_pump": DOWNLOADS / "kimsojang_v01105_master_yellow_pump.png",
-    "mint_thumb": DOWNLOADS / "kimsojang_v01105_master_mint_thumb.png",
-    "green_wink": DOWNLOADS / "kimsojang_v01105_master_green_wink.png",
-    "yellow_gauge": DOWNLOADS / "kimsojang_v01105_master_yellow_gauge.png",
-}
-# 헤더·어워드 아바타 크롭: 모자 꼭대기(모자·안경·얼굴)가 원형 안에 모두 들어오는 정사각형
-AVATAR_CROP = (380, 225, 1640, 1485)  # left, top, right, bottom (1260×1260)
+# 헤더·어워드 아바타 크롭: 모자 꼭대기(모자·안경·얼굴)가 원형 안에 모두 들어오는 정사각형 (1200×1200)
+AVATAR_CROP = (413, 205, 1613, 1405)  # left, top, right, bottom
 
 
 def sharp_resize(master: Image.Image, px: int) -> Image.Image:
@@ -50,36 +43,36 @@ def maskable(master: Image.Image, px: int) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    m1 = Image.open(MASTERS["yellow_pump"]).convert("RGB")
-    m2 = Image.open(MASTERS["mint_thumb"]).convert("RGB")
-    m3 = Image.open(MASTERS["green_wink"]).convert("RGB")
-    m4 = Image.open(MASTERS["yellow_gauge"]).convert("RGB")
+    m = Image.open(MASTER).convert("RGB")
 
-    for name, px in {
-        "dolgorae-icon-512.png": 512,
-        "dolgorae-icon-192.png": 192,
-        "dolgorae-apple-touch-icon.png": 180,
-        "dolgorae-favicon-32.png": 32,
-    }.items():
-        sharp_resize(m1, px).save(OUT / name, format="PNG", optimize=True)
-        print("saved", OUT / name, px)
+    # 공용(곤지암) + 돌고래 전용 — 같은 새 캐릭터로 두 세트 모두 재생성
+    for prefix in ("", "dolgorae-"):
+        for name, px in {
+            f"{prefix}icon-512.png": 512,
+            f"{prefix}icon-192.png": 192,
+            f"{prefix}apple-touch-icon.png": 180,
+            f"{prefix}favicon-32.png": 32,
+        }.items():
+            sharp_resize(m, px).save(OUT / name, format="PNG", optimize=True)
+            print("saved", OUT / name, px)
 
-    maskable(m1, 512).save(OUT / "dolgorae-icon-maskable-512.png", format="PNG", optimize=True)
-    maskable(m1, 192).save(OUT / "dolgorae-icon-maskable-192.png", format="PNG", optimize=True)
-    print("saved maskable 512 / 192")
+        maskable(m, 512).save(OUT / f"{prefix}icon-maskable-512.png", format="PNG", optimize=True)
+        maskable(m, 192).save(OUT / f"{prefix}icon-maskable-192.png", format="PNG", optimize=True)
+        print("saved maskable 512 / 192", prefix or "common")
 
-    for m, name, px in [
-        (m1, "dolgorae-header-avatar.png", 192),
-        (m2, "ksj-char-mint-thumb.png", 256),
-        (m3, "ksj-char-green-wink.png", 256),
-        (m4, "ksj-char-yellow-gauge.png", 256),
-    ]:
-        face = m.crop(AVATAR_CROP)
-        out = sharp_resize(face, px)
-        if name.endswith("header-avatar.png"):
-            out = out.convert("RGBA")
+    face = m.crop(AVATAR_CROP)
+
+    # 헤더 아바타 192 (원형 골드링 CSS 로 잘라 씀 · RGBA)
+    for name in ("header-avatar.png", "dolgorae-header-avatar.png"):
+        out = sharp_resize(face, 192).convert("RGBA")
         out.save(OUT / name, format="PNG", optimize=True)
-        print("saved", OUT / name, px)
+        print("saved", OUT / name, 192)
+
+    # 어워드 축하 팝업 캐릭터 3종 (256px · 새 캐릭터 하나로 통일)
+    for name in ("ksj-char-green-wink.png", "ksj-char-yellow-gauge.png", "ksj-char-mint-thumb.png"):
+        out = sharp_resize(face, 256)
+        out.save(OUT / name, format="PNG", optimize=True)
+        print("saved", OUT / name, 256)
 
 
 if __name__ == "__main__":

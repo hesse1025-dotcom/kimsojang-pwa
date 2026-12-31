@@ -113,6 +113,15 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.111 업데이트 (2026-12-31) — 🎨 김소장 새 3D 캐릭터 전면 교체 (공용·돌고래 아이콘 · 헤더 아바타 · 어워드 캐릭터 3종 · 워터마크 제거)
+
+- **배경**: 대표님이 새 김소장 캐릭터 이미지(S-OIL 초록·골드 제복 · 동그란 금테 안경 · 오른손 엄지척 · 왼손 주유 노즐 · 연한 노란 배경 · 2048×2048)를 보내며 앱의 캐릭터 이미지를 모두 교체해 달라고 지시.
+- **워터마크 제거**: 원본 오른쪽 아래(1888~1983 px) 4각 별(Gemini 다이아몬드)을 주변 배경색으로 inpaint 복원해 제거 → 마스터 `downloads/kimsojang_v01111_master_yellow_pump.png`.
+- **재생성 파일 17개**: 공용 `icons/icon-512·192.png` · `icon-maskable-512·192.png` · `apple-touch-icon.png` · `favicon-32.png` · `header-avatar.png` + 돌고래 전용 `icons/dolgorae-*` 7종 + 어워드 캐릭터 `icons/ksj-char-green-wink.png` · `ksj-char-yellow-gauge.png` · `ksj-char-mint-thumb.png`(256px).
+- **헤더 아바타**: 모자 꼭대기·안경·얼굴이 원형 골드링 안에 다 들어오는 크롭(413,205)–(1613,1405) → 192px RGBA.
+- **버전·캐시**: `APP_VERSION = 'v0.1.111'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.111'` · `styles.css?v=95` · `app.js?v=124` · `manifest.json?v=7` · `gonjiam-manifest.json?v=5` · 공용 아이콘 `?v=7` · `header-avatar.png?v=3` · 돌고래 아이콘 `?v=2` · `ksj-char-*` `?v=2` · `index.html`·`gonjiam.html` `appVersion v0.1.111`. `data/live.json` 무수정.
+- **검증 (작성 중)**: 스크립트·참조 정합성 확인 예정.
+
 ### v0.1.110 업데이트 (2026-12-30) — 🧹 금일 판매량 기간줄·이송칩 제거 · ▲ 어제 돌파는 이송 차감된 숫자 기준
 
 - **배경**: 대표님께서 금일 판매량 카드 캡처에 빨간 동그라미로 기간 줄(`12/29 14:03 마감 이후 · 12/30 12:20 기준`)과 `이송 제외` 칩을 지목하며 `"이거 지워 버려 그냥 이송 제외도"` 라고 지시. 이어 `▲ 어제 돌파` 배지를 이송 차감된 숫자 기준으로 표시하는 안(`지금 +1.8드럼`)을 선택.

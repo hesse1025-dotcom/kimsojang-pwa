@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.110';
+  var APP_VERSION = 'v0.1.111';
   
 
 
@@ -3077,18 +3077,19 @@
 
 
 
+  /* v0.1.111: 🎨 김소장 새 3D 캐릭터(초록·골드 제복 · 금테 안경 · 엄지척 · 주유 노즐) 전면 교체 — 공용·돌고래 아이콘 전체 + 헤더 아바타 + 어워드 팝업 캐릭터 3종 모두 새 캐릭터 · 이미지 ?v 갱신 */
   var AWARD_CHAR_BY_ID = {
-    'alltime-high': 'icons/ksj-char-green-wink.png?v=1',
-    'monthly-high': 'icons/ksj-char-green-wink.png?v=1',
-    'daily-big-20': 'icons/ksj-char-green-wink.png?v=1',
-    'prev-month-100': 'icons/ksj-char-yellow-gauge.png?v=1',
-    'intraday-early-beat': 'icons/ksj-char-yellow-gauge.png?v=1',
-    'streak-5': 'icons/ksj-char-mint-thumb.png?v=1',
-    'streak-3': 'icons/ksj-char-mint-thumb.png?v=1'
+    'alltime-high': 'icons/ksj-char-green-wink.png?v=2',
+    'monthly-high': 'icons/ksj-char-green-wink.png?v=2',
+    'daily-big-20': 'icons/ksj-char-green-wink.png?v=2',
+    'prev-month-100': 'icons/ksj-char-yellow-gauge.png?v=2',
+    'intraday-early-beat': 'icons/ksj-char-yellow-gauge.png?v=2',
+    'streak-5': 'icons/ksj-char-mint-thumb.png?v=2',
+    'streak-3': 'icons/ksj-char-mint-thumb.png?v=2'
   };
   var AWARD_CHAR_PRIORITY = ['alltime-high', 'monthly-high', 'daily-big-20', 'prev-month-100', 'intraday-early-beat', 'streak-5', 'streak-3'];
-  var AWARD_CHAR_DEFAULT = 'icons/dolgorae-header-avatar.png?v=1';
-  var AWARD_CHAR_GONJIAM = 'icons/header-avatar.png';
+  var AWARD_CHAR_DEFAULT = 'icons/dolgorae-header-avatar.png?v=2';
+  var AWARD_CHAR_GONJIAM = 'icons/header-avatar.png?v=3';
   function awardCharSrc(awards) {
     var ids = {};
     (Array.isArray(awards) ? awards : []).forEach(function (a) { if (a && a.id) ids[a.id] = 1; });

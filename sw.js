@@ -10,6 +10,8 @@
    - v0.1.108: 탱크 간 이송(transferDetected) 감지 중 낮 축하 팝업 보류 · '이송 제외' 칩 · 금일 판매량 카드에 ▲ 어제 돌파 조용한 배지 칩(돌고래+곤지암)
    - v0.1.109: 오늘 주문 확인 모달 개편 — 경유·무연 1대(28,000L) 기준 차량 칸 분리(번호 라벨 없음 · 상단 '4대 · 112,000L' · −/+차) · 고급 8/12/16/20k · 등유 4/8/12/16k 원터치 칩 · 상단 총 주문 대수 / 하단 합계 (N대 · XX,000L)
    - v0.1.110: 금일 판매량 카드의 기간/기준 시각 줄(#intradayPeriod)과 '이송 제외'/'진행 중' 칩(#intradayChip) 제거 — ▲ 어제 돌파 배지 칩만 유지 · 탱크 이송 자동 차감(transferDetected)·낮 축하 보류는 뒷단 유지
+   - v0.1.111: 🎨 김소장 새 3D 캐릭터 전면 교체 — 앱의 모든 캐릭터 이미지(공용·돌고래 아이콘 전체 · 헤더 아바타 · 어워드 팝업 캐릭터 3종)를 새 캐릭터로 재생성(오른쪽 아래 4각 별 워터마크 제거) · 공용 아이콘 ?v=7 · 돌고래 아이콘 ?v=2 · header-avatar ?v=3 · manifest.json?v=7 · gonjiam-manifest.json?v=5
+   캐시 v0.1.111 (2026-12-31 🎨 김소장 새 캐릭터 전면 교체 · app.js?v=124 · styles.css?v=95 · 서버 Worker v22)
    캐시 v0.1.110 (2026-12-30 🧹 금일 판매량 기간줄·이송칩 제거 · app.js?v=123 · styles.css?v=94 · 서버 Worker v22)
    v0.1.72 푸시 클릭 팝업 수정:
    - notificationclick: 이미 열린 같은 출처 창에 postMessage({ type: 'kimsojang-open-url', url }) 를 먼저 보내
@@ -20,38 +22,38 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.110';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.111';
 var APP_SHELL = [
   './',
   './index.html',
   './gonjiam.html',
-  './gonjiam-manifest.json?v=4',
+  './gonjiam-manifest.json?v=5',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=94',
-  './app.js?v=123',
-  './manifest.json?v=6',
+  './styles.css?v=95',
+  './app.js?v=124',
+  './manifest.json?v=7',
   './manifest.json',
-  // 곤지암 공용(기존 캐릭터 · v0.1.105 무수정)
-  './icons/header-avatar.png?v=2',
+  // 공용(곤지암) — v0.1.111 새 캐릭터로 교체
+  './icons/header-avatar.png?v=3',
   './icons/header-avatar.png',
-  './icons/apple-touch-icon.png?v=6',
-  './icons/favicon-32.png?v=6',
-  './icons/icon-192.png?v=6',
-  './icons/icon-512.png?v=6',
-  './icons/icon-maskable-512.png?v=6',
-  './icons/icon-maskable-192.png?v=6',
-  // 돌고래주유소 전용 새 캐릭터 (v0.1.105)
-  './icons/dolgorae-header-avatar.png?v=1',
-  './icons/dolgorae-apple-touch-icon.png?v=1',
-  './icons/dolgorae-favicon-32.png?v=1',
-  './icons/dolgorae-icon-192.png?v=1',
-  './icons/dolgorae-icon-512.png?v=1',
-  './icons/dolgorae-icon-maskable-512.png?v=1',
-  './icons/dolgorae-icon-maskable-192.png?v=1',
-  './icons/ksj-char-green-wink.png?v=1',
-  './icons/ksj-char-yellow-gauge.png?v=1',
-  './icons/ksj-char-mint-thumb.png?v=1',
+  './icons/apple-touch-icon.png?v=7',
+  './icons/favicon-32.png?v=7',
+  './icons/icon-192.png?v=7',
+  './icons/icon-512.png?v=7',
+  './icons/icon-maskable-512.png?v=7',
+  './icons/icon-maskable-192.png?v=7',
+  // 돌고래주유소 전용 새 캐릭터 (v0.1.111 교체)
+  './icons/dolgorae-header-avatar.png?v=2',
+  './icons/dolgorae-apple-touch-icon.png?v=2',
+  './icons/dolgorae-favicon-32.png?v=2',
+  './icons/dolgorae-icon-192.png?v=2',
+  './icons/dolgorae-icon-512.png?v=2',
+  './icons/dolgorae-icon-maskable-512.png?v=2',
+  './icons/dolgorae-icon-maskable-192.png?v=2',
+  './icons/ksj-char-green-wink.png?v=2',
+  './icons/ksj-char-yellow-gauge.png?v=2',
+  './icons/ksj-char-mint-thumb.png?v=2',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './icons/icon-192.png',
