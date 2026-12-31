@@ -113,6 +113,18 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.112 업데이트 (2026-12-31) — ↩️ 곤지암(공용) 캐릭터 이전 버전 복원 · 돌고래 새 3D 캐릭터 유지
+
+- **배경**: 대표님이 `"곤지암은 바꾸지 말고 그대로 둬"` 라고 지시 — 어머님이 보시는 곤지암 화면은 기존 캐릭터 그대로, 돌고래만 v0.1.111 새 3D 캐릭터 사용.
+- **복원 파일 7종 (곤지암 공용, `b0a52cf` = v0.1.111 직전 캐릭터)**: `icons/icon-512.png` · `icon-192.png` · `icon-maskable-512.png` · `icon-maskable-192.png` · `apple-touch-icon.png` · `favicon-32.png` · `header-avatar.png`. md5는 직전 커밋과 모두 일치(예: `header-avatar.png` `9fe26fa012a760983970b86d85ceea55` · `icon-512.png` `511d2d216da6014c8af931f68a13741d`).
+- **유지 파일 10종 (돌고래 새 캐릭터, `543d98a` 그대로)**: `icons/dolgorae-*` 7종 + 어워드 팝업 캐릭터 `icons/ksj-char-green-wink.png` · `yellow-gauge.png` · `mint-thumb.png`. md5는 v0.1.111과 모두 일치(예: `dolgorae-header-avatar.png` `188a9df7618b0c60ba29947bc056b353` · `ksj-char-*` `12781a780fc87cbd288dbb1c6672aff8`).
+- **어워드 팝업 캐릭터 분기**: 곤지암(`gonjiam.html` · `?station=gonjiam` · index 곤지암 전환)은 `AWARD_CHAR_GONJIAM = 'icons/header-avatar.png?v=4'`(복원된 이전 공용 캐릭터), 돌고래(`index.html`)는 `AWARD_CHAR_BY_ID`·`AWARD_CHAR_DEFAULT`(`ksj-char-*?v=2` · `dolgorae-header-avatar.png?v=2` — 새 캐릭터) 그대로. `index.html` 어워드 아바타 초기 `src`도 `icons/dolgorae-header-avatar.png?v=2` 로 맞춤.
+- **스크립트 안전장치**: `scripts/generate_icons.py` 는 돌고래 전용(`dolgorae-*`)·`ksj-char-*` 만 새 캐릭터로 생성하고 공용(곤지암) 아이콘은 덮어쓰지 않게 수정.
+- **버전·캐시**: `APP_VERSION = 'v0.1.112'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.112'` · `styles.css?v=96` · `app.js?v=125` · `gonjiam-manifest.json?v=6` · 공용 아이콘 `?v=8` · `header-avatar.png?v=4` · 돌고래 아이콘·`ksj-char-*` `?v=2` 유지 · `manifest.json?v=7` 유지 · `index.html`·`gonjiam.html` `appVersion v0.1.112`. `data/live.json` 무수정.
+- **검증 (2026-12-31 22:20 KST · Pages 배포 후 실측)**: 신규 `work/kimsojang-pwa-v01112-tests/test_v01112_gonjiam_restore.py` **63/63 PASS** — 복원 7종 = `b0a52cf` md5 · 유지 10종 = `543d98a` md5 · 어워드 팝업 분기 · 캐시버스터·APP_SHELL · `app.js`/`sw.js` 문법 · `data/live.json`·`manifest.json` 무변경.
+- **배포 확인**: `git push` `a7cb2d2` → GitHub Pages `built` (`a7cb2d2185386d56f40a88c3bb06e9191f2fbb7d`). 배포 `sw.js` `CACHE_NAME='kimsojang-pwa-v0.1.112'` · 배포 `app.js` `APP_VERSION='v0.1.112'` · 코드·매니페스트 6파일 + 아이콘 18종 모두 로컬과 배포본 md5 일치(곤지암 `header-avatar.png` `9fe26fa0…` = 이전 캐릭터 / 돌고래 `dolgorae-header-avatar.png` `188a9df7…` = 새 캐릭터). 실배포 `https://hesse1025-dotcom.github.io/kimsojang-pwa/gonjiam.html` 헤더 아바타 `icons/header-avatar.png?v=4` · 어워드 팝업 아바타도 `icons/header-avatar.png?v=4` · `v0.1.112` / `index.html` 헤더·어워드 아바타 `icons/dolgorae-header-avatar.png?v=2` · `v0.1.112` 확인. 스크린샷 `downloads/kimsojang_v01112_gonjiam_header.png` · `downloads/kimsojang_v01112_dolgorae_header.png`.
+- **참고**: 이미 홈 화면에 설치된 PWA 아이콘은 iOS가 설치 시점 아이콘을 저장하므로, 아이콘 변경은 앱 삭제 후 다시 홈 화면에 추가해야 보인다(기존과 동일).
+
 ### v0.1.111 업데이트 (2026-12-31) — 🎨 김소장 새 3D 캐릭터 전면 교체 (공용·돌고래 아이콘 · 헤더 아바타 · 어워드 캐릭터 3종 · 워터마크 제거)
 
 - **배경**: 대표님이 새 김소장 캐릭터 이미지(S-OIL 초록·골드 제복 · 동그란 금테 안경 · 오른손 엄지척 · 왼손 주유 노즐 · 연한 노란 배경 · 2048×2048)를 보내며 앱의 캐릭터 이미지를 모두 교체해 달라고 지시.
