@@ -11,6 +11,8 @@
    - v0.1.109: 오늘 주문 확인 모달 개편 — 경유·무연 1대(28,000L) 기준 차량 칸 분리(번호 라벨 없음 · 상단 '4대 · 112,000L' · −/+차) · 고급 8/12/16/20k · 등유 4/8/12/16k 원터치 칩 · 상단 총 주문 대수 / 하단 합계 (N대 · XX,000L)
    - v0.1.110: 금일 판매량 카드의 기간/기준 시각 줄(#intradayPeriod)과 '이송 제외'/'진행 중' 칩(#intradayChip) 제거 — ▲ 어제 돌파 배지 칩만 유지 · 탱크 이송 자동 차감(transferDetected)·낮 축하 보류는 뒷단 유지
    - v0.1.111: 🎨 김소장 새 3D 캐릭터 전면 교체 — 앱의 모든 캐릭터 이미지(공용·돌고래 아이콘 전체 · 헤더 아바타 · 어워드 팝업 캐릭터 3종)를 새 캐릭터로 재생성(오른쪽 아래 4각 별 워터마크 제거) · 공용 아이콘 ?v=7 · 돌고래 아이콘 ?v=2 · header-avatar ?v=3 · manifest.json?v=7 · gonjiam-manifest.json?v=5
+   - v0.1.112: ↩️ 곤지암(공용) 캐릭터 복원 — 공용 아이콘 7종(icon-512·192 · icon-maskable-512·192 · apple-touch-icon · favicon-32 · header-avatar)을 v0.1.111 이전 캐릭터로 되돌림 · 돌고래 전용(dolgorae-* 7종 · ksj-char-* 3종)은 새 캐릭터 유지 · 곤지암 어워드 팝업은 복원된 header-avatar · 공용 아이콘 ?v=8 · header-avatar ?v=4 · gonjiam-manifest.json?v=6
+   캐시 v0.1.112 (2026-12-31 ↩️ 곤지암 공용 캐릭터 복원 · app.js?v=125 · styles.css?v=96 · 서버 Worker v22)
    캐시 v0.1.111 (2026-12-31 🎨 김소장 새 캐릭터 전면 교체 · app.js?v=124 · styles.css?v=95 · 서버 Worker v22)
    캐시 v0.1.110 (2026-12-30 🧹 금일 판매량 기간줄·이송칩 제거 · app.js?v=123 · styles.css?v=94 · 서버 Worker v22)
    v0.1.72 푸시 클릭 팝업 수정:
@@ -22,27 +24,27 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.111';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.112';
 var APP_SHELL = [
   './',
   './index.html',
   './gonjiam.html',
-  './gonjiam-manifest.json?v=5',
+  './gonjiam-manifest.json?v=6',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=95',
-  './app.js?v=124',
+  './styles.css?v=96',
+  './app.js?v=125',
   './manifest.json?v=7',
   './manifest.json',
-  // 공용(곤지암) — v0.1.111 새 캐릭터로 교체
-  './icons/header-avatar.png?v=3',
+  // 공용(곤지암) — v0.1.112 이전 캐릭터 복원 (v0.1.111 이전으로 되돌림)
+  './icons/header-avatar.png?v=4',
   './icons/header-avatar.png',
-  './icons/apple-touch-icon.png?v=7',
-  './icons/favicon-32.png?v=7',
-  './icons/icon-192.png?v=7',
-  './icons/icon-512.png?v=7',
-  './icons/icon-maskable-512.png?v=7',
-  './icons/icon-maskable-192.png?v=7',
+  './icons/apple-touch-icon.png?v=8',
+  './icons/favicon-32.png?v=8',
+  './icons/icon-192.png?v=8',
+  './icons/icon-512.png?v=8',
+  './icons/icon-maskable-512.png?v=8',
+  './icons/icon-maskable-192.png?v=8',
   // 돌고래주유소 전용 새 캐릭터 (v0.1.111 교체)
   './icons/dolgorae-header-avatar.png?v=2',
   './icons/dolgorae-apple-touch-icon.png?v=2',

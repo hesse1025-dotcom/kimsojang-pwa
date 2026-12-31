@@ -3,6 +3,15 @@
 > v0.1.106(2026-12-30)부터 `app.js` 안에 쌓여 있던 버전별 이력 주석 블록을 이 파일로 옮겼습니다(동작 코드 변경 없음).
 > 아래는 원래 `app.js` 주석에 있던 이력 블록을 파일 순서대로 그대로 옮긴 것이며, 금액은 `○○○` 로 가렸습니다.
 
+## v0.1.112 (2026-12-31)
+
+- ↩️ **곤지암(공용) 캐릭터 복원** — 대표님 지시(`"곤지암은 바꾸지 말고 그대로 둬"`)에 따라 v0.1.111(`543d98a`)에서 함께 바뀐 공용 아이콘 7종을 직전 커밋(`b0a52cf`)의 이전 캐릭터로 되돌림: `icons/icon-512.png` · `icon-192.png` · `icon-maskable-512.png` · `icon-maskable-192.png` · `apple-touch-icon.png` · `favicon-32.png` · `header-avatar.png`.
+- 🐬 **돌고래 새 캐릭터 유지** — `icons/dolgorae-*` 7종과 어워드 팝업 캐릭터 `icons/ksj-char-green-wink`·`yellow-gauge`·`mint-thumb` 3종은 v0.1.111 새 3D 캐릭터 그대로. 돌고래 어워드 팝업(`AWARD_CHAR_BY_ID`·`AWARD_CHAR_DEFAULT`)은 새 캐릭터(`?v=2`), 곤지암 어워드 팝업(`AWARD_CHAR_GONJIAM`)은 복원된 공용 `header-avatar.png?v=4` 사용.
+- 🛡️ `scripts/generate_icons.py` 는 돌고래 전용(`dolgorae-*`)과 어워드 캐릭터(`ksj-char-*`)만 새 캐릭터로 생성하도록 바꿔 공용(곤지암) 아이콘을 덮어쓰지 않게 함.
+- **캐시 버스팅**: `APP_VERSION = 'v0.1.112'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.112'` · `styles.css?v=96` · `app.js?v=125` · `gonjiam-manifest.json?v=6` · 공용 아이콘 `?v=8` · `header-avatar.png?v=4` · 돌고래 아이콘·`ksj-char-*` `?v=2` 유지 · `manifest.json?v=7` 유지. `index.html` 어워드 아바타 초기 `src`를 돌고래 새 캐릭터(`icons/dolgorae-header-avatar.png?v=2`)로. `data/live.json` 무수정.
+
+---
+
 ## v0.1.111 (2026-12-31)
 
 - 🎨 **김소장 새 3D 캐릭터 전면 교체** — 사용자가 보내준 새 캐릭터(S-OIL 초록·골드 제복 · 동그란 금테 안경 · 오른손 엄지척 · 왼손 주유 노즐 · 연한 노란 배경, 2048×2048)로 앱의 **모든 캐릭터 이미지**를 재생성: 공용(곤지암) `icon-512·192` · `icon-maskable-512·192` · `apple-touch-icon` · `favicon-32` · `header-avatar` + 돌고래 전용 `dolgorae-*` 7종 + 어워드 축하 팝업 캐릭터 `ksj-char-green-wink`·`yellow-gauge`·`mint-thumb`(256px).

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""김소장 PWA 아이콘 · 헤더 아바타 · 어워드 캐릭터 생성 스크립트 (v0.1.111).
+"""김소장 PWA 돌고래 전용 아이콘 · 헤더 아바타 · 어워드 캐릭터 생성 스크립트 (v0.1.112).
 
 v0.1.111: 사용자가 새로 보내준 김소장 3D 캐릭터(2048×2048, S-OIL 초록·골드 제복,
-동그란 금테 안경, 오른손 엄지척, 왼손 주유 노즐, 연한 노란 배경)로 앱의 모든
-캐릭터 이미지를 교체한다.
+동그란 금테 안경, 오른손 엄지척, 왼손 주유 노즐, 연한 노란 배경)로 돌고래 전용
+아이콘 · 헤더 아바타 · 어워드 캐릭터를 생성한다.
   - 원본 오른쪽 아래(1888~1983 px)의 4각 별(Gemini 다이아몬드 워터마크)은
     주변 배경색으로 inpaint 복원해 제거한 마스터 사용:
     downloads/kimsojang_v01111_master_yellow_pump.png
-  - 공용(곤지암) 아이콘 icon-*.png · apple-touch-icon.png · favicon-32.png · header-avatar.png
-  - 돌고래 전용 아이콘 dolgorae-*.png
+  - 돌고래 전용 아이콘 dolgorae-*.png · dolgorae-header-avatar.png
   - 어워드 축하 팝업 캐릭터 ksj-char-green-wink / yellow-gauge / mint-thumb (256px)
+
+v0.1.112: 곤지암(공용) 아이콘 icon-*.png · apple-touch-icon.png · favicon-32.png ·
+header-avatar.png 는 v0.1.111 이전 캐릭터로 복원했으므로 이 스크립트로 덮어쓰지 않는다.
 
 사용: python3 scripts/generate_icons.py
 """
@@ -45,8 +47,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     m = Image.open(MASTER).convert("RGB")
 
-    # 공용(곤지암) + 돌고래 전용 — 같은 새 캐릭터로 두 세트 모두 재생성
-    for prefix in ("", "dolgorae-"):
+    # 돌고래 전용만 새 캐릭터로 재생성 — 공용(곤지암) 아이콘은 v0.1.112에서 이전 캐릭터로 복원함
+    for prefix in ("dolgorae-",):
         for name, px in {
             f"{prefix}icon-512.png": 512,
             f"{prefix}icon-192.png": 192,
@@ -62,8 +64,8 @@ def main() -> None:
 
     face = m.crop(AVATAR_CROP)
 
-    # 헤더 아바타 192 (원형 골드링 CSS 로 잘라 씀 · RGBA)
-    for name in ("header-avatar.png", "dolgorae-header-avatar.png"):
+    # 돌고래 헤더 아바타 192 (원형 골드링 CSS 로 잘라 씀 · RGBA) — 공용 header-avatar.png 는 건드리지 않음
+    for name in ("dolgorae-header-avatar.png",):
         out = sharp_resize(face, 192).convert("RGBA")
         out.save(OUT / name, format="PNG", optimize=True)
         print("saved", OUT / name, 192)
