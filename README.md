@@ -120,7 +120,8 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **재생성 파일 17개**: 공용 `icons/icon-512·192.png` · `icon-maskable-512·192.png` · `apple-touch-icon.png` · `favicon-32.png` · `header-avatar.png` + 돌고래 전용 `icons/dolgorae-*` 7종 + 어워드 캐릭터 `icons/ksj-char-green-wink.png` · `ksj-char-yellow-gauge.png` · `ksj-char-mint-thumb.png`(256px).
 - **헤더 아바타**: 모자 꼭대기·안경·얼굴이 원형 골드링 안에 다 들어오는 크롭(413,205)–(1613,1405) → 192px RGBA.
 - **버전·캐시**: `APP_VERSION = 'v0.1.111'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.111'` · `styles.css?v=95` · `app.js?v=124` · `manifest.json?v=7` · `gonjiam-manifest.json?v=5` · 공용 아이콘 `?v=7` · `header-avatar.png?v=3` · 돌고래 아이콘 `?v=2` · `ksj-char-*` `?v=2` · `index.html`·`gonjiam.html` `appVersion v0.1.111`. `data/live.json` 무수정.
-- **검증 (작성 중)**: 스크립트·참조 정합성 확인 예정.
+- **검증 (2026-12-31 20:32 KST · Pages 배포 후 실측)**: `git push` `543d98a` → GitHub Pages 반영 확인. 배포 `sw.js` `CACHE_NAME='kimsojang-pwa-v0.1.111'` · 배포 `app.js` `APP_VERSION='v0.1.111'` · 배포 `index.html`·`gonjiam.html` `appVersion v0.1.111` 및 `?v=` 갱신(공용 아이콘 7 · `header-avatar` 3 · 돌고래 2 · `manifest.json` 7 · `gonjiam-manifest.json` 5 · `app.js` 124 · `styles.css` 95) — 코드 5파일·매니페스트 2파일·아이콘 17종 모두 로컬과 배포본 md5 일치. 실배포 `https://hesse1025-dotcom.github.io/kimsojang-pwa/` 헤더에 새 캐릭터 아바타 표시 확인. 워터마크 제거 전/후 비교와 아이콘 미리보기: `downloads/kimsojang_v01111_icon_preview.png` · 실배포 화면 `downloads/kimsojang_v01111_live_header.png` · 마스터 `downloads/kimsojang_v01111_master_yellow_pump.png`.
+- **참고**: 이미 홈 화면에 설치된 PWA 아이콘은 iOS가 설치 시점 아이콘을 저장하므로, 새 아이콘은 앱 삭제 후 다시 홈 화면에 추가해야 보인다(기존과 동일).
 
 ### v0.1.110 업데이트 (2026-12-30) — 🧹 금일 판매량 기간줄·이송칩 제거 · ▲ 어제 돌파는 이송 차감된 숫자 기준
 
