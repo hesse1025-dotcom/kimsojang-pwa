@@ -63,155 +63,290 @@
       }
     ],
     "dailyAvg": {
-      "diesel": 18458,
-      "gasoline": 14715,
-      "premium": 1353,
-      "kerosene": 551
+      "diesel": 18589,
+      "gasoline": 14685,
+      "premium": 1359,
+      "kerosene": 547
     },
     "dailySalesHistory": [
       {
+        "date": "2026-12-01",
+        "period": "11/30 11:15 → 12/1 13:35",
+        "diesel": 20266,
+        "gasoline": 11568,
+        "premium": 1351,
+        "kerosene": 393,
+        "total": 33578
+      },
+      {
+        "date": "2026-12-02",
+        "period": "12/1 13:40 → 12/2 12:54",
+        "diesel": 16029,
+        "gasoline": 10032,
+        "premium": 1170,
+        "kerosene": 359,
+        "total": 27590
+      },
+      {
+        "date": "2026-12-03",
+        "period": "12/2 12:59 → 12/3 13:16",
+        "diesel": 17071,
+        "gasoline": 10193,
+        "premium": 1659,
+        "kerosene": 707,
+        "total": 29630
+      },
+      {
+        "date": "2026-12-04",
+        "period": "12/3 13:20 → 12/4 14:01",
+        "diesel": 18322,
+        "gasoline": 9683,
+        "premium": 1447,
+        "kerosene": 371,
+        "total": 29823
+      },
+      {
+        "date": "2026-12-05",
+        "period": "12/4 14:04 → 12/5 13:25",
+        "diesel": 16401,
+        "gasoline": 10739,
+        "premium": 1383,
+        "kerosene": 507,
+        "total": 29030
+      },
+      {
+        "date": "2026-12-06",
+        "period": "12/5 13:28 → 12/6 13:52",
+        "diesel": 8308,
+        "gasoline": 10887,
+        "premium": 1370,
+        "kerosene": 225,
+        "total": 20790
+      },
+      {
+        "date": "2026-12-07",
+        "period": "12/6 13:54 → 12/7 11:00",
+        "diesel": 12091,
+        "gasoline": 9318,
+        "premium": 1085,
+        "kerosene": 160,
+        "total": 22654
+      },
+      {
+        "date": "2026-12-08",
+        "period": "12/7 11:03 → 12/8 13:50",
+        "diesel": 19414,
+        "gasoline": 11438,
+        "premium": 1750,
+        "kerosene": 147,
+        "total": 32749
+      },
+      {
+        "date": "2026-12-09",
+        "period": "12/8 13:52 → 12/9 11:25",
+        "diesel": 13869,
+        "gasoline": 8593,
+        "premium": 1049,
+        "kerosene": 299,
+        "total": 23810
+      },
+      {
+        "date": "2026-12-10",
+        "period": "12/9 11:27 → 12/10 13:34",
+        "diesel": 16256,
+        "gasoline": 11125,
+        "premium": 1831,
+        "kerosene": 494,
+        "total": 29706
+      },
+      {
+        "date": "2026-12-11",
+        "period": "12/10 13:36 → 12/11 13:28",
+        "diesel": 18401,
+        "gasoline": 10084,
+        "premium": 1231,
+        "kerosene": 252,
+        "total": 29968
+      },
+      {
+        "date": "2026-12-12",
+        "period": "12/11 13:30 → 12/12 13:20",
+        "diesel": 17265,
+        "gasoline": 13522,
+        "premium": 1683,
+        "kerosene": 415,
+        "total": 32885
+      },
+      {
+        "date": "2026-12-13",
+        "period": "12/12 13:23 → 12/13 14:01",
+        "diesel": 17389,
+        "gasoline": 20713,
+        "premium": 2365,
+        "kerosene": 319,
+        "total": 40786
+      },
+      {
+        "date": "2026-12-14",
+        "period": "12/13 14:03 → 12/14 10:27",
+        "diesel": 15928,
+        "gasoline": 15631,
+        "premium": 1204,
+        "kerosene": 88,
+        "total": 32851
+      },
+      {
+        "date": "2026-12-15",
+        "period": "12/14 10:30 → 12/15 12:33",
+        "diesel": 23527,
+        "gasoline": 13309,
+        "premium": 2057,
+        "kerosene": 517,
+        "total": 39410
+      },
+      {
         "date": "2026-12-16",
-        "period": "12/15 14:00 → 12/16 14:09",
-        "diesel": 23308,
-        "gasoline": 14643,
-        "premium": 666,
-        "kerosene": 200,
-        "total": 38817
+        "period": "12/15 12:40 → 12/16 13:40",
+        "diesel": 24664,
+        "gasoline": 15158,
+        "premium": 740,
+        "kerosene": 220,
+        "total": 40782
       },
       {
         "date": "2026-12-17",
-        "period": "12/16 14:09 → 12/17 14:10",
-        "diesel": 22324,
-        "gasoline": 14630,
-        "premium": 1157,
-        "kerosene": 309,
-        "total": 38420
+        "period": "12/16 13:41 → 12/17 12:52",
+        "diesel": 22441,
+        "gasoline": 14899,
+        "premium": 1160,
+        "kerosene": 328,
+        "total": 38828
       },
       {
         "date": "2026-12-18",
-        "period": "12/17 14:10 → 12/18 14:04",
-        "diesel": 28716,
-        "gasoline": 20093,
-        "premium": 1642,
-        "kerosene": 626,
-        "total": 51077
+        "period": "12/17 12:53 → 12/18 12:49",
+        "diesel": 27077,
+        "gasoline": 18923,
+        "premium": 1365,
+        "kerosene": 599,
+        "total": 47964
       },
       {
         "date": "2026-12-19",
-        "period": "12/18 14:04 → 12/19 14:07",
-        "diesel": 17636,
-        "gasoline": 21095,
-        "premium": 1499,
-        "kerosene": 406,
-        "total": 40636
+        "period": "12/18 12:51 → 12/19 14:07",
+        "diesel": 19489,
+        "gasoline": 22351,
+        "premium": 1837,
+        "kerosene": 355,
+        "total": 44032
       },
       {
         "date": "2026-12-20",
-        "period": "12/19 14:07 → 12/20 14:06",
-        "diesel": 17125,
-        "gasoline": 16364,
-        "premium": 1540,
-        "kerosene": 316,
-        "total": 35345
+        "period": "12/19 14:10 → 12/20 13:35",
+        "diesel": 16691,
+        "gasoline": 16161,
+        "premium": 1356,
+        "kerosene": 299,
+        "total": 34507
       },
       {
         "date": "2026-12-21",
-        "period": "12/20 14:06 → 12/21 14:03",
-        "diesel": 19917,
-        "gasoline": 11984,
-        "premium": 1738,
-        "kerosene": 351,
-        "total": 33990
+        "period": "12/20 13:40 → 12/21 14:08",
+        "diesel": 20636,
+        "gasoline": 12289,
+        "premium": 1829,
+        "kerosene": 456,
+        "total": 35210
       },
       {
         "date": "2026-12-22",
-        "period": "12/21 14:03 → 12/22 14:08",
-        "diesel": 21852,
-        "gasoline": 12723,
-        "premium": 1279,
-        "kerosene": 474,
-        "total": 36328
+        "period": "12/21 14:10 → 12/22 13:42",
+        "diesel": 21359,
+        "gasoline": 12044,
+        "premium": 1283,
+        "kerosene": 466,
+        "total": 35152
       },
       {
         "date": "2026-12-23",
-        "period": "12/22 14:08 → 12/23 14:12",
-        "diesel": 23505,
-        "gasoline": 13656,
-        "premium": 1102,
-        "kerosene": 606,
-        "total": 38869
+        "period": "12/22 13:45 → 12/23 14:04",
+        "diesel": 23623,
+        "gasoline": 13687,
+        "premium": 1156,
+        "kerosene": 566,
+        "total": 39032
       },
       {
         "date": "2026-12-24",
-        "period": "12/23 14:12 → 12/24 14:18",
-        "diesel": 23430,
-        "gasoline": 13890,
-        "premium": 1753,
-        "kerosene": 977,
-        "total": 40050
+        "period": "12/23 14:05 → 12/24 13:50",
+        "diesel": 23136,
+        "gasoline": 13765,
+        "premium": 1702,
+        "kerosene": 976,
+        "total": 39579
       },
       {
         "date": "2026-12-25",
-        "period": "12/24 14:18 → 12/25 14:13",
-        "diesel": 19714,
-        "gasoline": 16268,
-        "premium": 1178,
-        "kerosene": 762,
-        "total": 37922
+        "period": "12/24 13:55 → 12/25 13:33",
+        "diesel": 19075,
+        "gasoline": 15649,
+        "premium": 1054,
+        "kerosene": 785,
+        "total": 36563
       },
       {
         "date": "2026-12-26",
-        "period": "12/25 14:13 → 12/26 14:05",
-        "diesel": 15603,
-        "gasoline": 15168,
-        "premium": 1685,
-        "kerosene": 494,
-        "total": 32950
+        "period": "12/25 13:36 → 12/26 13:40",
+        "diesel": 16070,
+        "gasoline": 15656,
+        "premium": 1643,
+        "kerosene": 554,
+        "total": 33923
       },
       {
         "date": "2026-12-27",
-        "period": "12/26 14:05 → 12/27 14:03",
-        "diesel": 11738,
-        "gasoline": 14921,
-        "premium": 1777,
-        "kerosene": 564,
-        "total": 29000
+        "period": "12/26 13:41 → 12/27 13:55",
+        "diesel": 11908,
+        "gasoline": 15206,
+        "premium": 1945,
+        "kerosene": 498,
+        "total": 29557
       },
       {
         "date": "2026-12-28",
-        "period": "12/27 14:03 → 12/28 14:03",
-        "diesel": 17751,
-        "gasoline": 14401,
-        "premium": 1289,
-        "kerosene": 351,
-        "total": 33792
+        "period": "12/27 13:57 → 12/28 13:56",
+        "diesel": 17853,
+        "gasoline": 14168,
+        "premium": 1316,
+        "kerosene": 356,
+        "total": 33693
       },
       {
         "date": "2026-12-29",
-        "period": "12/28 14:03 → 12/29 14:03",
-        "diesel": 18257,
-        "gasoline": 12866,
-        "premium": 1528,
-        "kerosene": 740,
-        "total": 33391
+        "period": "12/28 13:59 → 12/29 13:59",
+        "diesel": 18472,
+        "gasoline": 13018,
+        "premium": 1541,
+        "kerosene": 705,
+        "total": 33736
       },
       {
         "date": "2026-12-30",
-        "period": "12/29 14:03 → 12/30 14:03",
-        "diesel": 21404,
-        "gasoline": 14615,
-        "premium": 1414,
-        "kerosene": 780,
-        "total": 38213
+        "period": "12/29 14:00 → 12/30 14:13",
+        "diesel": 21731,
+        "gasoline": 14722,
+        "premium": 1436,
+        "kerosene": 754,
+        "total": 38643
       },
       {
         "date": "2026-12-31",
-        "period": "12/30 14:03 → 12/31 14:03",
-        "diesel": 24741,
-        "gasoline": 14766,
-        "premium": 599,
-        "kerosene": 163,
-        "total": 40269
+        "period": "12/30 14:15 → 12/31 14:16",
+        "diesel": 25017,
+        "gasoline": 14377,
+        "premium": 576,
+        "kerosene": 176,
+        "total": 40146
       }
     ],
     "intradaySales": {
