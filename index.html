@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=97">
+  <link rel="stylesheet" href="styles.css?v=98">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -335,10 +335,12 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">📊 2026년 월별 손익</h2>
-              <p class="quiet" id="pnlHistSub">1~11월 추이</p>
+              <p class="quiet" id="pnlHistSub">1~12월 추이</p>
             </div>
             <span class="tag tag-neutral" id="pnlHistBasis">수급 정밀</span>
           </div>
+          <!-- v0.1.114: 2026년 12월은 잠정 — S-OIL e-Biz 최종 공급가(월평가격)·판매장려금·전쟁지원금·일부 수선비 미반영(1/7 정산 후 확정 예정) 안내 배너 -->
+          <p class="pnl-hist-prov" id="pnlHistProv" role="note" hidden></p>
           <div class="pnl-hist-nav">
             <button class="month-nav-btn" type="button" id="pnlHistPrevBtn" aria-label="이전 달">◀</button>
             <select class="pnl-hist-select" id="pnlHistSelect" aria-label="손익 월 선택"></select>
@@ -631,7 +633,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.113</span>
+            <span class="quiet" id="appVersion">v0.1.114</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -957,6 +959,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=126" defer></script>
+  <script src="app.js?v=127" defer></script>
 </body>
 </html>

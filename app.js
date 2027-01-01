@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.113';
+  var APP_VERSION = 'v0.1.114';
   
 
 
@@ -4466,9 +4466,18 @@
     return list[list.length - 1];
   }
 
+  /* v0.1.114: 최종 순이익(고정지출 반영)이 있는 달은 그 값을 막대에 쓴다 — 11월 확정 · 12월 잠정(finalNetProfit) */
   function pnlHistBarValue(m) {
-    if (m.key === '2026-11' && m.finalNetProfit != null) return Number(m.finalNetProfit) || 0;
+    if (m.finalNetProfit != null) return Number(m.finalNetProfit) || 0;
     return Number(m.netBeforeFixed) || 0;
+  }
+
+  /* v0.1.114: 잠정 월 판별 — pnl:history 2026-12(POS 잠정 · S-OIL e-Biz 최종 공급가·판매장려금·전쟁지원금·일부 수선비 미반영) */
+  var PNL_HIST_PROV_DEFAULT = '잠정치 — S-OIL e-Biz 최종 공급가(월평가격) 미반영 · 판매장려금·전쟁지원금·일부 수선비 미반영 (1/7 정산 후 확정 예정)';
+  var PNL_HIST_PROV_DEFAULT_SIMPLE = '잠정치 — S-OIL e-Biz 최종 공급가(월평가격) 미반영 (1/7 정산 후 확정 예정)';
+  function pnlHistIsProvisional(m) {
+    if (!m) return false;
+    return m.provisional === true || String(m.status || '') === 'provisional' || String(m.basisTag || '').indexOf('잠정') !== -1;
   }
 
   function renderPnlHistory() {
@@ -4493,15 +4502,39 @@
     }
     if ($('pnlHistPrevBtn')) $('pnlHistPrevBtn').disabled = idx <= 0;
     if ($('pnlHistNextBtn')) $('pnlHistNextBtn').disabled = idx >= list.length - 1;
-    if ($('pnlHistBasis')) $('pnlHistBasis').textContent = m.basisTag || m.basis || '';
-    if ($('pnlHistSub')) $('pnlHistSub').textContent = (m.key === '2026-11' && m.basisTag === 'POS 정밀') ? 'POS 실측 정밀 · 부가세 반영 공식' : '수급보고 출하 · 오피넷 판매가 · 재고보정';
+    var isProv = pnlHistIsProvisional(m);
+    var basisEl = $('pnlHistBasis');
+    if (basisEl) {
+      basisEl.textContent = m.basisTag || m.basis || '';
+      /* v0.1.114: 잠정 월은 기준 태그를 경고색(tag-warn)으로 — 11월 확정(tag-neutral)과 구분 */
+      basisEl.classList.toggle('tag-warn', isProv);
+      basisEl.classList.toggle('tag-neutral', !isProv);
+    }
+    if ($('pnlHistSub')) {
+      $('pnlHistSub').textContent = (m.basisTag === 'POS 정밀')
+        ? 'POS 실측 정밀 · 부가세 반영 공식'
+        : (isProv ? 'POS 실측 잠정 · 부가세 반영 공식' : '수급보고 출하 · 오피넷 판매가 · 재고보정');
+    }
+    /* v0.1.114: 잠정 월 안내 배너 — 미반영 항목(S-OIL 최종 공급가·판매장려금·전쟁지원금·일부 수선비)을 카드 위쪽에서 먼저 알린다 */
+    var provEl = $('pnlHistProv');
+    if (provEl) {
+      var provText = '';
+      if (isProv) {
+        provText = simple
+          ? (m.provisionalNoteSimple || simpleViewText(m.provisionalNote || '') || PNL_HIST_PROV_DEFAULT_SIMPLE)
+          : (m.provisionalNote || PNL_HIST_PROV_DEFAULT);
+      }
+      provEl.textContent = provText;
+      provEl.hidden = !provText;
+    }
 
     var heroLabel = $('pnlHistHeroLabel'), heroEl = $('pnlHistHero'), heroSub = $('pnlHistHeroSub');
     var heroVal;
-    if (m.key === '2026-11' && m.finalNetProfit != null) {
-      heroLabel.innerHTML = '11월 최종 순이익 <em>(고정지출 반영)</em>';
+    if (m.finalNetProfit != null) {
+      var heroMon = Number(String(m.key).slice(5)) || 0;
+      heroLabel.innerHTML = heroMon + '월 ' + (isProv ? '잠정 순이익' : '최종 순이익') + ' <em>(고정지출 반영)</em>';
       heroVal = Number(m.finalNetProfit) || 0;
-      heroSub.textContent = '지출 전 순이익 ' + fmtSigned(m.netBeforeFixed) + '원 · 임대료·인건비 ' + fmt(m.fixedCosts || 0) + '원 차감';
+      heroSub.textContent = (isProv ? '잠정 · ' : '') + '지출 전 순이익 ' + fmtSigned(m.netBeforeFixed) + '원 · 임대료·인건비 ' + fmt(m.fixedCosts || 0) + '원 차감';
     } else {
       heroLabel.innerHTML = '지출 전 순이익 <em>(공급가 기준 · 고정지출 미반영)</em>';
       heroVal = Number(m.netBeforeFixed) || 0;
@@ -4548,6 +4581,8 @@
     rows += profitRow('카드수수료 (' + esc(m.cardFeeNote || '1.5%') + ')', '−' + fmt(m.cardFee) + '원', 'neg');
     rows += profitRow('지출 전 순이익 (VAT 포함)', fmtSigned(m.netBeforeFixedVat) + '원', (Number(m.netBeforeFixedVat) || 0) >= 0 ? 'pos' : 'neg', 'sub');
     rows += profitRow('지출 전 순이익 (공급가 ÷1.1)', fmtSigned(m.netBeforeFixed) + '원', (Number(m.netBeforeFixed) || 0) >= 0 ? 'pos' : 'neg', 'sub');
+    /* v0.1.114: 잠정 월은 최종 순이익 바로 위에 미반영 항목을 한 줄로 남긴다 */
+    if (isProv && !hideExtra) rows += '<div class="pnl-note">' + esc('잠정 — 미반영: S-OIL e-Biz 최종 공급가(월평가격) · 판매장려금 · 전쟁지원금 · 일부 수선비 (1/7 정산 후 확정)') + '</div>';
     
     if (m.incentive && !hideExtra) rows += profitRow('판매장려금' + (m.finalNetProfit != null ? ' (순이익에 포함)' : ' (별도)'), '+' + fmt(m.incentive) + '원', 'pos');
     if (m.incentiveTotal != null && !hideExtra) rows += profitRow('장려금 합계 (별도)', '+' + fmt(m.incentiveTotal) + '원', 'pos', 'sub');

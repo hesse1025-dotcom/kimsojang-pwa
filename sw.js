@@ -13,6 +13,8 @@
    - v0.1.111: 🎨 김소장 새 3D 캐릭터 전면 교체 — 앱의 모든 캐릭터 이미지(공용·돌고래 아이콘 전체 · 헤더 아바타 · 어워드 팝업 캐릭터 3종)를 새 캐릭터로 재생성(오른쪽 아래 4각 별 워터마크 제거) · 공용 아이콘 ?v=7 · 돌고래 아이콘 ?v=2 · header-avatar ?v=3 · manifest.json?v=7 · gonjiam-manifest.json?v=5
    - v0.1.112: ↩️ 곤지암(공용) 캐릭터 복원 — 공용 아이콘 7종(icon-512·192 · icon-maskable-512·192 · apple-touch-icon · favicon-32 · header-avatar)을 v0.1.111 이전 캐릭터로 되돌림 · 돌고래 전용(dolgorae-* 7종 · ksj-char-* 3종)은 새 캐릭터 유지 · 곤지암 어워드 팝업은 복원된 header-avatar · 공용 아이콘 ?v=8 · header-avatar ?v=4 · gonjiam-manifest.json?v=6
    - v0.1.113: 🔒 곤지암 어머님 전용 손익 PIN 분리(Worker v23) — gonjiam.html(?mode=ops 제외)은 who:'gonjiam' · 토큰 키 ksj_pnl_token_gonjiam_v1 분리 · /api/pnl/status?who=gonjiam 확인 후 미설정이면 어르신용 큰 글씨 최초 설정(4자리 두 번 확인 → setup-gonjiam-pin → 즉시 해제) · 설정은 '어머님 비밀번호 4자리를 입력해 주세요' · 설정 탭 안내 한 줄 · index.html(돌고래)·?mode=s(안소현) 기존 유지 · 캐릭터 분기 유지
+   - v0.1.114: 📊 돌고래 2026년 12월 손익 잠정 반영 — pnl:history(dolgorae)에 2026-12 'POS 잠정' 항목 추가 · 월별 손익 카드의 2026-11 하드코딩(finalNetProfit·POS 정밀 문구)을 일반화해 12월 잠정(finalNetProfit 1,542,502원) 표시 · 잠정 배지(tag-warn 'POS 잠정') + 안내 배너(#pnlHistProv — S-OIL e-Biz 최종 공급가(월평가격)·판매장려금·전쟁지원금·일부 수선비 미반영, 1/7 정산 후 확정 예정) · 곤지암·11월 확정 수치·data/live.json 무변경
+   캐시 v0.1.114 (2027-01-01 📊 돌고래 12월 손익 잠정 반영 · app.js?v=127 · styles.css?v=98 · 서버 Worker v23)
    캐시 v0.1.113 (2027-01-01 🔒 곤지암 어머님 전용 손익 PIN 분리 · app.js?v=126 · styles.css?v=97 · 서버 Worker v23)
    캐시 v0.1.112 (2026-12-31 ↩️ 곤지암 공용 캐릭터 복원 · app.js?v=125 · styles.css?v=96 · 서버 Worker v22)
    캐시 v0.1.111 (2026-12-31 🎨 김소장 새 캐릭터 전면 교체 · app.js?v=124 · styles.css?v=95 · 서버 Worker v22)
@@ -26,7 +28,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.113';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.114';
 var APP_SHELL = [
   './',
   './index.html',
@@ -34,8 +36,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=6',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=97',
-  './app.js?v=126',
+  './styles.css?v=98',
+  './app.js?v=127',
   './manifest.json?v=7',
   './manifest.json',
   // 공용(곤지암) — v0.1.112 이전 캐릭터 복원 (v0.1.111 이전으로 되돌림)

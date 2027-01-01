@@ -2820,12 +2820,16 @@ html.font-large .orders-empty { font-size: 17.5px; }
 .pnl-hist-pending-row strong { font-weight: 800; color: var(--bad); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pnl-hist-pending-note { margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.45; }
 .pnl-hist-note:empty { display: none; }
+/* v0.1.114: 월별 손익 잠정 월 안내 배너 (돌고래 2026-12 잠정 — S-OIL 최종 공급가·판매장려금·전쟁지원금·일부 수선비 미반영) */
+.pnl-hist-prov { margin: 8px 0 2px; padding: 9px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 12.5px; font-weight: 800; line-height: 1.45; }
+.pnl-hist-prov[hidden] { display: none; }
 @media (min-width: 560px) {
   .pnl-hist-fuels .gmp-fuels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 html.font-large .pnl-hist-sec { font-size: 16.5px; }
 html.font-large .pnl-hist-pending-title { font-size: 16px; }
 html.font-large .pnl-hist-pending-row { font-size: 16.5px; }
+html.font-large .pnl-hist-prov { font-size: 14.5px; }
 
 /* ==========================================================================
    v0.1.63: 💡 오늘의 가격 제안 팝업 (돌고래·곤지암 지점별 · 전체 공개 · 하루 1번)
