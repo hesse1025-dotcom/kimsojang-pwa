@@ -113,6 +113,16 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
 
+### v0.1.113 업데이트 (2027-01-01) — 🔒 곤지암 어머님 전용 손익 PIN 분리 (Worker v23 · 최초 1회 직접 설정)
+
+- **배경**: 대표님께서 `"엄마가 비번이 안된다고 하는데"` → `"비번 초기화"` → **`"2번"`(곤지암 어머님 전용 손익 4자리 비번 따로 분리)** 을 확정 지시 — 곤지암 어머님은 대표님 비번과 따로, 어머님만 아는 4자리 비밀번호를 직접 만듭니다.
+- **Worker v23** — 새 KV `pnl:gonjiam:pin`(PBKDF2-SHA256 20,000회 · `safeEqual`) · `GET /api/pnl/status?who=gonjiam` → `{ok, who, pinSet}`(공개·비민감·다른 who 400) · `POST /api/pnl/setup-gonjiam-pin {pin}`(미설정일 때만 1회 · 이미 있으면 409 `already_set` · 성공 시 7일 `pn_` 토큰 즉시 발급) · `POST /api/pnl/unlock {pin, who:'gonjiam'}`(미설정 409 `pin_not_set` · 실패 5회/15분 429 · `voucher:fail:pnl:gonjiam`·IP) · `POST /api/admin/pnl/reset-gonjiam-pin`(ADMIN_SECRET · PIN 삭제 + 실패 카운터 삭제 + 기존 세션 무효화) · `who:'gonjiam'` 토큰은 **곤지암 데이터만** 반환(history `dolgorae: []`, live 에 `dolgorae` 없음).
+- **PWA v0.1.113** — `gonjiam.html`(`?mode=ops` 제외)만 `who:'gonjiam'` · 토큰 키 `ksj_pnl_token_gonjiam_v1` 분리(돌고래·안소현 `ksj_pnl_token_v1` 유지) · 손익 탭에서 status 확인 후 미설정이면 **어르신용 큰 글씨 최초 설정**(`어머님 전용 비밀번호 4자리를 만들어 주세요` → `같은 숫자 4자리를 한 번 더 눌러 주세요` → 불일치 `다시 확인해 주세요` → 일치 시 `setup-gonjiam-pin` → 즉시 해제) · 설정돼 있으면 `어머님 비밀번호 4자리를 입력해 주세요` · 설정 탭 안내 한 줄 · 기존 캐릭터 분기(v0.1.112) 유지.
+- **버전·캐시**: `APP_VERSION = 'v0.1.113'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.113'` · `styles.css?v=97` · `app.js?v=126` · `index.html`·`gonjiam.html` `appVersion v0.1.113`. `data/live.json`·`manifest.json`·아이콘 무수정.
+- **검증**: 신근 `work/kimsojang-pwa-v01113-tests/test_v01113_gonjiam_pin.py` **116/116 PASS** — ① 버전·캐시버스터(`v0.1.113` · `app.js?v=126` · `styles.css?v=97` · APP_SHELL) ② HTML(gonjiam 게이트 `어머님 비밀번호 4자리를 입력해 주세요` · 설정 탭 안내 한 줄 · index 는 기존 `보관증…` 유지 · 동그라미 4개) ③ QuickJS 렌더·동작 — 곤지암 손익 탭 → `GET /api/pnl/status?who=gonjiam` 1회 → `pinSet:false` → `setup1`(큰 글씨 `어머님 전용 비밀번호 4자리를 만들어 주세요`) → 4자리 자동 `setup2`(`같은 숫자 4자리를 한 번 더 눌러 주세요`) → 불일치 `다시 확인해 주세요` 후 `setup1` → 일치 시 `POST /api/pnl/setup-gonjiam-pin {pin}` → **즉시 해제** · 토큰은 `ksj_pnl_token_gonjiam_v1` 에만 · `pinSet:true` → `어머님 비밀번호 4자리를 입력해 주세요` → `POST /api/pnl/unlock {pin, who:'gonjiam'}` · 409 `pin_not_set` → `setup1` · 401 → 토큰 삭제 후 status 재확인 → `setup1` · 설정 409/400/네트워크 오류 처리 ④ 격리 — `gonjiam.html?mode=ops` 는 status 포함 **요청 0건** · `index.html`(돌고래) `who:'owner'`·`?mode=s` `who:'안소현'`·문구 `보관증…`·토큰 키 `ksj_pnl_token_v1` 유지 · status 요청 0건 ⑤ CSS 큰 글씨 게이트 · 캐릭터 분기(v0.1.112) 유지 · `data/live.json`·`manifest.json`·아이콘 무변경. Worker 오프라인 하네스 `work/tmp-v23/harness.py` **116/116 PASS** · 회귀 v17 18/18 · v18 51/51 · v19 102/102 · v20 70/71 · v21 129/130 · v22 45/46 (FAIL 은 `/api/health` 버전 기대값뿐).
+- **배포 후 실측**: (갱신 예정)
+- **실서버 주의**: 실서버에서 `setup-gonjiam-pin` 을 미리 호출하지 않습니다 — 어머님이 앱에서 직접 설정하실 때까지 `/api/pnl/status?who=gonjiam` 은 `pinSet:false` 입니다.
+
 ### v0.1.112 업데이트 (2026-12-31) — ↩️ 곤지암(공용) 캐릭터 이전 버전 복원 · 돌고래 새 3D 캐릭터 유지
 
 - **배경**: 대표님이 `"곤지암은 바꾸지 말고 그대로 둬"` 라고 지시 — 어머님이 보시는 곤지암 화면은 기존 캐릭터 그대로, 돌고래만 v0.1.111 새 3D 캐릭터 사용.

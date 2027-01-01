@@ -3,6 +3,17 @@
 > v0.1.106(2026-12-30)부터 `app.js` 안에 쌓여 있던 버전별 이력 주석 블록을 이 파일로 옮겼습니다(동작 코드 변경 없음).
 > 아래는 원래 `app.js` 주석에 있던 이력 블록을 파일 순서대로 그대로 옮긴 것이며, 금액은 `○○○` 로 가렸습니다.
 
+## v0.1.113 (2027-01-01)
+
+- 🔒 **곤지암 어머님 전용 손익 PIN 분리 (Worker v23)** — 곤지암 어머님의 손익 4자리 비밀번호를 대표님 비번(`voucher:owner:pin`)과 완전히 분리한 **전용 PIN(`who:'gonjiam'` → KV `pnl:gonjiam:pin`)** 으로 바꿨습니다. `gonjiam.html`(`?mode=ops` 제외)만 `who:'gonjiam'` 을 쓰고, `index.html`(돌고래)·`?mode=s`(안소현님)는 기존 `who` 그대로입니다.
+- 🆕 **어머님 비밀번호 직접 만들기(최초 1회)** — 곤지암에서 `손익·지출` 탭을 열면 `GET /api/pnl/status?who=gonjiam` 으로 설정 여부를 확인해, **아직 없으면 어르신용 큰 글씨 화면**으로 ① `어머님 전용 비밀번호 4자리를 만들어 주세요` → ② `같은 숫자 4자리를 한 번 더 눌러 주세요` (4자리 입력 시 자동으로 다음 단계 · 불일치 시 `다시 확인해 주세요` 후 처음 단계로) → `POST /api/pnl/setup-gonjiam-pin` → **즉시 잠금 해제**.
+- 🔑 **이미 설정돼 있으면** `어머님 비밀번호 4자리를 입력해 주세요` 로 4자리 자동 제출(`POST /api/pnl/unlock {pin, who:'gonjiam'}`) · 5회 실패 시 15분 잠금 · 미설정 서버 응답(409 `pin_not_set`)이면 최초 설정 화면으로 자동 전환.
+- 🗂️ **토큰 저장 키 분리** — 곤지암은 `ksj_pnl_token_gonjiam_v1`, 돌고래·안소현은 기존 `ksj_pnl_token_v1` 유지(서로 섞이지 않게 `who` 검증 추가). Worker v23 은 `who:'gonjiam'` 토큰의 `/api/pnl/history`·`/api/pnl/live` 에서 **곤지암 데이터만 반환**(돌고래 데이터 제거 · history `dolgorae: []`).
+- ⚙️ **설정 탭** — 곤지암 사장님 화면 `🔒 손익 잠금` 카드에 안내 한 줄(`손익 비밀번호는 어머님만 아는 4자리로, 손익·지출 탭에서 처음 한 번 만들어요.`)만 추가 · 상태 문구 `어머님 비밀번호로 열어요`. `?mode=ops`(동생분) 손익 탭·요청 0건 유지. 기존 캐릭터 분기(v0.1.112) 그대로.
+- **캐시 버스팅**: `APP_VERSION = 'v0.1.113'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.113'` · `styles.css?v=97` · `app.js?v=126` · `index.html`·`gonjiam.html` `appVersion v0.1.113`. `data/live.json` 무수정.
+
+---
+
 ## v0.1.112 (2026-12-31)
 
 - ↩️ **곤지암(공용) 캐릭터 복원** — 대표님 지시(`"곤지암은 바꾸지 말고 그대로 둬"`)에 따라 v0.1.111(`543d98a`)에서 함께 바뀐 공용 아이콘 7종을 직전 커밋(`b0a52cf`)의 이전 캐릭터로 되돌림: `icons/icon-512.png` · `icon-192.png` · `icon-maskable-512.png` · `icon-maskable-192.png` · `apple-touch-icon.png` · `favicon-32.png` · `header-avatar.png`.

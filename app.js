@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.112';
+  var APP_VERSION = 'v0.1.113';
   
 
 
@@ -4438,7 +4438,7 @@
       if (res && res.status === 401) { pnlOnAuthLost(); return false; }
       if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
       return res.json().then(function (data) {
-        if (!data || !Array.isArray(data.dolgorae) || !Array.isArray(data.gonjiam)) throw new Error('bad data');
+        if (!data || !Array.isArray(data.gonjiam) || (!isGonjiamMode() && !Array.isArray(data.dolgorae))) throw new Error('bad data');   /* v0.1.113: 곤지암 응답은 곤지암 데이터만 */
         pnlHistory.data = data; pnlHistory.ok = true;   /* 메모리에만 보관 — localStorage 저장 안 함 */
         renderPnlHistory();
         return true;
@@ -6800,14 +6800,18 @@
   /*   - 성공 시에만 Authorization: Bearer pn_… 로 /api/pnl/history·/api/pnl/live */
   /*   - 잠금 해제 전·?mode=ops 에서는 손익 API 요청 0건 · 데이터는 메모리에만  */
   /* ------------------------------------------------------------------ */
-  var PNL_TOKEN_KEY = 'ksj_pnl_token_v1';
+  // v0.1.113: 토큰 저장 키 분리 — 곤지암(어머님)은 ksj_pnl_token_gonjiam_v1 · 돌고래/안소현은 ksj_pnl_token_v1
+  var PNL_TOKEN_KEY = isGonjiamMode() ? 'ksj_pnl_token_gonjiam_v1' : 'ksj_pnl_token_v1';
   var PNL_LEGACY_KEYS = ['ksj_pnl_pin_v1', 'ksj_gonjiam_pnl_pin_v1', 'ksj_pnl_history_2026_v1'];
   var PNL_API_HISTORY = API_BASE + '/api/pnl/history';
   var PNL_API_LIVE = API_BASE + '/api/pnl/live';
   var PNL_UNLOCK_URL = API_BASE + '/api/pnl/unlock';
   var PNL_LOCK_URL = API_BASE + '/api/pnl/lock';
+  // v0.1.113: 곤지암 어머님 전용 PIN — 공개 상태 확인 · 최초 1회 설정(Worker v23)
+  var PNL_STATUS_URL = API_BASE + '/api/pnl/status';
+  var PNL_SETUP_URL = API_BASE + '/api/pnl/setup-gonjiam-pin';
   var pnlPinUnlocked = false;
-  var pnlGate = { step: 'lock', buf: '', msg: '', lockUntil: 0, busy: false, lockTimer: null };
+  var pnlGate = { step: 'lock', buf: '', msg: '', lockUntil: 0, busy: false, lockTimer: null, setupPin: '', statusReq: 0, statusBusy: false };
   var pnlLiveData = null;
 
   
@@ -6820,6 +6824,8 @@
       if (!raw) return null;
       var rec = JSON.parse(raw);
       if (!rec || typeof rec.token !== 'string' || rec.token.indexOf('pn_') !== 0) return null;
+      // v0.1.113: 곤지암 토큰은 who:'gonjiam' 만 · 돌고래/안소현 토큰은 gonjiam 이 아닌 것만
+      if (isGonjiamMode() ? rec.who !== 'gonjiam' : rec.who === 'gonjiam') { localStorage.removeItem(PNL_TOKEN_KEY); return null; }
       if (!rec.exp || Date.now() >= Number(rec.exp)) { localStorage.removeItem(PNL_TOKEN_KEY); return null; }
       return rec;
     } catch (err) { return null; }
@@ -6836,8 +6842,11 @@
     var rec = pnlTokenRead();
     return rec ? { 'Authorization': 'Bearer ' + rec.token } : {};
   }
-  /* ?mode=s(돌고래 안소현) → '안소현' 본인 보관증 PIN · 그 외(대표·곤지암 어머님) → 'owner' */
-  function pnlWho() { return (viewMode === 's' && !isGonjiamMode()) ? '안소현' : 'owner'; }
+  // v0.1.113: 곤지암(어머님, ?mode=ops 제외) → 'gonjiam' 전용 PIN · 돌고래 ?mode=s(안소현) → '안소현' · 그 외(대표) → 'owner'
+  function pnlWho() {
+    if (isGonjiamMode()) return isGonjiamOpsMode() ? 'owner' : 'gonjiam';
+    return (viewMode === 's') ? '안소현' : 'owner';
+  }
   function pnlFmtExp(expMs) {
     var t = Number(expMs);
     if (!isFinite(t) || t <= 0) return '';
@@ -6867,6 +6876,7 @@
     pnlApplyLockUi();
     pnlPinRenderCard();
     pnlGateRender();
+    if (pnlGateIsGonjiamElder()) pnlGonjiamStatusCheck();   /* v0.1.113: 초기화된 어머님 PIN 이면 최초 설정 화면으로 */
   }
   /* /api/pnl/live 응답(월별손익·실시간마진·사입가) → 메모리 반영 */
   function pnlApplyPrivateLive(data) {
@@ -6956,6 +6966,15 @@
         });
       }
       pnlGate.buf = '';
+      // v0.1.113: 곤지암 어머님 PIN 미설정(409 pin_not_set) → 최초 설정 화면으로
+      if (r.status === 409 && r.data && r.data.error === 'pin_not_set') {
+        pnlGate.step = 'setup1';
+        pnlGate.setupPin = '';
+        pnlGate.msg = '';
+        pnlGate.busy = false;
+        pnlGateRender();
+        return;
+      }
       if (r.status === 429) {
         var ra = Number(r.data && r.data.retryAfter) || 900;
         pnlGate.lockUntil = Date.now() + ra * 1000;
@@ -7271,16 +7290,24 @@
       if (tag) { tag.textContent = '해제됨'; tag.className = 'tag tag-ok'; }
       btn.disabled = false;
     } else {
-      status.textContent = '잠겨 있음 · 손익·지출 탭에서 보관증 비밀번호로 열어요';
+      status.textContent = isGonjiamMode() ? '잠겨 있음 · 손익·지출 탭에서 어머님 비밀번호로 열어요' : '잠겨 있음 · 손익·지출 탭에서 보관증 비밀번호로 열어요';
       if (tag) { tag.textContent = '잠김'; tag.className = 'tag tag-neutral'; }
       btn.disabled = true;
     }
     pnlBioRender();
   }
 
+  // v0.1.113: 곤지암 사장님 화면(어머님 · ?mode=ops 제외) — 어르신용 큰 글씨 게이트
+  function pnlGateIsGonjiamElder() { return isGonjiamMode() && !isGonjiamOpsMode(); }
+
   function pnlGateRender() {
     var gate = $('pnlPinGate');
     if (!gate) return;
+    var gonElder = pnlGateIsGonjiamElder();
+    var step = pnlGate.step;
+    var isSetup = gonElder && (step === 'setup1' || step === 'setup2');
+    gate.classList.toggle('pnl-gate-gonjiam', gonElder);
+    gate.classList.toggle('pnl-gate-setup', isSetup);
     var title = $('pnlPinGateTitle');
     var sub = $('pnlPinGateSub');
     var msgEl = $('pnlPinGateMsg');
@@ -7288,10 +7315,17 @@
     if (title) title.textContent = '🔒 손익 잠금';
     var bioReady = pnlTokenValid() && pnlBioHas() && pnlBio.supported === true;
     if (sub) {
-      /* 4자리 PIN 전용 안내(전체 모드 공통) */
-      sub.textContent = '보관증 비밀번호 4자리를 입력해 주세요' + (bioReady ? ' · Face ID는 아래 버튼' : '');
+      /* 4자리 PIN 전용 안내 — 곤지암은 어머님 전용 비밀번호(최초 설정 2단계 포함) */
+      if (gonElder && step === 'setup1') sub.textContent = '어머님 전용 비밀번호 4자리를 만들어 주세요';
+      else if (gonElder && step === 'setup2') sub.textContent = '같은 숫자 4자리를 한 번 더 눌러 주세요';
+      else sub.textContent = (gonElder ? '어머님 비밀번호 4자리를 입력해 주세요' : '보관증 비밀번호 4자리를 입력해 주세요') + (bioReady ? ' · Face ID는 아래 버튼' : '');
     }
-    if (foot) foot.textContent = '손익 데이터는 서버가 비밀번호를 확인한 뒤에만 불러와요. 한 번 열면 이 기기에서 7일 동안 유지돼요.';
+    if (foot) {
+      if (gonElder && step === 'setup1') foot.textContent = '어머님만 아는 4자리 숫자예요. 처음 한 번만 만들면 돼요.';
+      else if (gonElder && step === 'setup2') foot.textContent = '처음 누른 숫자와 같아야 해요.';
+      else if (gonElder) foot.textContent = '어머님 비밀번호로 열면 이 기기에서 7일 동안 유지돼요.';
+      else foot.textContent = '손익 데이터는 서버가 비밀번호를 확인한 뒤에만 불러와요. 한 번 열면 이 기기에서 7일 동안 유지돼요.';
+    }
     pnlSetDots('pnlPinGateDots', pnlGate.buf.length);
     var rem = pnlGate.lockUntil - Date.now();
     var lockedOut = rem > 0;
@@ -7303,6 +7337,127 @@
       Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) { b.disabled = lockedOut || pnlGate.busy || pnlBio.busy; });
     }
     pnlBioRender();
+  }
+
+  // v0.1.113: 곤지암 어머님 전용 PIN 서버 상태 확인 — pinSet:false 면 최초 설정(setup1)으로
+  function pnlGonjiamStatusCheck() {
+    if (!pnlGateIsGonjiamElder()) return;
+    if (pnlGate.statusBusy) return;   /* 이미 진행 중인 확인이 있으면 한 번만 */
+    pnlGate.statusBusy = true;
+    var reqId = ++pnlGate.statusReq;
+    fetch(PNL_STATUS_URL + '?who=gonjiam', { cache: 'no-store' }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; });
+    }).then(function (r) {
+      if (reqId !== pnlGate.statusReq) return;
+      pnlGate.statusBusy = false;
+      if (pnlPinUnlocked) return;
+      var ok = !!(r.status === 200 && r.data && r.data.ok);
+      if (ok && r.data.pinSet === false && pnlGate.step === 'lock') {
+        pnlGate.step = 'setup1';
+        pnlGate.buf = '';
+        pnlGate.setupPin = '';
+        pnlGate.msg = '';
+        pnlGate.busy = false;
+        pnlGateRender();
+      } else if (ok && r.data.pinSet === true && (pnlGate.step === 'setup1' || pnlGate.step === 'setup2')) {
+        pnlGate.step = 'lock';
+        pnlGate.buf = '';
+        pnlGate.setupPin = '';
+        pnlGate.msg = '';
+        pnlGate.busy = false;
+        pnlGateRender();
+      }
+    }).catch(function () { if (reqId === pnlGate.statusReq) pnlGate.statusBusy = false; /* 오프라인 등 — 기존 잠금 화면 유지(서버가 pin_not_set 이면 409 로 안내) */ });
+  }
+
+  // v0.1.113: 최초 설정 — setup1 4자리 완료 → 같은 숫자를 한 번 더 확인(setup2)
+  function pnlGateSetupNext() {
+    if (pnlGate.step !== 'setup1') { pnlGate.busy = false; return; }
+    if (pnlGate.buf.length !== 4) { pnlGate.busy = false; pnlGateRender(); return; }
+    pnlGate.setupPin = pnlGate.buf;
+    pnlGate.buf = '';
+    pnlGate.msg = '';
+    pnlGate.step = 'setup2';
+    pnlGate.busy = false;
+    pnlGateRender();
+  }
+
+  // v0.1.113: 최초 설정 — setup2 확인 숫자. 불입치면 '다시 확인해 주세요' 후 setup1, 일치 시 서버에 설정 요청
+  function pnlGateSetupSubmit() {
+    pnlGate.busy = false;
+    if (pnlGate.step !== 'setup2') return;
+    if (pnlGate.buf.length !== 4) {
+      pnlGate.msg = '같은 숫자 4자리를 한 번 더 눌러 주세요';
+      pnlGateRender();
+      return;
+    }
+    if (pnlGate.buf !== pnlGate.setupPin) {
+      pnlGate.step = 'setup1';
+      pnlGate.buf = '';
+      pnlGate.setupPin = '';
+      pnlGate.msg = '다시 확인해 주세요';
+      pnlGateRender();
+      pnlShake($('pnlPinGate'));
+      return;
+    }
+    pnlSetupRequest(pnlGate.buf);
+  }
+
+  // v0.1.113: POST /api/pnl/setup-gonjiam-pin — 성공 시 토큰 즉시 저장 + 잠금 해제
+  function pnlSetupRequest(pin) {
+    if (pnlGate.busy) return;
+    pnlGate.busy = true;
+    pnlGate.msg = '';
+    pnlGateRender();
+    fetch(PNL_SETUP_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: String(pin) })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; });
+    }).then(function (r) {
+      pnlGate.busy = false;
+      if (r.status === 200 && r.data && r.data.ok && r.data.token) {
+        pnlTokenWrite(r.data);
+        pnlGate.step = 'lock';
+        pnlGate.buf = '';
+        pnlGate.setupPin = '';
+        pnlGate.msg = '';
+        pnlGate.lockUntil = 0;
+        return Promise.all([pnlFetchHistory(), pnlFetchLive()]).then(function () {
+          if (!pnlTokenValid()) return;
+          pnlPinUnlocked = true;
+          pnlGateRender();
+          pnlApplyLockUi();
+          pnlPinRenderCard();
+          toast('어머님 비밀번호를 만들었어요');
+        });
+      }
+      pnlGate.buf = '';
+      if (r.status === 409) {
+        /* 그사이 이미 설정됨 — 입력 화면으로 */
+        pnlGate.step = 'lock';
+        pnlGate.setupPin = '';
+        pnlGate.msg = '이미 비밀번호가 있어요. 비밀번호를 입력해 주세요';
+        pnlGateRender();
+        return;
+      }
+      if (r.status === 400) {
+        pnlGate.step = 'setup1';
+        pnlGate.setupPin = '';
+        pnlGate.msg = '4자리 숫자로 다시 만들어 주세요';
+        pnlGateRender();
+        pnlShake($('pnlPinGate'));
+        return;
+      }
+      pnlGate.msg = '연결이 안 돼요. 잠시 후 다시 시도해 주세요';
+      pnlGateRender();
+      pnlShake($('pnlPinGate'));
+    }).catch(function () {
+      pnlGate.busy = false;
+      pnlGate.buf = '';
+      pnlGate.msg = '연결이 안 돼요. 잠시 후 다시 시도해 주세요';
+      pnlGateRender();
+    });
   }
 
   function pnlGateStartLockTimer() {
@@ -7330,14 +7485,17 @@
       return;
     }
     if (!/^[0-9]$/.test(key)) return;
-    /* 4자리 PIN 전용 — 4번째 숫자를 누르면 자동 제출 */
+    /* 4자리 PIN 전용 — 4번째 숫자를 누르면 자동 진행(설정 1단계 → 확인 2단계 → 제출) */
     if (pnlGate.buf.length >= 4) return;
     pnlGate.buf += key;
     pnlGate.msg = '';
     pnlGateRender();
     if (pnlGate.buf.length === 4) {
       pnlGate.busy = true;
-      setTimeout(pnlGateSubmit, 120);
+      var step = pnlGate.step;
+      if (step === 'setup1') setTimeout(pnlGateSetupNext, 120);
+      else if (step === 'setup2') setTimeout(pnlGateSetupSubmit, 120);
+      else setTimeout(pnlGateSubmit, 120);
     }
   }
 
@@ -7345,7 +7503,7 @@
     pnlGate.busy = false;
     if (pnlGate.lockUntil > Date.now()) { pnlGateRender(); return; }
     if (!pnlGate.buf || pnlGate.buf.length < 4) {
-      pnlGate.msg = '보관증 비밀번호 4자리를 입력해 주세요';
+      pnlGate.msg = pnlGateIsGonjiamElder() ? '어머님 비밀번호 4자리를 입력해 주세요' : '보관증 비밀번호 4자리를 입력해 주세요';
       pnlGateRender();
       return;
     }
@@ -7358,16 +7516,23 @@
     pnlGate.buf = '';
     pnlGate.busy = false;
     pnlGate.msg = '';
+    pnlGate.setupPin = '';
     pnlApplyLockUi();
     pnlGateRender();
-    if (!pnlPinUnlocked && pnlTokenValid()) pnlResumeFromToken();
+    if (!pnlPinUnlocked && pnlTokenValid()) { pnlResumeFromToken(); return; }
+    // v0.1.113: 곤지암은 서버 상태를 확인해 PIN 미설정이면 최초 설정 화면으로
+    if (pnlGateIsGonjiamElder()) pnlGonjiamStatusCheck();
   }
 
   function pnlRelock() {
     pnlPinUnlocked = false;
+    pnlGate.step = 'lock';
     pnlGate.buf = '';
     pnlGate.busy = false;
     pnlGate.msg = '';
+    pnlGate.setupPin = '';
+    pnlGate.statusReq = (pnlGate.statusReq || 0) + 1;
+    pnlGate.statusBusy = false;
     pnlHistory.data = null;
     pnlHistory.ok = false;
     pnlLiveData = null;

@@ -2351,6 +2351,27 @@ html.font-large .pnl-gate-foot { font-size: 15px; }
   color: var(--faint);
   word-break: keep-all;
 }
+/* v0.1.113: 곤지암 어머님 전용 손익 PIN 게이트 — 어르신용 큰 글씨(잠금 해제) + 최초 설정(setup1→setup2) */
+.pnl-gate.pnl-gate-gonjiam .pnl-gate-title { font-size: 24px; }
+.pnl-gate.pnl-gate-gonjiam .pnl-gate-sub {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.4;
+}
+.pnl-gate.pnl-gate-gonjiam .pnl-key { width: 74px; height: 74px; font-size: 28px; }
+.pnl-gate.pnl-gate-gonjiam .pnl-key-gap { width: 74px; height: 74px; }
+.pnl-gate.pnl-gate-gonjiam .pnl-pad { max-width: 300px; gap: 12px; }
+.pnl-gate.pnl-gate-setup { padding: 26px 14px 22px; }
+.pnl-gate.pnl-gate-setup .pnl-gate-sub { font-size: 21px; line-height: 1.38; }
+.pnl-gate.pnl-gate-setup .pnl-dots { gap: 18px; margin-top: 24px; }
+.pnl-gate.pnl-gate-setup .pnl-dot { width: 20px; height: 20px; border-width: 3px; }
+.pnl-gate.pnl-gate-setup .pnl-pad { max-width: 292px; gap: 12px; margin-top: 20px; }
+.pnl-gate.pnl-gate-setup .pnl-key { width: 80px; height: 80px; font-size: 32px; }
+.pnl-gate.pnl-gate-setup .pnl-key-gap { width: 80px; height: 80px; }
+.pnl-gate.pnl-gate-setup .pnl-key-del { font-size: 28px; }
+.pnl-gate.pnl-gate-setup .pnl-msg { font-size: 16.5px; margin-top: 14px; }
+.pnl-gate.pnl-gate-setup .pnl-gate-foot { font-size: 15px; }
 
 @keyframes pnl-shake {
   10%, 90% { transform: translateX(-1px); }

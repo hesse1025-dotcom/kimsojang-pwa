@@ -77,7 +77,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=96">
+  <link rel="stylesheet" href="styles.css?v=97">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -311,7 +311,7 @@
         <div class="card pnl-gate" id="pnlPinGate" hidden>
           <div class="pnl-gate-head">
             <h2 class="pnl-gate-title" id="pnlPinGateTitle">🔒 손익 잠금</h2>
-            <p class="pnl-gate-sub" id="pnlPinGateSub">보관증 비밀번호 4자리를 입력해 주세요</p>
+            <p class="pnl-gate-sub" id="pnlPinGateSub">어머님 비밀번호 4자리를 입력해 주세요</p>
           </div>
           <button class="btn btn-secondary pnl-bio-unlock" type="button" id="pnlPinBioBtn" hidden>Face ID · 지문으로 열기</button>
           <div class="pnl-dots" id="pnlPinGateDots" aria-hidden="true">
@@ -574,11 +574,13 @@
           <div class="card-head">
             <div>
               <h2 class="card-title">🔒 손익 잠금</h2>
-              <p class="quiet" id="pnlPinStatus">잠겨 있음 · 손익·지출 탭에서 보관증 비밀번호로 열어요</p>
+              <p class="quiet" id="pnlPinStatus">잠겨 있음 · 손익·지출 탭에서 어머님 비밀번호로 열어요</p>
             </div>
             <span class="tag tag-neutral" id="pnlPinTag">잠김</span>
           </div>
           <button class="btn btn-primary btn-block" type="button" id="pnlPinActionBtn" disabled>지금 잠그기</button>
+          <!-- v0.1.113: 어머님 전용 손익 비밀번호 안내 한 줄(대표님 비번과 분리) -->
+          <p class="footnote" id="pnlPinGonjiamNote">손익 비밀번호는 어머님만 아는 4자리로, 손익·지출 탭에서 처음 한 번 만들어요.</p>
           <!-- v0.1.41: 손익·지출 생체인증(Face ID · 지문, WebAuthn) 잠금 해제 — PIN이 설정된 기기에서만 표시 -->
           <div class="pnl-bio" id="pnlBioRow" hidden>
             <div class="pnl-bio-head">
@@ -623,7 +625,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.112</span>
+            <span class="quiet" id="appVersion">v0.1.113</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -955,6 +957,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>window.__KSJ_STATION__ = 'gonjiam';</script>
-  <script src="app.js?v=125" defer></script>
+  <script src="app.js?v=126" defer></script>
 </body>
 </html>
