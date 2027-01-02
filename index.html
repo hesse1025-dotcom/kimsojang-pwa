@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>김소장 AI — S-OIL 주유소 관리</title>
   <meta name="description" content="김소장 AI — S-OIL 주유소 범용 관리 PWA. 탱크 재고, e-Biz 주문·입금, 월별 손익, 자동화 스케줄을 한 화면에서.">
 
@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=101">
+  <link rel="stylesheet" href="styles.css?v=102">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -352,7 +352,7 @@
           </div>
           <span class="pos-mag-badge" id="posCloseBadge">마감 31/31일 · 후방포스 마감 데이터</span>
         </div>
-        <p class="pos-data-note" id="posDataNote" hidden>실시간이 아니에요 · 매일 영업 마감 뒤 후방포스에서 받은 <strong>후방포스 마감 데이터</strong>예요</p>
+        <p class="pos-data-note" id="posDataNote" hidden>실시간이 아니에요 · 매일 영업 마감 뒤 받은 <strong>후방포스 데이터</strong>예요</p>
 
         <!-- v0.1.117: 일별 메인(히어로) 카드 — 가장 최신(또는 고른 날) 일매출 -->
         <div class="card pos-tab-card pos-sales-card" id="posDayCard" hidden>
@@ -773,7 +773,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.117</span>
+            <span class="quiet" id="appVersion">v0.1.118</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -1103,6 +1103,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=130" defer></script>
+  <script src="app.js?v=131" defer></script>
 </body>
 </html>
