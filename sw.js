@@ -14,6 +14,8 @@
    - v0.1.112: ↩️ 곤지암(공용) 캐릭터 복원 — 공용 아이콘 7종(icon-512·192 · icon-maskable-512·192 · apple-touch-icon · favicon-32 · header-avatar)을 v0.1.111 이전 캐릭터로 되돌림 · 돌고래 전용(dolgorae-* 7종 · ksj-char-* 3종)은 새 캐릭터 유지 · 곤지암 어워드 팝업은 복원된 header-avatar · 공용 아이콘 ?v=8 · header-avatar ?v=4 · gonjiam-manifest.json?v=6
    - v0.1.113: 🔒 곤지암 어머님 전용 손익 PIN 분리(Worker v23) — gonjiam.html(?mode=ops 제외)은 who:'gonjiam' · 토큰 키 ksj_pnl_token_gonjiam_v1 분리 · /api/pnl/status?who=gonjiam 확인 후 미설정이면 어르신용 큰 글씨 최초 설정(4자리 두 번 확인 → setup-gonjiam-pin → 즉시 해제) · 설정은 '어머님 비밀번호 4자리를 입력해 주세요' · 설정 탭 안내 한 줄 · index.html(돌고래)·?mode=s(안소현) 기존 유지 · 캐릭터 분기 유지
    - v0.1.114: 📊 돌고래 2026년 12월 손익 잠정 반영 — pnl:history(dolgorae)에 2026-12 'POS 잠정' 항목 추가 · 월별 손익 카드의 2026-11 하드코딩(finalNetProfit·POS 정밀 문구)을 일반화해 12월 잠정(finalNetProfit 1,542,502원) 표시 · 잠정 배지(tag-warn 'POS 잠정') + 안내 배너(#pnlHistProv — S-OIL e-Biz 최종 공급가(월평가격)·판매장려금·전쟁지원금·일부 수선비 미반영, 1/7 정산 후 확정 예정) · 곤지암·11월 확정 수치·data/live.json 무변경
+   - v0.1.115: 🧾 돌고래 POS 실측 연동(Worker v24) — 현황 탭 맨 위 '12월 31일 실매출' 카드(POS 실측 뱃지 · 큰 숫자 · 얇은 결제 비중 바, PIN 토큰 있을 때만) · 손익·지출 탭 월 손익 카드에 'POS 실측' 뱃지 + '외상 거래처 · 세금계산서 (6곳)' 카드(합계·거래처 6곳·CSV 받기) · Worker 비공개 KV(pos:dolgorae:202612) /api/pos-summary(pnl PIN 토큰 필요 · 무인증 401) · 기존 4탭·탱크 그림·곤지암(1줄도 미수정)·data/live.json 무변경
+   캐시 v0.1.115 (2027-01-02 🧾 돌고래 POS 실측 카드 2장 추가 · app.js?v=128 · styles.css?v=99 · 서버 Worker v24)
    캐시 v0.1.114 (2027-01-01 📊 돌고래 12월 손익 잠정 반영 · app.js?v=127 · styles.css?v=98 · 서버 Worker v23)
    캐시 v0.1.113 (2027-01-01 🔒 곤지암 어머님 전용 손익 PIN 분리 · app.js?v=126 · styles.css?v=97 · 서버 Worker v23)
    캐시 v0.1.112 (2026-12-31 ↩️ 곤지암 공용 캐릭터 복원 · app.js?v=125 · styles.css?v=96 · 서버 Worker v22)
@@ -28,7 +30,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.114';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.115';
 var APP_SHELL = [
   './',
   './index.html',
@@ -36,8 +38,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=6',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=98',
-  './app.js?v=127',
+  './styles.css?v=99',
+  './app.js?v=128',
   './manifest.json?v=7',
   './manifest.json',
   // 공용(곤지암) — v0.1.112 이전 캐릭터 복원 (v0.1.111 이전으로 되돌림)

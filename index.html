@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=98">
+  <link rel="stylesheet" href="styles.css?v=99">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -109,6 +109,22 @@
     <main id="main">
       <!-- ================= TAB 1: 현황 ================= -->
       <section id="tab-status" class="tab-panel active" role="tabpanel" aria-label="현황">
+        <!-- v0.1.115: 💳 POS 실매출 카드 (돌고래 전용 · 추가만 · 손익 PIN 토큰이 있을 때만 표시) — 기존 탱크 카드·그림은 그대로 -->
+        <div class="card pos-sales-card dolgorae-only" id="posSalesCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="posSalesTitle">실매출</h2>
+            </div>
+            <span class="pos-live-badge">POS 실측</span>
+          </div>
+          <div class="pos-sales-hero">
+            <strong class="pos-sales-num" id="posSalesNum">—</strong>
+            <span class="pos-sales-sub" id="posSalesSub">—</span>
+          </div>
+          <div class="pos-pay-bar" id="posPayBar" role="img" aria-label="결제 비중"></div>
+          <div class="pos-pay-legend" id="posPayLegend"></div>
+        </div>
+
         <div class="card tank-card">
           <div class="card-head">
             <div>
@@ -337,7 +353,11 @@
               <h2 class="card-title">📊 2026년 월별 손익</h2>
               <p class="quiet" id="pnlHistSub">1~12월 추이</p>
             </div>
-            <span class="tag tag-neutral" id="pnlHistBasis">수급 정밀</span>
+            <div class="pnl-hist-tags">
+              <!-- v0.1.115: POS 실측 뱃지 — 돌고래 · 선택한 달의 POS 실측 요약이 있을 때만 표시 -->
+              <span class="tag tag-ok pnl-pos-tag" id="pnlHistPosTag" hidden>POS 실측</span>
+              <span class="tag tag-neutral" id="pnlHistBasis">수급 정밀</span>
+            </div>
           </div>
           <!-- v0.1.114: 2026년 12월은 잠정 — S-OIL e-Biz 최종 공급가(월평가격)·판매장려금·전쟁지원금·일부 수선비 미반영(1/7 정산 후 확정 예정) 안내 배너 -->
           <p class="pnl-hist-prov" id="pnlHistProv" role="note" hidden></p>
@@ -360,6 +380,25 @@
           </div>
           <div class="pnl-hist-pending" id="pnlHistPending" hidden></div>
           <p class="pnl-hist-note" id="pnlHistNote"></p>
+        </div>
+
+        <!-- v0.1.115: 💳 외상 거래처 · 세금계산서 카드 (돌고래 전용 · 추가만 · POS 실측 · PIN 잠금 해제 시에만 표시) -->
+        <div class="card pos-credit-card dolgorae-only" id="posCreditCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="posCreditTitle">외상 거래처 · 세금계산서</h2>
+              <p class="quiet" id="posCreditSub">POS 실측 · 외상 거래</p>
+            </div>
+            <span class="pos-live-badge">POS 실측</span>
+          </div>
+          <div class="pos-credit-total">
+            <span class="pos-credit-total-label">외상 합계</span>
+            <strong class="pos-credit-total-num" id="posCreditTotal">—</strong>
+          </div>
+          <div class="pos-credit-own" id="posCreditOwn" hidden></div>
+          <div class="pos-credit-list" id="posCreditList"></div>
+          <button class="btn btn-primary pos-credit-csv-btn" type="button" id="posCreditCsvBtn">세금계산서 CSV 받기</button>
+          <p class="footnote pos-credit-note" id="posCreditNote" hidden></p>
         </div>
 
         <!-- v0.1.47: 곤지암 2026년 11월 유류 손익 — 오피넷 일별가 기준 유류 차익 − 카드수수료 = 지출 전 순이익 (data/live.json gonjiam.monthlyPnL) -->
@@ -633,7 +672,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.114</span>
+            <span class="quiet" id="appVersion">v0.1.115</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -959,6 +998,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=127" defer></script>
+  <script src="app.js?v=128" defer></script>
 </body>
 </html>

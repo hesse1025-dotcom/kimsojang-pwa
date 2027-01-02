@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.114';
+  var APP_VERSION = 'v0.1.115';
   
 
 
@@ -4206,6 +4206,8 @@
     renderMarketSignal();
     renderLiveMargin();   // v0.1.70: 💰 실시간 추정 마진 (대표 모드 · PIN 해제 전용)
     renderPnlHistory();
+    renderPosSales();     // v0.1.115: 💳 POS 실매출 (돌고래 · PIN 토큰 있을 때만)
+    renderPosCredit();    // v0.1.115: 💳 외상 거래처 · 세금계산서 (돌고래 · PIN 토큰 있을 때만)
   }
 
   /* ------------------------------------------------------------------ */
@@ -4458,6 +4460,197 @@
     }).catch(function () { return false; });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* v0.1.115: 🧾 돌고래 POS 실측 요약 — 비공개 Worker /api/pos-summary      */
+  /*   - 손익 PIN 잠금 해제(7일 토큰) 상태에서만 조회·표시 · 잠금이면 숨김   */
+  /*   - 곤지암(어머님 토큰/스위처)·?mode=ops 에서는 요청 자체를 하지 않는다  */
+  /*   - 금액·거래처는 메모리에만 보관(localStorage 저장 안 함)                */
+  /*   - 기존 4탭·탱크 그림·손익 카드 계산은 그대로, 카드 2장만 추가             */
+  /* ------------------------------------------------------------------ */
+  var POS_API_SUMMARY = API_BASE + '/api/pos-summary';
+  var posSummary = { ok: false, month: '', data: null, loadedAt: 0 };
+
+  function posIsDolgoraeView() {
+    if (isGonjiamMode() || isGonjiamOpsMode()) return false;
+    try { if (new URLSearchParams(location.search).get('mode') === 'ops') return false; } catch (err) { /* ignore */ }
+    return currentStationId() === 'dolgorae';
+  }
+  function posVisible() {
+    return posIsDolgoraeView() && pnlTokenValid() && !!(posSummary.ok && posSummary.data);
+  }
+  function posClearPrivate() {
+    posSummary.ok = false;
+    posSummary.month = '';
+    posSummary.data = null;
+    posSummary.loadedAt = 0;
+    renderPosSales();
+    renderPosCredit();
+    renderPnlHistory();
+  }
+  function posFmtManwon(n) {
+    var v = Number(n) || 0;
+    var man = Math.round(Math.abs(v) / 10000);
+    if (man >= 10000) {
+      var eok = Math.floor(man / 10000), rest = man % 10000;
+      return (v < 0 ? '−' : '') + fmt(eok) + '억' + (rest ? ' ' + fmt(rest) + '만' : '') + ' 원';
+    }
+    return (v < 0 ? '−' : '') + fmt(man) + '만 원';
+  }
+  function posMonthLabel(month) {
+    var s = String(month || '');
+    if (!/^\d{6}$/.test(s)) return '';
+    return s.slice(0, 4) + '년 ' + Number(s.slice(4, 6)) + '월';
+  }
+  function posLatestDay(d) {
+    var arr = (d && Array.isArray(d.by_day)) ? d.by_day.slice() : [];
+    arr.sort(function (a, b) { return String(a.date || a.day || '') < String(b.date || b.day || '') ? -1 : 1; });
+    return arr.length ? arr[arr.length - 1] : null;
+  }
+  function posPayPct(p) {
+    var r = Number(p && p.ratio_amount);
+    if (!isFinite(r)) r = 0;
+    return Math.round(r * 100);
+  }
+  function renderPosSales() {
+    var card = $('posSalesCard');
+    if (!card) return;
+    var d = posSummary.data;
+    if (!posVisible() || !d) { card.hidden = true; return; }
+    var day = posLatestDay(d);
+    if (!day) { card.hidden = true; return; }
+    card.hidden = false;
+    var mon = Number(String(posSummary.month || '').slice(4, 6)) || 0;
+    var dd = Number(day.day) || 0;
+    if ($('posSalesTitle')) $('posSalesTitle').textContent = (mon ? mon + '월 ' : '') + (dd ? dd + '일 ' : '') + '실매출';
+    if ($('posSalesNum')) $('posSalesNum').textContent = posFmtManwon(day.amount);
+    var selfRatio = (d.totals && d.totals.self && d.totals.self.ratio_qty != null) ? Number(d.totals.self.ratio_qty) : null;
+    var sub = fmt(Math.round(Number(day.qty) || 0)) + ' L';
+    if (selfRatio != null && isFinite(selfRatio)) sub += ' · 셀프 ' + Math.round(selfRatio * 100) + '%';
+    if ($('posSalesSub')) $('posSalesSub').textContent = sub;
+    var pays = Array.isArray(d.by_payment) ? d.by_payment.slice() : [];
+    pays.sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); });
+    var colors = { '카드': '#006B3F', '외상': '#F5B800', '현금': '#94A3B8' };
+    var segs = [], legs = [], labels = [];
+    pays.forEach(function (p) {
+      var name = String(p.payment || '기타');
+      var pct = posPayPct(p);
+      var col = colors[name] || '#CBD5E1';
+      if (pct > 0) segs.push('<span class="pos-pay-seg" style="width:' + pct + '%;background:' + col + '"></span>');
+      legs.push('<span class="pos-pay-leg"><i class="pos-pay-dot" style="background:' + col + '"></i>' + esc(name) + ' ' + pct + '%</span>');
+      labels.push(name + ' ' + pct + '%');
+    });
+    var bar = $('posPayBar'), legend = $('posPayLegend');
+    if (bar) {
+      bar.innerHTML = segs.join('');
+      bar.setAttribute('aria-label', '결제 비중 ' + labels.join(' · '));
+    }
+    if (legend) legend.innerHTML = legs.join('');
+  }
+  function posCreditSplit(d) {
+    var list = (d && Array.isArray(d.credit_customers)) ? d.credit_customers : [];
+    var ext = [], own = [];
+    list.forEach(function (c) {
+      if (!c) return;
+      if (c.is_own_station) own.push(c); else ext.push(c);
+    });
+    ext.sort(function (a, b) { return (Number(b.total_amount) || 0) - (Number(a.total_amount) || 0); });
+    return { ext: ext, own: own };
+  }
+  function posCsvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  /* 세금계산서용 외상 거래처 CSV — UTF-8 BOM 포함 · 사업자번호는 서버에 없으면 빈칸 */
+  function posBuildCreditCsv(d) {
+    var sp = posCreditSplit(d);
+    var rows = [['거래처코드', '거래처명', '사업자번호', '공급가액', '세액', '합계금액', '건수']];
+    sp.ext.forEach(function (c) {
+      rows.push([
+        c.deal_code || '', c.deal_name || '', c.ent_code || '',
+        c.supply_amount != null ? c.supply_amount : '',
+        c.vat_amount != null ? c.vat_amount : '',
+        c.total_amount != null ? c.total_amount : '',
+        c.tx_count != null ? c.tx_count : ''
+      ]);
+    });
+    return '\uFEFF' + rows.map(function (r) { return r.map(posCsvCell).join(','); }).join('\r\n') + '\r\n';
+  }
+  function renderPosCredit() {
+    var card = $('posCreditCard');
+    if (!card) return;
+    var d = posSummary.data;
+    if (!posVisible() || !d) { card.hidden = true; return; }
+    var sp = posCreditSplit(d);
+    if (!sp.ext.length && !sp.own.length) { card.hidden = true; return; }
+    card.hidden = false;
+    var extTotal = sp.ext.reduce(function (s, c) { return s + (Number(c.total_amount) || 0); }, 0);
+    if ($('posCreditTitle')) $('posCreditTitle').textContent = '외상 거래처 · 세금계산서 (' + sp.ext.length + '곳)';
+    if ($('posCreditSub')) $('posCreditSub').textContent = (posMonthLabel(posSummary.month) ? posMonthLabel(posSummary.month) + ' · ' : '') + 'POS 실측 · 외상 거래';
+    if ($('posCreditTotal')) $('posCreditTotal').textContent = posFmtManwon(extTotal);
+    var ownEl = $('posCreditOwn');
+    if (ownEl) {
+      if (sp.own.length) {
+        var o = sp.own[0];
+        var ownAmt = sp.own.reduce(function (s, c) { return s + (Number(c.total_amount) || 0); }, 0);
+        ownEl.textContent = '자체 ' + (o.deal_code || '') + ' ' + (o.deal_name || '') + ' ' + posFmtManwon(ownAmt) + ' (세금계산서 발행 대상 아님)';
+        ownEl.hidden = false;
+      } else { ownEl.textContent = ''; ownEl.hidden = true; }
+    }
+    var listEl = $('posCreditList');
+    if (listEl) {
+      listEl.innerHTML = sp.ext.map(function (c) {
+        return '<div class="pos-credit-row">' +
+          '<span class="pos-credit-name">' + esc(c.deal_name || c.deal_code || '') + '</span>' +
+          '<strong class="pos-credit-amt">' + esc(posFmtManwon(c.total_amount)) + '</strong>' +
+        '</div>';
+      }).join('');
+    }
+    var noteEl = $('posCreditNote');
+    var missingBiz = sp.ext.some(function (c) { return !c.ent_code; });
+    if (noteEl) {
+      noteEl.textContent = missingBiz ? '사업자번호는 서버에 저장하지 않아 CSV에서 빈칸이에요. 세금계산서 발행 때 사업자번호를 확인해 주세요.' : '';
+      noteEl.hidden = !missingBiz;
+    }
+  }
+  function posDownloadCreditCsv() {
+    var d = posSummary.data;
+    if (!posVisible() || !d) { toast('먼저 손익 잠금을 열어 주세요'); return; }
+    var csv = posBuildCreditCsv(d);
+    var sp = posCreditSplit(d);
+    var missing = sp.ext.some(function (c) { return !c.ent_code; });
+    try {
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '돌고래주유소_세금계산서_외상_' + (posSummary.month || '') + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (err) { /* ignore */ } }, 1000);
+      toast(missing ? 'CSV를 받았어요 · 사업자번호는 빈칸(서버에 저장 안 함)' : 'CSV를 받았어요');
+    } catch (err) { toast('CSV 저장을 지원하지 않아요'); }
+  }
+  /* 손익 PIN 토큰이 있을 때만 돌고래 POS 요약을 읽는다(없으면 요청 0건 · 401 이면 잠금 처리) */
+  function posFetchSummary() {
+    if (!posIsDolgoraeView() || !pnlTokenValid()) return Promise.resolve(false);
+    return fetch(POS_API_SUMMARY + '?station=dolgorae', { cache: 'no-store', headers: pnlAuthHeaders() }).then(function (res) {
+      if (res && res.status === 401) { pnlOnAuthLost(); return false; }
+      if (!res || !res.ok) return false;
+      return res.json().then(function (data) {
+        if (!data || !data.ok || !data.totals) return false;
+        posSummary.ok = true;
+        posSummary.month = String((data.meta && data.meta.month) || data.month || '');
+        posSummary.data = data;
+        posSummary.loadedAt = Date.now();
+        renderPosSales();
+        renderPosCredit();
+        renderPnlHistory();
+        return true;
+      });
+    }).catch(function () { return false; });
+  }
+
   function pickPnlHistMonth(list) {
     if (!list.length) return null;
     if (pnlHistMonthKey) {
@@ -4509,6 +4702,12 @@
       /* v0.1.114: 잠정 월은 기준 태그를 경고색(tag-warn)으로 — 11월 확정(tag-neutral)과 구분 */
       basisEl.classList.toggle('tag-warn', isProv);
       basisEl.classList.toggle('tag-neutral', !isProv);
+    }
+    /* v0.1.115: POS 실측 뱃지 — 돌고래 · 선택한 달의 POS 실측 요약이 있을 때만 */
+    var posTag = $('pnlHistPosTag');
+    if (posTag) {
+      var posKey = /^\d{6}$/.test(String(posSummary.month || '')) ? (String(posSummary.month).slice(0, 4) + '-' + String(posSummary.month).slice(4, 6)) : '';
+      posTag.hidden = !(posVisible() && !gonSt && posKey && String(m.key) === posKey);
     }
     if ($('pnlHistSub')) {
       $('pnlHistSub').textContent = (m.basisTag === 'POS 정밀')
@@ -6905,6 +7104,7 @@
     pnlHistory.ok = false;
     pnlLiveData = null;
     pnlClearPrivateStore();
+    posClearPrivate();   // v0.1.115: 돌고래 POS 실매출·외상 카드도 즉시 숨김
     renderPnlHistory();
     pnlGate.buf = '';
     pnlGate.msg = '다시 열어 주세요';
@@ -6961,7 +7161,7 @@
   }
   /* 유효한 7일 토큰이 있으면 PIN 없이 다시 불러온다(서버가 토큰 검증) */
   function pnlResumeFromToken() {
-    return Promise.all([pnlFetchHistory(), pnlFetchLive()]).then(function () {
+    return Promise.all([pnlFetchHistory(), pnlFetchLive(), posFetchSummary()]).then(function () {
       if (!pnlTokenValid()) return false;   // 401 → pnlOnAuthLost 가 잠금 처리
       pnlPinUnlocked = true;
       pnlGate.buf = '';
@@ -6991,7 +7191,7 @@
         pnlGate.buf = '';
         pnlGate.msg = '';
         pnlGate.lockUntil = 0;
-        return Promise.all([pnlFetchHistory(), pnlFetchLive()]).then(function () {
+        return Promise.all([pnlFetchHistory(), pnlFetchLive(), posFetchSummary()]).then(function () {
           if (!pnlTokenValid()) return;
           pnlPinUnlocked = true;
           pnlGateRender();
@@ -7042,6 +7242,7 @@
       pnlHistory.ok = false;
       pnlLiveData = null;
       pnlClearPrivateStore();
+      posClearPrivate();   // v0.1.115: 돌고래 POS 실매출·외상 카드도 즉시 숨김
       renderPnlHistory();
       pnlGate.buf = '';
       pnlGate.msg = '';
@@ -8062,6 +8263,8 @@
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   initPnlPin();
+  posFetchSummary();   // v0.1.115: 손익 PIN 토큰 있으면 돌고래 POS 실매출 카드 먼저 불러오기(없으면 요청 0건)
+  if ($('posCreditCsvBtn')) $('posCreditCsvBtn').addEventListener('click', posDownloadCreditCsv);
   initFontMode();
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
@@ -8072,6 +8275,7 @@
       applyTheme();   // v0.1.83: 화면 복귀 시 한국 시각 기준 테마 재적용(밤낮 자동 경계)
       syncLive(false);
       fetchServerState();
+      posFetchSummary();   // v0.1.115: 돌고래 POS 요약 갱신(토큰 있을 때만)
       chatOnResume();   // v0.1.49: 업무지시 탭이면 목록 새로고침 / 다른 탭이면 안 읽은 답글 배지 갱신
       refreshPushPermission();   // v0.1.54: 갤럭시 설정에서 알림 권한을 바꾸고 돌아오면 배지·버튼 상태 반영
     }
