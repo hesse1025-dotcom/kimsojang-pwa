@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=104">
+  <link rel="stylesheet" href="styles.css?v=105">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -484,8 +484,7 @@
               <span class="tag tag-neutral" id="pnlHistBasis">수급 정밀</span>
             </div>
           </div>
-          <!-- v0.1.114: 2026년 12월은 잠정 — S-OIL e-Biz 최종 공급가(월평가격)·판매장려금·전쟁지원금·일부 수선비 미반영(1/7 정산 후 확정 예정) 안내 배너 -->
-          <p class="pnl-hist-prov" id="pnlHistProv" role="note" hidden></p>
+          <!-- v0.1.121: 상단 잠정 안내 배너(#pnlHistProv) 제거 — 기준 태그 `POS 잠정`(#pnlHistBasis)만 남긴다 (지시 "복잡한 말들은 빼") -->
           <div class="pnl-hist-nav">
             <button class="month-nav-btn" type="button" id="pnlHistPrevBtn" aria-label="이전 달">◀</button>
             <select class="pnl-hist-select" id="pnlHistSelect" aria-label="손익 월 선택"></select>
@@ -496,6 +495,8 @@
             <strong class="pnl-hist-hero-num" id="pnlHistHero">—</strong>
             <p class="pnl-hist-hero-sub" id="pnlHistHeroSub"></p>
           </div>
+          <!-- v0.1.121: 전쟁지원금 포함 합계 아래 구분 내역 줄 (대표님 보기 · 2026-12 전쟁지원금 예상 반영) — ?mode=s 전용 보기에서는 숨김 -->
+          <div class="pnl-war-split" id="pnlHistWarSplit" hidden></div>
           <div class="pnl-hist-bars" id="pnlHistBars" role="group" aria-label="월별 손익 추이"></div>
           <div class="pnl-list" id="pnlHistRows"></div>
           <!-- v0.1.61: 기존 11월 카드에만 있던 항목을 통합 카드로 흡수 — 유종별 차익 · 다음 달 예정지출 -->
@@ -780,7 +781,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.120</span>
+            <span class="quiet" id="appVersion">v0.1.121</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -1110,6 +1111,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=133" defer></script>
+  <script src="app.js?v=134" defer></script>
 </body>
 </html>

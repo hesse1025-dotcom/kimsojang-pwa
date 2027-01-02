@@ -14,7 +14,7 @@
 | `app.js` | 멀티 업장 데이터(돌고래주유소 실시간 동기화 + 곤지암 셀프 샘플 템플릿 + 새 주유소 추가/사전예약), 탭 로직, `localStorage` 저장, `data/live.json` 자동 동기화(실행 시·`visibilitychange` 시·↻ 버튼) · **v0.1.92** 돌고래 CCTV 탭·`CCTV_API_URL`/`cctv*` 로직·`/api/cctv/url` 자동 조회 제거(4탭) · **v0.1.93** `salesAwardsEvaluate()` 판매 어워드 판정(돌고래 전용) · Canvas 컨페티 오버레이(`showAwardCelebration`) · `localStorage` `ksj_awards_seen_v1` 1회 발동 · `ksj_awards_enabled_v1` ON/OFF + 미리보기 · **v0.1.94** 축하 오버레이 자동 종료·배경 탭 닫기 제거(`확인` 버튼·`Esc`로만 닫힘 · 컨페티 Canvas만 자연 종료 후 루프 정지) · `prev-month-50`(전월 판매량 50% 돌파) 어워드 제거(`prev-month-100` = `🏆 지난달 기록 돌파!`만 유지) |
 | `data/live.json` | 돌고래주유소 실시간 운영 데이터(하이레벨 탱크 재고·일평균·일일 판매량 기록 `dailySalesHistory`·금일 현재까지 판매량 `intradaySales`(v0.1.45)·오피넷 유가·e-Biz 여신/입금·최근 주문·연결 상태·`syncedAt`) + 곤지암셀프 데이터(`gonjiam` — 탱크 재고·`dailySalesHistory`(v0.1.56)·`intradaySales`·`dailyAvg`·주변 유가·e-Biz·월별 손익 `monthlyPnL`·`reportHistory` 등) + 최상위 `marketSignal`(v0.1.37 — 국제유가·환율·5축 점수·가격 신호). 서비스 워커가 network-first(`cache: 'no-store'`)로 항상 최신을 가져오고 오프라인일 때만 캐시로 폴백(v0.1.71) |
 | `manifest.json` | 설치 가능한 PWA 매니페스트 (상대 경로) |
-| `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 항상 곤지암셀프 + 전쟁지원금 제외 모드. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
+| `gonjiam.html` · `gonjiam-manifest.json` | **곤지암셀프 전용 진입(v0.1.36)** — 홈 화면 아이콘 이름 「김소장 AI 곤지암」, 열면 곤지암셀프 전용. **v0.1.121**부터 어머님 기본 보기는 전체 보기(손익 PIN 해제 뒤 `지원장려금`·`판매장려금` 표시)이고 URL 에 `?mode=s` 를 명시하거나 `?mode=ops`(운영)인 경우만 숨김. 별도 `localStorage` 키(`kimsojang.gonjiam.v1`) |
 | `manual.html` | 곤지암셀프 사용 매뉴얼 (390px 모바일용 한 페이지) |
 | `sw.js` | 오프라인 캐싱 서비스 워커 (상대 경로). v0.1.71 무인 자동 업데이트: `install` 시 `skipWaiting()` · `activate` 시 옛 캐시 삭제 + `clients.claim()`, HTML(navigation)·`app.js`·`styles.css`·`data/live.json` 은 network-first(`cache: 'no-store'`, 오프라인일 때만 캐시 폴백), 아이콘·매니페스트 등 정적 파일은 cache-first, `data/pnl_history_2026.json` 은 network-only 유지. Web Push `push`·`notificationclick` 리스너 포함 (v0.1.14) |
 | `staff.html` · `staff.css` · `staff.js` | **v0.1.67 앱에서 제거** (직원용 보관증 화면 v0.1.21) — 백업 `work/archive/voucher-backup-20261227/` |
@@ -112,6 +112,20 @@ CLI로는 `npx vercel --prod`로 배포할 수 있습니다.
 - **QR**: `staff.html?code=482915` 주소를 담는다(직원 폰으로 찍으면 로그인 후 번호 자동 입력되어 사용조회). 손님용 페이지는 로그인 없는 `coupon.html?code=482915`(단건)·`wallet.html?batch=BATCH_ID`(10장 이상 묶음)이며, v0.1.33부터 직원 화면에는 이 링크를 공유·복사·문자로 보내는 버튼을 두지 않는다.
 - **보안**: PIN은 평문으로 저장하지 않고 Worker KV에 직원별 랜덤 솔트 + PBKDF2-HMAC-SHA256 해시로만 보관한다. 보관증 레코드는 Durable Object(`VoucherMutex`) 단일 인스턴스에서 직렬 처리해 동시 중복 사용·경합을 구조적으로 차단한다. 로그인 5회 연속 실패 시 15분 잠금(직원별·IP별, 429), 6자리 코드 오조회 20회/5분 초과 시 429, 대표님이 직원 PIN을 초기화하면 `pinVersion`이 올라 기존 직원 세션(7일 자동 로그인 포함)이 즉시 무효화된다. 공개 저장소에는 PIN·시크릿·전화번호·계좌번호가 없다.
 - **직원용 홈 화면 추가**: `staff.html`을 사파리에서 열고 공유 → 홈 화면에 추가하면 「보관증」 아이콘으로 설치된다(`staff-manifest.json`).
+
+### v0.1.121 업데이트 (2027-01-02) — 💰 12월 손익 전쟁지원금 포함 합계 + 곤지암 어머님 지원장려금 표시
+
+- **배경**: 대표님 지시 `"구분 하는데 그래도 내가 보는 앱은 포함 시켜서 보이게 해"` · `"엄마는 곤지암 전쟁 지원금 보이게 해 줘. 그러면 엄마는 알아야 되니까"`.
+- **돌고래 2026-12 (대표님 보기 · `?mode=s` 아님)** — 비공개 KV `pnl:history` 돌고래 `2026-12` 에 **`warSupportEst`** `28,815,180원`(`12/1~12/30` e-Biz 실출하 `960,506 L` × `30원` · 고급휘발유 `32,000 L` 제외) · `warSupportEstLabel` `전쟁지원금 예상 (12/30 출하 기준)` · `warSupportEstNote` · `netWithWarSupportEst` `30,357,682` 를 추가(`finalNetProfit` `1,542,502` 는 그대로, `warSupport` 0 유지).
+  - 히어로: `12월 잠정 합계 (전쟁지원금 포함)` **`+30,357,682원`** · 부제 `잠정 · 약 +3,036만 원 (순이익 + 전쟁지원금 예상)`.
+  - 구분 내역 줄(`#pnlHistWarSplit` · 히어로 바로 아래): **`순이익 (별도) +154만 원`** / **`전쟁지원금 예상 (12/30 출하 기준) +2,882만 원`**.
+  - 상세 줄: `월 최종 순이익 +1,542,502원` → `전쟁지원금 예상 (12/30 출하 기준) +28,815,180원` → `전쟁지원금 포함 합계 +30,357,682원`. 12월 막대도 포함 합계 기준. 11월(`−135,490원`)·10월 등 확정월은 기존 그대로(`전쟁지원금 (별도)` 줄).
+- **"복잡한 말들은 빼" (스크린샷 빨간 동그라미 3곳)** — ① 상단 노란 잠정 안내 배너(`#pnlHistProv`) 제거(기준 태그 `POS 잠정` 만) ② 표 중간 회색 `잠정 — 미반영: …` 줄 제거 ③ 카드 하단 긴 각주(`#pnlHistNote`) 비움. `index.html` 의 `#pnlHistProv` 요소도 삭제(캐시된 옛 HTML 대비 `renderPnlHistory` 가 비우고 hidden).
+- **`?mode=s`(안소현님) · `?mode=ops`** — 전용 보기에서는 `warSupportEst` 를 더하지 않고 `12월 잠정 순이익 +1,542,502원`만 표시(`전쟁지원금|지원금|장려금|숨김|제외` 0건 · 12개월 전체 확인). `hideExtra = simple` 로 바꿔 곤지암 `?mode=s` 도 같은 규칙.
+- **곤지암 어머님(`gonjiam.html`)** — `initViewMode()` 의 `isGonjiamMode() → viewMode='s'` 강제를 해제(`?mode=s` 명시 또는 `?mode=ops` 만 `s`). 기본 진입 + PIN 해제 뒤 `📊 월별 손익` 에서 `지원장려금 (별도)`(11월 `+7,522,440원` · 10월 `+19,968,540원`) · `판매장려금 (별도)`(11월 `+676,410원`) 표시. `?mode=ops` 는 손익 탭 미노출 · 4탭(현황·주문·입금·업무지시·설정) 유지.
+- **캐시 버스팅**: `APP_VERSION = 'v0.1.121'` · `CACHE_NAME = 'kimsojang-pwa-v0.1.121'` · `styles.css?v=105` · `app.js?v=134` · `index.html`·`gonjiam.html` `appVersion v0.1.121` · `gonjiam.html` 자산 쿼리 `styles.css?v=105` · `app.js?v=134`.
+- **검증**: `work/kimsojang-pwa-v01121-tests/test_v01121.py` (아래 보고 참조).
+- **실서버 (2027-01-02 23:37 KST)**: `POST /api/admin/set-pnl` 200 `{bytes:39075, dolgoraeMonths:12, gonjiamMonths:11}` → 관리자 `GET /api/pnl/history` 에서 `warSupportEst: 28815180` · 과거 11개월·곤지암 동일 · 무인증 `401`.
 
 ### v0.1.114 업데이트 (2027-01-01) — 📊 돌고래 2026년 12월 손익 잠정 반영 (pnl:history 2026-12 · 월별 손익 카드 잠정 표시)
 

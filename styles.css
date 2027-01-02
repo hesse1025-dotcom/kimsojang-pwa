@@ -3664,3 +3664,47 @@ html.font-large .award-close-btn { font-size: 17px; min-height: 48px; }
   line-height: 1.45;
   word-break: keep-all;
 }
+
+/* ==========================================================================
+   v0.1.121: 💰 전쟁지원금 포함 합계 + 구분 내역 줄 (#pnlHistWarSplit)
+   - 히어로(전쟁지원금 포함 합계) 바로 아래 두 줄: `순이익 (별도)` / `전쟁지원금 예상 (12/30 출하 기준)`
+   - 대표님 보기(돌고래) · 곤지암 어머님 기본 보기에서만 표시(?mode=s 전용 보기에서는 hidden)
+   - 색감은 기존 토큰(--surface-2 · --good · --bad · --muted) 그대로 — 다크 모드 자동 대응
+   ========================================================================== */
+.pnl-war-split {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -4px 0 12px;
+  min-width: 0;
+}
+.pnl-war-split[hidden] { display: none; }
+.pnl-war-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.pnl-war-row .lbl {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+.pnl-war-row .val {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pnl-war-row .val.pos { color: var(--good); }
+.pnl-war-row .val.neg { color: var(--bad); }
+html.font-large .pnl-war-row .lbl { font-size: 15px; }
+html.font-large .pnl-war-row .val { font-size: 17.5px; }

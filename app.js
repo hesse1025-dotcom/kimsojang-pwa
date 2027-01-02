@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.120';
+  var APP_VERSION = 'v0.1.121';
   
 
 
@@ -422,13 +422,14 @@
   var viewMode = 'full';
   function initViewMode() {
     try {
-      // v0.1.36: 곤지암 전용 진입은 항상 전쟁지원금 제외(?mode=s) 보기로 고정 (기기 저장값은 건드리지 않는다)
-      if (isGonjiamMode()) { viewMode = 's'; return; }
       var qm = new URLSearchParams(location.search).get('mode');
+      /* v0.1.121: 곤지암 어머님(gonjiam.html 기본 진입)은 전체 보기 — 손익·지출 탭에서 지원장려금·판매장려금을 보여 준다.
+         URL 에 ?mode=s 를 명시한 경우(안소현님 등)와 ?mode=ops(아버님·주시현님 운영)만 기존처럼 숨김(기기 저장값은 건드리지 않는다). */
+      if (isGonjiamMode()) { viewMode = (qm === 's' || isGonjiamOpsMode()) ? 's' : 'full'; return; }
       if (qm === 's') { viewMode = 's'; localStorage.setItem(VIEW_MODE_KEY, 's'); }
       else if (qm === 'full') { viewMode = 'full'; localStorage.removeItem(VIEW_MODE_KEY); }
       else { viewMode = localStorage.getItem(VIEW_MODE_KEY) === 's' ? 's' : 'full'; }
-    } catch (err) { viewMode = isGonjiamMode() ? 's' : 'full'; }
+    } catch (err) { viewMode = (isGonjiamMode() && isGonjiamOpsMode()) ? 's' : 'full'; }
   }
   function isSimpleView() { return viewMode === 's'; }
   /* 전용 보기에서는 전쟁지원금 관련 단어가 화면에 남지 않도록 동적 문구도 한 번 더 걸러낸다. */
@@ -485,6 +486,11 @@
   }
   function fmt1(n) {
     return round1(n).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  /* v0.1.121: '만 원' 단위 반올림 표시 — 예: 1542502 → '+154만 원' · 28815180 → '+2,882만 원' · 30357682 → '+3,036만 원' */
+  function fmtManSigned(n) {
+    var v = Math.round((Number(n) || 0) / 10000);
+    return (v < 0 ? '−' : '+') + Math.abs(v).toLocaleString('ko-KR') + '만 원';
   }
   /* 1드럼 = 200L — 계산·저장(data/live.json)은 L 정수 그대로 두고 화면 표시만 드럼을 앞세운다 (v0.1.18) */
   var LITERS_PER_DRUM = 200;
@@ -5225,15 +5231,27 @@
     return list[list.length - 1];
   }
 
+  /* v0.1.121: 전쟁지원금 예상(warSupportEst) — 2026-12 처럼 아직 정산 전인 달의 예상 지원금(별도 필드).
+     마진 기준 순이익(finalNetProfit)과는 구분해 두고, 대표님이 보는 합계에만 더한다(?mode=s 전용 보기는 제외). */
+  function pnlHistWarEst(m) {
+    if (!m) return 0;
+    var v = Number(m.warSupportEst);
+    return (isFinite(v) && v > 0) ? v : 0;
+  }
+  function pnlHistWarBase(m) {
+    if (!m) return 0;
+    return Number(m.finalNetProfit != null ? m.finalNetProfit : m.netBeforeFixed) || 0;
+  }
   /* v0.1.114: 최종 순이익(고정지출 반영)이 있는 달은 그 값을 막대에 쓴다 — 11월 확정 · 12월 잠정(finalNetProfit) */
+  /* v0.1.121: 전쟁지원금 예상(warSupportEst)이 있는 달은 대표님 보기에서 그 예상치까지 더한 합계를 막대에 쓴다(?mode=s 는 예상치를 더하지 않는다). */
   function pnlHistBarValue(m) {
-    if (m.finalNetProfit != null) return Number(m.finalNetProfit) || 0;
-    return Number(m.netBeforeFixed) || 0;
+    var base = (m.finalNetProfit != null) ? (Number(m.finalNetProfit) || 0) : (Number(m.netBeforeFixed) || 0);
+    if (isSimpleView()) return base;
+    return base + pnlHistWarEst(m);
   }
 
-  /* v0.1.114: 잠정 월 판별 — pnl:history 2026-12(POS 잠정 · S-OIL e-Biz 최종 공급가·판매장려금·전쟁지원금·일부 수선비 미반영) */
-  var PNL_HIST_PROV_DEFAULT = '잠정치 — S-OIL e-Biz 최종 공급가(월평가격) 미반영 · 판매장려금·전쟁지원금·일부 수선비 미반영 (1/7 정산 후 확정 예정)';
-  var PNL_HIST_PROV_DEFAULT_SIMPLE = '잠정치 — S-OIL e-Biz 최종 공급가(월평가격) 미반영 (1/7 정산 후 확정 예정)';
+  /* v0.1.114: 잠정 월 판별 — pnl:history 2026-12(POS 잠정)
+     v0.1.121: 상단 잠정 안내 배너·하단 각주 문구는 제거 — 기준 태그 `POS 잠정`(#pnlHistBasis)만 남긴다 */
   function pnlHistIsProvisional(m) {
     if (!m) return false;
     return m.provisional === true || String(m.status || '') === 'provisional' || String(m.basisTag || '').indexOf('잠정') !== -1;
@@ -5249,7 +5267,8 @@
     var simple = isSimpleView();
     
 
-    var hideExtra = simple && !gonSt;
+    /* v0.1.121: ?mode=s 전용 보기(돌고래·곤지암 모두)에서는 전쟁지원금·판매장려금 내역을 숨긴다 — 곤지암 어머님 기본 보기(gonjiam.html)는 전체 보기 */
+    var hideExtra = simple;
     var m = pickPnlHistMonth(list);
     var idx = list.indexOf(m);
     var sel = $('pnlHistSelect');
@@ -5275,26 +5294,34 @@
         ? 'POS 실측 정밀 · 부가세 반영 공식'
         : (isProv ? 'POS 실측 잠정 · 부가세 반영 공식' : '수급보고 출하 · 오피넷 판매가 · 재고보정');
     }
-    /* v0.1.114: 잠정 월 안내 배너 — 미반영 항목(S-OIL 최종 공급가·판매장려금·전쟁지원금·일부 수선비)을 카드 위쪽에서 먼저 알린다 */
+    /* v0.1.121: 상단 노란 잠정 안내 배너(#pnlHistProv)는 문구 없이 숨김 — 기준 태그 `POS 잠정`(#pnlHistBasis)만 남긴다 (지시 "복잡한 말들은 빼") */
     var provEl = $('pnlHistProv');
-    if (provEl) {
-      var provText = '';
-      if (isProv) {
-        provText = simple
-          ? (m.provisionalNoteSimple || simpleViewText(m.provisionalNote || '') || PNL_HIST_PROV_DEFAULT_SIMPLE)
-          : (m.provisionalNote || PNL_HIST_PROV_DEFAULT);
-      }
-      provEl.textContent = provText;
-      provEl.hidden = !provText;
-    }
+    if (provEl) { provEl.textContent = ''; provEl.hidden = true; }
 
     var heroLabel = $('pnlHistHeroLabel'), heroEl = $('pnlHistHero'), heroSub = $('pnlHistHeroSub');
+    /* v0.1.121: 전쟁지원금 예상(warSupportEst)이 있는 달은 대표님이 보는 히어로를 '전쟁지원금 포함 합계'로 크게 보여 주고,
+       바로 아래 구분 내역 줄(#pnlHistWarSplit)에 순이익(별도) · 전쟁지원금 예상(12/30 출하 기준)을 나눠 적는다.
+       ?mode=s 전용 보기(hideExtra)에서는 예상치를 더하지 않고 기존처럼 순이익만 보여 준다. */
+    var warEst = hideExtra ? 0 : pnlHistWarEst(m);
+    var heroBase = pnlHistWarBase(m);
+    var heroTotal = heroBase + warEst;
+    var warEstLbl = m.warSupportEstLabel || '전쟁지원금 예상';
     var heroVal;
     if (m.finalNetProfit != null) {
       var heroMon = Number(String(m.key).slice(5)) || 0;
-      heroLabel.innerHTML = heroMon + '월 ' + (isProv ? '잠정 순이익' : '최종 순이익') + ' <em>(고정지출 반영)</em>';
-      heroVal = Number(m.finalNetProfit) || 0;
-      heroSub.textContent = (isProv ? '잠정 · ' : '') + '지출 전 순이익 ' + fmtSigned(m.netBeforeFixed) + '원 · 임대료·인건비 ' + fmt(m.fixedCosts || 0) + '원 차감';
+      if (warEst > 0) {
+        heroLabel.innerHTML = heroMon + '월 ' + (isProv ? '잠정' : '최종') + ' 합계 <em>(전쟁지원금 포함)</em>';
+        heroVal = heroTotal;
+        heroSub.textContent = (isProv ? '잠정 · ' : '') + '약 ' + fmtManSigned(heroTotal) + ' (순이익 + 전쟁지원금 예상)';
+      } else {
+        heroLabel.innerHTML = heroMon + '월 ' + (isProv ? '잠정 순이익' : '최종 순이익') + ' <em>(고정지출 반영)</em>';
+        heroVal = Number(m.finalNetProfit) || 0;
+        heroSub.textContent = (isProv ? '잠정 · ' : '') + '지출 전 순이익 ' + fmtSigned(m.netBeforeFixed) + '원 · 임대료·인건비 ' + fmt(m.fixedCosts || 0) + '원 차감';
+      }
+    } else if (warEst > 0) {
+      heroLabel.innerHTML = '지출 전 합계 <em>(전쟁지원금 포함)</em>';
+      heroVal = heroTotal;
+      heroSub.textContent = '약 ' + fmtManSigned(heroTotal) + ' (지출 전 순이익 + 전쟁지원금 예상) · VAT 포함 ' + fmtSigned(m.netBeforeFixedVat) + '원';
     } else {
       heroLabel.innerHTML = '지출 전 순이익 <em>(공급가 기준 · 고정지출 미반영)</em>';
       heroVal = Number(m.netBeforeFixed) || 0;
@@ -5303,6 +5330,19 @@
     if (heroEl) {
       heroEl.innerHTML = (heroVal < 0 ? '−' : '+') + fmt(Math.abs(heroVal)) + '<span class="unit">원</span>';
       heroEl.classList.toggle('is-negative', heroVal < 0);
+    }
+    /* v0.1.121: 전쟁지원금 포함 합계 바로 아래 구분 내역 줄 — 순이익 (별도) / 전쟁지원금 예상 (12/30 출하 기준) */
+    var splitEl = $('pnlHistWarSplit');
+    if (splitEl) {
+      if (warEst > 0) {
+        splitEl.innerHTML =
+          '<div class="pnl-war-row"><span class="lbl">순이익 (별도)</span><strong class="val ' + (heroBase >= 0 ? 'pos' : 'neg') + '">' + fmtManSigned(heroBase) + '</strong></div>' +
+          '<div class="pnl-war-row"><span class="lbl">' + esc(warEstLbl) + '</span><strong class="val pos">' + fmtManSigned(warEst) + '</strong></div>';
+        splitEl.hidden = false;
+      } else {
+        splitEl.innerHTML = '';
+        splitEl.hidden = true;
+      }
     }
 
     var bars = $('pnlHistBars');
@@ -5341,15 +5381,19 @@
     rows += profitRow('카드수수료 (' + esc(m.cardFeeNote || '1.5%') + ')', '−' + fmt(m.cardFee) + '원', 'neg');
     rows += profitRow('지출 전 순이익 (VAT 포함)', fmtSigned(m.netBeforeFixedVat) + '원', (Number(m.netBeforeFixedVat) || 0) >= 0 ? 'pos' : 'neg', 'sub');
     rows += profitRow('지출 전 순이익 (공급가 ÷1.1)', fmtSigned(m.netBeforeFixed) + '원', (Number(m.netBeforeFixed) || 0) >= 0 ? 'pos' : 'neg', 'sub');
-    /* v0.1.114: 잠정 월은 최종 순이익 바로 위에 미반영 항목을 한 줄로 남긴다 */
-    if (isProv && !hideExtra) rows += '<div class="pnl-note">' + esc('잠정 — 미반영: S-OIL e-Biz 최종 공급가(월평가격) · 판매장려금 · 전쟁지원금 · 일부 수선비 (1/7 정산 후 확정)') + '</div>';
-    
+    /* v0.1.121: 표 중간 잠정 미반영 안내 줄(.pnl-note) 제거 — 지시 "복잡한 말들은 빼" (기준 태그 `POS 잠정`이 잠정 월을 알린다) */
+
     if (m.incentive && !hideExtra) rows += profitRow('판매장려금' + (m.finalNetProfit != null ? ' (순이익에 포함)' : ' (별도)'), '+' + fmt(m.incentive) + '원', 'pos');
     if (m.incentiveTotal != null && !hideExtra) rows += profitRow('장려금 합계 (별도)', '+' + fmt(m.incentiveTotal) + '원', 'pos', 'sub');
     if (m.warSupport && !hideExtra) rows += profitRow((gonSt ? '지원장려금' : '전쟁지원금') + ' (별도)', '+' + fmt(m.warSupport) + '원', 'pos');
     if (m.finalNetProfit != null) {
       rows += profitRow('월 고정지출', '−' + fmt(m.fixedCosts || 0) + '원', 'neg', 'sub');
       rows += profitRow('월 최종 순이익', (Number(m.finalNetProfit) < 0 ? '−' : '+') + fmt(Math.abs(Number(m.finalNetProfit))) + '원', Number(m.finalNetProfit) >= 0 ? 'pos' : 'neg', 'total');
+    }
+    /* v0.1.121: 전쟁지원금 예상(warSupportEst)은 순이익과 구분해 한 줄 더하고, 그 합계를 마지막에 보여 준다 */
+    if (warEst > 0) {
+      rows += profitRow(esc(warEstLbl), '+' + fmt(warEst) + '원', 'pos');
+      rows += profitRow('전쟁지원금 포함 합계', fmtSigned(heroTotal) + '원', heroTotal >= 0 ? 'pos' : 'neg', 'total');
     }
     if ($('pnlHistRows')) $('pnlHistRows').innerHTML = rows;
 
@@ -5405,13 +5449,8 @@
       }
     }
 
-    var notes = [];
-    if (!hideExtra && m.incentiveNote && m.incentive) notes.push('판매장려금: ' + m.incentiveNote);
-    if (!hideExtra && m.warNote && m.warSupport) notes.push((gonSt ? '지원장려금: ' : '전쟁지원금: ') + m.warNote);
-    if (m.footnote) notes.push(m.footnote);
-    var noteStr = notes.join(' · ');
-    if (hideExtra) noteStr = simpleViewText(noteStr);
-    if ($('pnlHistNote')) $('pnlHistNote').textContent = noteStr;
+    /* v0.1.121: 카드 하단 긴 각주(#pnlHistNote) 문구 제거 — 지시 "복잡한 말들은 빼" (숫자·구분 줄만 남긴다) */
+    if ($('pnlHistNote')) $('pnlHistNote').textContent = '';
   }
 
   function setPnlHistMonth(key) {
