@@ -3,7 +3,7 @@
   "description": "김소장 PWA 실시간 동기화 데이터 — 하이레벨 재고·오피넷 유가·e-Biz 여신·주문·입고. 공개 저장소이므로 계좌번호·사업자번호·전화번호·비밀번호·실제 주문/배차번호는 포함하지 않는다.",
   "dolgorae": {
     "updated": "1/2 14:11",
-    "syncedAt": "2027-01-02T15:10:00+09:00",
+    "syncedAt": "2027-01-02T18:21:00+09:00",
     "tanks": [
       {
         "id": "T1",
@@ -382,7 +382,7 @@
       "note": "14:03 마감 기준 누적 (입고 없음) · 10분마다 자동 갱신"
     },
     "prices": {
-      "updated": "1/2 15:10",
+      "updated": "1/2 18:21",
       "source": "opinet.co.kr",
       "rows": [
         {
@@ -390,7 +390,7 @@
           "mine": true,
           "gasoline": 1765,
           "diesel": 1755,
-          "premium": 2190,
+          "premium": 2240,
           "premiumSoldout": false
         },
         {
