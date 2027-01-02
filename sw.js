@@ -19,6 +19,8 @@
    - v0.1.117: 📊 POS 탭 [일별 | 월별] 세그먼트(기본 일별) — 일별: `< 2026년 12월 31일 (목) >` 날짜 네비(최신 마감일 자동 시작 · 하루씩 이동 · 월 경계는 이전/다음 달 자동 조회, 404면 현재 달 유지+안내) · 메인 카드 `12월 31일 일매출 7,064만 원 · 40,145 L · 965건 · 셀프 100%` · `12월 누적 18.86억 원 · 1,056,606 L`(누르면 월별) · 최근 7영업일 미니 막대(눌러서 날짜 이동) · 월별: `< 2026년 12월 >` 화살표로 달 이동(GET ?station=dolgorae&month=YYYYMM · 메모리 Map 캐시 · 404면 `YYYY년 MM월 자료가 아직 없어요` 빈 상태) · 기존 5카드 그대로 · gonjiam.html·data/live.json 무변경
    - v0.1.118: 🔍 iOS Safari 더블탭 확대 방지 — viewport `maximum-scale=1.0, user-scalable=no`(viewport-fit=cover 유지) · `html, body` 및 `button, a, [role="button"]` 에 `touch-action: manipulation`(◀ / ▶ 날짜·월 화살표 연타 확대 방지, 세로 스크롤·핀치줌 유지) · POS 안내 줄 중복 문구 정리(`실시간이 아니에요 · 매일 영업 마감 뒤 받은 후방포스 데이터예요`) · gonjiam.html·data/live.json 무변경
    - v0.1.119: 🧾 POS 탭 일별 보기에서도 세부 카드 4개(결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상 거래처·세금계산서 + CSV 받기)를 일매출·7일 막대 아래에 그대로 표시 · 그 앞에 작은 구분 헤더 `{M}월 월간 세부 내역` + 오른쪽 `월 합계 기준`(일별 데이터와 구분 · 값은 그 달 전체 합계) · 월별 보기에서는 헤더 숨김 · 월 실매출 히어로 카드는 월별 보기 전용 유지 · gonjiam.html·data/live.json 무변경
+   - v0.1.120: 🧾 POS 탭 `일별` 보기 — 그 날에 v0.4 일별 세부(`by_oil`·`by_payment`·`payment_partners`·`credit_customers`)가 있으면 그날그날 하루치 `결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상 거래처` 4카드가 날짜에 맞춰 바뀐다 · 구분 헤더 `{M}월 {D}일 세부 내역` + 배지 `일별 실측` · 카드사 0건 `이 날 카드사·제휴 내역이 없어요` · 외상 0건 `이 날 외상 거래가 없어요`(자체 0006 별도 안내 · CSV 문구 `{M}월 세금계산서 CSV 받기`) · v0.3 구버전(필드 없음)은 `월간 세부 내역 · 월 합계 기준` 폴백 · 월별 보기 그대로 · gonjiam.html·data/live.json 무변경
+  캐시 v0.1.120 (2027-01-02 🧾 POS 일별 세부 실측 연동 · v0.4 dayObj by_oil/by_payment/payment_partners/credit_customers · app.js?v=133 · styles.css?v=104 · 서버 Worker v25)
   캐시 v0.1.119 (2027-01-02 🧾 POS 일별 보기에 세부 카드 4개 표시 · 월 합계 기준 헤더 · app.js?v=132 · styles.css?v=103 · 서버 Worker v25)
   캐시 v0.1.118 (2027-01-02 🔍 더블탭 확대 방지 · POS 안내 문구 정리 · app.js?v=131 · styles.css?v=102 · 서버 Worker v25)
   캐시 v0.1.117 (2027-01-02 📊 POS 탭 일별/월별 분리 · app.js?v=130 · styles.css?v=101 · 서버 Worker v25)
@@ -38,7 +40,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.119';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.120';
 var APP_SHELL = [
   './',
   './index.html',
@@ -46,8 +48,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=6',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=103',
-  './app.js?v=132',
+  './styles.css?v=104',
+  './app.js?v=133',
   './manifest.json?v=7',
   './manifest.json',
   // 공용(곤지암) — v0.1.112 이전 캐릭터 복원 (v0.1.111 이전으로 되돌림)

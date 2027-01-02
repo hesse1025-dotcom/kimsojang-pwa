@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.119';
+  var APP_VERSION = 'v0.1.120';
   
 
 
@@ -4548,11 +4548,13 @@
     return fmt(Math.round(v / 10000)) + '만';
   }
   function posFmtShortWon(n) { return posFmtShort(n) + ' 원'; }
+  function posFmtShortSigned(n) { var v = Number(n) || 0; return (v < 0 ? '−' : '') + posFmtShort(v); }   /* v0.1.120: 반품(음수) 표시용 */
   function posFmtPct(r) {
-    var p = (Number(r) || 0) * 100;
-    if (p <= 0) return '0%';
-    if (p < 1) return p.toFixed(2) + '%';
-    return p.toFixed(1) + '%';
+    /* v0.1.120: 일별 세부엔 반품(음수) 줄도 있어 부호를 살린다 — 월간 값은 모두 양수라 기존과 동일 */
+    var v = Number(r) || 0;
+    var p = Math.abs(v) * 100;
+    if (p === 0) return '0%';
+    return (v < 0 ? '−' : '') + (p < 1 ? p.toFixed(2) + '%' : p.toFixed(1) + '%');
   }
   function posClosingText(d) {
     var cl = (d && d.closing) || {};
@@ -4726,11 +4728,17 @@
     if ($('posDayMonthSum')) $('posDayMonthSum').textContent = (mo ? mo + '월' : '') + ' 누적 ' + posFmtEokWon(real.amount) + ' · ' + fmt(Math.round(Number(real.qty) || 0)) + ' L';
 
     renderPosDayBars(days, idx);
-    /* v0.1.119: 일별 보기 아래에도 세부 카드 4개를 붙인다 — 값은 그 달 전체 합계이므로 헤더에 '월 합계 기준' 표기 */
+    /* v0.1.120: 그 날 객체에 v0.4 일별 세부(by_oil·by_payment·payment_partners·credit_customers)가 있으면
+       그 날 하루치 실측으로 세부 카드 4개를 그린다 — {M}월 {D}일 세부 내역 + 배지 '일별 실측'.
+       아직 없는 구버전(v0.3) 자료면 v0.1.119 처럼 월 합계(월간 세부 내역 · 월 합계 기준)로 안전하게 폴백. */
     var mon = Number(String(month || '').slice(4, 6)) || mo;
-    if ($('posDetailTitle')) $('posDetailTitle').textContent = (mon ? mon + '월 ' : '') + '월간 세부 내역';
-    if ($('posDetailBasis')) $('posDetailBasis').textContent = '월 합계 기준';
-    renderPosDetail(d);
+    var live = posDayHasDetail(day);
+    if ($('posDetailTitle')) $('posDetailTitle').textContent = live ? (mo + '월 ' + da + '일 세부 내역') : ((mon ? mon + '월 ' : '') + '월간 세부 내역');
+    if ($('posDetailBasis')) {
+      $('posDetailBasis').textContent = live ? '일별 실측' : '월 합계 기준';
+      $('posDetailBasis').classList.toggle('is-day', live);
+    }
+    renderPosDetail(live ? posDetailFromDay(day) : posDetailFromMonth(d));
   }
   function renderPosDayBars(days, idx) {
     var el = $('posDayBars');
@@ -4780,23 +4788,107 @@
       if ($('posLastVal')) $('posLastVal').textContent = posFmtManwon(day.amount) + ' · ' + fmt(Math.round(Number(day.qty) || 0)) + ' L';
     }
 
-    renderPosDetail(d);
+    renderPosDetail(posDetailFromMonth(d));
   }
-  /* v0.1.119: 세부 카드 ②③④(결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제) + ⑤ 외상 거래처·세금계산서
-     — 일별·월별 보기 공용(값은 그 달 전체 합계 = 월 합계 기준) */
-  function renderPosDetail(d) {
-    var monthAmount = Number(((d.totals || {}).real_sale || {}).amount) || 0;
+  /* v0.1.120: 일별 세부(v0.4 업로드분) 판별 — 그 날 객체에 by_oil·by_payment·payment_partners·credit_customers 중
+     하나라도 배열로 있으면 일별 실측으로 본다. v0.3 구버전은 4개 키가 모두 없어 false → 월 합계 폴백. */
+  function posDayHasDetail(day) {
+    if (!day || typeof day !== 'object') return false;
+    return Array.isArray(day.by_oil) || Array.isArray(day.by_payment) || Array.isArray(day.payment_partners) || Array.isArray(day.credit_customers);
+  }
+  /* v0.1.120: 일별 payment_partners 에는 category 가 없어 서버 processor.partner_category 와 같은 규칙으로 분류 */
+  function posPartnerCategory(name, code) {
+    var n = String(name || '').replace(/\s+/g, '').toUpperCase();
+    if (n.indexOf('포인트') !== -1) return '포인트';
+    if (n.indexOf('쿠폰') !== -1) return '모바일쿠폰';
+    if (n.indexOf('카드') !== -1 || n.indexOf('CARD') !== -1) return '카드사';
+    if (String(code || '') === '8009') return '포인트';
+    if (String(code || '') === '8015') return '모바일쿠폰';
+    return '제휴결제';
+  }
+  /* v0.1.120: 월간 세부(v0.3 — by_payment.payment · by_oil.oil_code/oil_name · payment_partners.partner_name/category ·
+     credit_customers.deal_code/deal_name/total_amount/is_own_station)를 공용 모델로 */
+  function posDetailFromMonth(d) {
+    var arr = function (a) { return Array.isArray(a) ? a : []; };
+    var total = Number(((d.totals || {}).real_sale || {}).amount) || 0;
+    return {
+      basis: 'month',
+      total: total,
+      pay: arr(d.by_payment).map(function (p) {
+        return {
+          name: String(p.payment || '기타'), amount: Number(p.amount) || 0,
+          ratio: (p.ratio_amount != null && isFinite(Number(p.ratio_amount))) ? Number(p.ratio_amount) : null
+        };
+      }),
+      oil: arr(d.by_oil).map(function (o) {
+        var nm = POS_OIL_SHORT[String(o.oil_code || '')] || POS_OIL_SHORT[String(o.oil_name || '')] || String(o.oil_name || o.oil_code || '');
+        return { name: nm, qty: Number(o.qty) || 0, amount: Number(o.amount) || 0 };
+      }),
+      partners: arr(d.payment_partners).map(function (p) {
+        return {
+          name: String(p.partner_name || ''), code: String(p.partner_code || ''), category: String(p.category || ''),
+          amount: Number(p.amount) || 0,
+          ratio: (p.ratio_amount != null && isFinite(Number(p.ratio_amount))) ? Number(p.ratio_amount) : null
+        };
+      }),
+      credit: arr(d.credit_customers).map(function (c) {
+        return {
+          code: String(c.deal_code || ''), name: String(c.deal_name || c.deal_code || ''),
+          amount: Number(c.total_amount) || 0, internal: !!c.is_own_station
+        };
+      })
+    };
+  }
+  /* v0.1.120: 일별 세부(v0.4 dayObj.by_oil·by_payment·payment_partners·credit_customers)를 같은 모델로.
+     - by_oil: {code,name,qty,amount,count} · by_payment: {method,label,qty,amount,count}
+     - payment_partners: {code,name,amount,count} · credit_customers: {code,name,qty,amount,count,is_internal}
+     비중은 그 날 실매출(day.amount) 대비로 계산한다. */
+  function posDetailFromDay(day) {
+    var arr = function (a) { return Array.isArray(a) ? a : []; };
+    var total = Number(day.amount) || 0;
+    var ratioOf = function (amt) { return total ? (Number(amt) || 0) / total : 0; };
+    return {
+      basis: 'day',
+      total: total,
+      pay: arr(day.by_payment).map(function (p) {
+        var amt = Number(p.amount) || 0;
+        return { name: String(p.method || p.label || '기타'), amount: amt, ratio: ratioOf(amt) };
+      }),
+      oil: arr(day.by_oil).map(function (o) {
+        var nm = POS_OIL_SHORT[String(o.code || '')] || POS_OIL_SHORT[String(o.name || '')] || String(o.name || o.code || '');
+        return { name: nm, qty: Number(o.qty) || 0, amount: Number(o.amount) || 0 };
+      }),
+      partners: arr(day.payment_partners).map(function (p) {
+        var amt = Number(p.amount) || 0;
+        return {
+          name: String(p.name || p.code || ''), code: String(p.code || ''), category: posPartnerCategory(p.name, p.code),
+          amount: amt, ratio: ratioOf(amt)
+        };
+      }),
+      credit: arr(day.credit_customers).map(function (c) {
+        return {
+          code: String(c.code || ''), name: String(c.name || c.code || ''),
+          amount: Number(c.amount) || 0, internal: !!c.is_internal
+        };
+      })
+    };
+  }
+  /* v0.1.120: 세부 카드 ②③④(결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제) + ⑤ 외상 거래처·세금계산서
+     — 일별 실측(v0.4)·월 합계(v0.3) 공용. m = posDetailFromDay(day) 또는 posDetailFromMonth(d) 모델 */
+  function renderPosDetail(m) {
+    if (!m) return;
+    var total = Number(m.total) || 0;
     /* 카드 ② 결제 수단 비중 */
-    var pays = Array.isArray(d.by_payment) ? d.by_payment.slice() : [];
+    var pays = Array.isArray(m.pay) ? m.pay.slice() : [];
     pays.sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); });
     var colors = { '카드': '#006B3F', '외상': '#F5B800', '현금': '#94A3B8' };
     var segs = [], legs = [], labels = [];
     pays.forEach(function (p) {
-      var name = String(p.payment || '기타');
-      var ratio = (p.ratio_amount != null && isFinite(Number(p.ratio_amount))) ? Number(p.ratio_amount) : (monthAmount ? (Number(p.amount) || 0) / monthAmount : 0);
+      var name = String(p.name || '기타');
+      var ratio = (p.ratio != null && isFinite(Number(p.ratio))) ? Number(p.ratio) : (total ? (Number(p.amount) || 0) / total : 0);
       var col = colors[name] || '#CBD5E1';
       if (ratio > 0) segs.push('<span class="pos-pay-seg" style="width:' + (ratio * 100).toFixed(1) + '%;background:' + col + '"></span>');
-      legs.push('<div class="pos-pay-leg"><i class="pos-pay-dot" style="background:' + col + '"></i><span class="pos-pay-txt">' + esc(name) + ' ' + posFmtPct(ratio) + ' (' + posFmtShort(p.amount) + ')</span></div>');
+      legs.push('<div class="pos-pay-leg"><i class="pos-pay-dot" style="background:' + col + '"></i><span class="pos-pay-txt">' + esc(name) + ' ' + posFmtPct(ratio) + ' (' + posFmtShortSigned(p.amount) + ')</span></div>');
       labels.push(name + ' ' + posFmtPct(ratio));
     });
     if ($('posPayBar')) {
@@ -4805,38 +4897,38 @@
     }
     if ($('posPayLegend')) $('posPayLegend').innerHTML = legs.join('');
 
-    /* 카드 ③ 유종별 판매량 (API by_oil 그대로) */
-    var oils = Array.isArray(d.by_oil) ? d.by_oil : [];
+    /* 카드 ③ 유종별 판매량 */
+    var oils = Array.isArray(m.oil) ? m.oil : [];
     var maxQty = 0;
     oils.forEach(function (o) { maxQty = Math.max(maxQty, Number(o.qty) || 0); });
     if ($('posOilList')) {
       $('posOilList').innerHTML = oils.map(function (o) {
-        var nm = POS_OIL_SHORT[String(o.oil_code || '')] || POS_OIL_SHORT[String(o.oil_name || '')] || String(o.oil_name || '');
         var q = Number(o.qty) || 0;
-        var w = maxQty > 0 ? Math.max(4, Math.round(q / maxQty * 100)) : 4;
-        var ratio = monthAmount ? (Number(o.amount) || 0) / monthAmount : 0;
+        var w = maxQty > 0 ? Math.max(4, Math.round(Math.max(0, q) / maxQty * 100)) : 4;
+        var ratio = total ? (Number(o.amount) || 0) / total : 0;
         return '<div class="pos-oil-row">' +
-          '<span class="pos-oil-name">' + esc(nm) + '</span>' +
+          '<span class="pos-oil-name">' + esc(o.name) + '</span>' +
           '<span class="pos-oil-track"><span class="pos-oil-fill" style="width:' + w + '%"></span></span>' +
-          '<span class="pos-oil-val"><strong>' + fmt(Math.round(q)) + ' L</strong><em>' + esc(posFmtShort(o.amount)) + ' · ' + posFmtPct(ratio) + '</em></span>' +
+          '<span class="pos-oil-val"><strong>' + fmt(Math.round(q)) + ' L</strong><em>' + esc(posFmtShortSigned(o.amount)) + ' · ' + posFmtPct(ratio) + '</em></span>' +
         '</div>';
       }).join('');
     }
 
     /* 카드 ④ 카드사 · 제휴 결제 — 이름 있는 카드사·쿠폰·포인트는 그대로, 미매핑 8xxx 제휴결제 코드는 '기타'로 묶음 */
-    var partners = Array.isArray(d.payment_partners) ? d.payment_partners.slice() : [];
+    var partners = Array.isArray(m.partners) ? m.partners.slice() : [];
     var namedMap = {}, etcAmount = 0, etcRatio = 0, etcCount = 0;
     partners.forEach(function (p) {
-      var nm = String(p.partner_name || '');
-      var cat = String(p.category || '');
+      var nm = String(p.name || '');
+      var cat = (p.category != null && p.category !== '') ? String(p.category) : posPartnerCategory(nm, p.code);
+      var pr = (p.ratio != null && isFinite(Number(p.ratio))) ? Number(p.ratio) : (total ? (Number(p.amount) || 0) / total : 0);
       var isNamed = POS_NAMED_PARTNERS.indexOf(nm) !== -1 || (cat && cat !== '제휴결제');
       if (isNamed) {
         if (!namedMap[nm]) namedMap[nm] = { name: nm, amount: 0, ratio: 0 };
         namedMap[nm].amount += Number(p.amount) || 0;
-        namedMap[nm].ratio += Number(p.ratio_amount) || 0;
+        namedMap[nm].ratio += pr;
       } else {
         etcAmount += Number(p.amount) || 0;
-        etcRatio += Number(p.ratio_amount) || 0;
+        etcRatio += pr;
         etcCount++;
       }
     });
@@ -4847,16 +4939,21 @@
       .forEach(function (k) { prow.push(namedMap[k]); });
     if (etcCount > 0) prow.push({ name: '기타 (미매핑 코드 ' + etcCount + '개)', amount: etcAmount, ratio: etcRatio });
     if ($('posPartnerList')) {
-      $('posPartnerList').innerHTML = prow.map(function (p) {
-        return '<div class="pos-partner-row">' +
-          '<span class="pos-partner-name">' + esc(p.name) + '</span>' +
-          '<span class="pos-partner-pct">' + posFmtPct(p.ratio) + '</span>' +
-          '<strong class="pos-partner-amt">' + esc(posFmtShortWon(p.amount)) + '</strong>' +
-        '</div>';
-      }).join('');
+      if (prow.length) {
+        $('posPartnerList').innerHTML = prow.map(function (p) {
+          return '<div class="pos-partner-row">' +
+            '<span class="pos-partner-name">' + esc(p.name) + '</span>' +
+            '<span class="pos-partner-pct">' + posFmtPct(p.ratio) + '</span>' +
+            '<strong class="pos-partner-amt">' + esc(posFmtShortWon(p.amount)) + '</strong>' +
+          '</div>';
+        }).join('');
+      } else {
+        /* v0.1.120: 일별 실측에서 그 날 카드사·제휴 거래가 하나도 없을 때만 안내(월별은 기존처럼 빈 목록) */
+        $('posPartnerList').innerHTML = m.basis === 'day' ? '<div class="pos-detail-empty">이 날 카드사·제휴 내역이 없어요</div>' : '';
+      }
     }
 
-    renderPosCredit();
+    renderPosCredit(m);
   }
   function posCreditSplit(d) {
     var list = (d && Array.isArray(d.credit_customers)) ? d.credit_customers : [];
@@ -4887,38 +4984,55 @@
     });
     return '\uFEFF' + rows.map(function (r) { return r.map(posCsvCell).join(','); }).join('\r\n') + '\r\n';
   }
-  function renderPosCredit() {
+  /* v0.1.120: 외상 거래처 카드 — m.credit(일별 실측 또는 월 합계) 기준으로 목록·합계를 그린다.
+     - 일별 실측: 제목 '외상 거래처 (N곳)' · 자체 0006 은 별도 안내 · 0곳이면 '이 날 외상 거래가 없어요'
+     - CSV 버튼은 어느 보기에서나 그 달 세금계산서 CSV(월간 credit_customers)를 받는다 → 일별 보기에선 '{M}월 세금계산서 CSV 받기'로 달을 붙여 명확히 */
+  function renderPosCredit(m) {
     var card = $('posCreditCard');
     if (!card) return;
     var d = posSummary.data;
-    if (!posVisible() || !d) { card.hidden = true; return; }   /* v0.1.119: 일별 보기에서도 표시(월 합계 기준) */
-    var sp = posCreditSplit(d);
-    if (!sp.ext.length && !sp.own.length) { card.hidden = true; return; }
+    if (!posVisible() || !d || !m) { card.hidden = true; return; }
+    var isDayBasis = m.basis === 'day';
+    var list = Array.isArray(m.credit) ? m.credit : [];
+    var ext = [], own = [];
+    list.forEach(function (c) { if (!c) return; if (c.internal) own.push(c); else ext.push(c); });
+    ext.sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); });
+    if (!isDayBasis && !ext.length && !own.length) { card.hidden = true; return; }
     card.hidden = false;
-    var extTotal = sp.ext.reduce(function (s, c) { return s + (Number(c.total_amount) || 0); }, 0);
-    if ($('posCreditTitle')) $('posCreditTitle').textContent = '외상 거래처 · 세금계산서 (' + sp.ext.length + '곳)';
+    var extTotal = ext.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
+    if ($('posCreditTitle')) $('posCreditTitle').textContent = isDayBasis ? ('외상 거래처 (' + ext.length + '곳)') : ('외상 거래처 · 세금계산서 (' + ext.length + '곳)');
     if ($('posCreditTotal')) $('posCreditTotal').textContent = posFmtManwon(extTotal);
     var ownEl = $('posCreditOwn');
     if (ownEl) {
-      if (sp.own.length) {
-        var o = sp.own[0];
-        var ownAmt = sp.own.reduce(function (s, c) { return s + (Number(c.total_amount) || 0); }, 0);
+      if (own.length) {
+        var o = own[0];
+        var ownAmt = own.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0);
         /* v0.1.116: '제외' 단어는 ?mode=s 금지어라 '발행 대상에서 빼고'로 표현 */
-        ownEl.textContent = '자체 ' + (o.deal_code || '') + ' ' + (o.deal_name || '') + ' ' + posFmtManwon(ownAmt) + ' · ' +
-          (isSimpleView() ? '발행 대상 아님' : '발행 대상에서 빼고 ' + sp.ext.length + '곳만 집계');
+        ownEl.textContent = '자체 ' + (o.code || '') + ' ' + (o.name || '') + ' ' + posFmtManwon(ownAmt) + ' · ' +
+          ((isSimpleView() || !ext.length) ? '발행 대상 아님' : '발행 대상에서 빼고 ' + ext.length + '곳만 집계');
         ownEl.hidden = false;
       } else { ownEl.textContent = ''; ownEl.hidden = true; }
     }
     var listEl = $('posCreditList');
     if (listEl) {
-      listEl.innerHTML = sp.ext.map(function (c) {
-        return '<div class="pos-credit-row">' +
-          '<span class="pos-credit-name">' + esc(c.deal_name || c.deal_code || '') + '</span>' +
-          '<strong class="pos-credit-amt">' + esc(posFmtManwon(c.total_amount)) + '</strong>' +
-        '</div>';
-      }).join('');
+      if (ext.length) {
+        listEl.innerHTML = ext.map(function (c) {
+          return '<div class="pos-credit-row">' +
+            '<span class="pos-credit-name">' + esc(c.name || c.code || '') + '</span>' +
+            '<strong class="pos-credit-amt">' + esc(posFmtManwon(c.amount)) + '</strong>' +
+          '</div>';
+        }).join('');
+      } else {
+        listEl.innerHTML = isDayBasis ? '<div class="pos-detail-empty">이 날 외상 거래가 없어요</div>' : '';
+      }
+    }
+    var csvBtn = $('posCreditCsvBtn');
+    if (csvBtn) {
+      var mm = Number(String(posSummary.month || '').slice(4, 6)) || 0;
+      csvBtn.textContent = (posView === 'day') ? ((mm ? mm + '월 ' : '') + '세금계산서 CSV 받기') : '세금계산서 CSV 받기';
     }
     var noteEl = $('posCreditNote');
+    var sp = posCreditSplit(d);
     var missingBiz = sp.ext.some(function (c) { return !c.ent_code; });
     if (noteEl) {
       noteEl.textContent = missingBiz ? '사업자번호는 서버에 저장하지 않아 CSV에서 빈칸이에요. 세금계산서 발행 때 사업자번호를 확인해 주세요.' : '';

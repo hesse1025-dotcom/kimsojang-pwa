@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=103">
+  <link rel="stylesheet" href="styles.css?v=104">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -381,7 +381,8 @@
           <div class="pos-day-bars" id="posDayBars" role="group" aria-label="일별 매출 막대"></div>
         </div>
 
-        <!-- v0.1.119: 일별 보기에서도 아래 세부 카드 4개를 보여 준다 — 단, 값은 월 합계 기준이라 일별 데이터와 헷갈리지 않도록 작은 구분 헤더를 둔다(월별 보기에서는 숨김) -->
+        <!-- v0.1.119: 일별 보기에서도 아래 세부 카드 4개를 보여 준다 — 단, 값은 월 합계 기준이라 일별 데이터와 헷갈리지 않도록 작은 구분 헤더를 둔다(월별 보기에서는 숨김)
+             v0.1.120: 그 날에 v0.4 일별 세부(by_oil·by_payment·payment_partners·credit_customers)가 있으면 제목 `{M}월 {D}일 세부 내역` + 오른쪽 배지 `일별 실측`(.is-day)으로 바뀌고 카드 4개가 그 날 하루치 값으로 그려진다. v0.3 구버전 자료는 `{M}월 월간 세부 내역` + `월 합계 기준`으로 폴백 -->
         <div class="pos-detail-head" id="posDetailHead" hidden>
           <h3 class="pos-detail-title" id="posDetailTitle">12월 월간 세부 내역</h3>
           <span class="pos-detail-basis" id="posDetailBasis">월 합계 기준</span>
@@ -779,7 +780,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.119</span>
+            <span class="quiet" id="appVersion">v0.1.120</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -1109,6 +1110,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=132" defer></script>
+  <script src="app.js?v=133" defer></script>
 </body>
 </html>

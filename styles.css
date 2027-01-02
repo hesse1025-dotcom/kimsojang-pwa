@@ -3637,3 +3637,30 @@ html.font-large .award-close-btn { font-size: 17px; min-height: 48px; }
   white-space: nowrap;
 }
 :root[data-theme="dark"] .pos-detail-basis { color: var(--muted); }
+
+/* ==========================================================================
+   v0.1.120: 🧾 POS 탭 일별 보기 × v0.4 일별 세부 — 배지 `일별 실측` · 빈 안내 한 줄
+   - #posDetailBasis 에 .is-day 가 붙으면 오른쪽 작은 초록 배지 `일별 실측`(하루치 실측이라는 표시)
+   - 그 날 카드사·제휴 결제나 외상 거래가 0건일 때 카드 안에 조용히 보여 주는 한 줄(.pos-detail-empty)
+   - 색감은 기존 브랜드 토큰(--good-bg · --good · --muted) 그대로 — 다크 모드 자동 대응
+   ========================================================================== */
+.pos-detail-basis.is-day {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--good-bg);
+  color: var(--good);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+:root[data-theme="dark"] .pos-detail-basis.is-day { background: var(--good-bg); color: var(--good); }
+.pos-detail-empty {
+  padding: 12px 2px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.45;
+  word-break: keep-all;
+}
