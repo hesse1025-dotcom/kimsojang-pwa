@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=99">
+  <link rel="stylesheet" href="styles.css?v=100">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -109,22 +109,7 @@
     <main id="main">
       <!-- ================= TAB 1: 현황 ================= -->
       <section id="tab-status" class="tab-panel active" role="tabpanel" aria-label="현황">
-        <!-- v0.1.115: 💳 POS 실매출 카드 (돌고래 전용 · 추가만 · 손익 PIN 토큰이 있을 때만 표시) — 기존 탱크 카드·그림은 그대로 -->
-        <div class="card pos-sales-card dolgorae-only" id="posSalesCard" hidden>
-          <div class="card-head">
-            <div>
-              <h2 class="card-title" id="posSalesTitle">실매출</h2>
-            </div>
-            <span class="pos-live-badge">POS 실측</span>
-          </div>
-          <div class="pos-sales-hero">
-            <strong class="pos-sales-num" id="posSalesNum">—</strong>
-            <span class="pos-sales-sub" id="posSalesSub">—</span>
-          </div>
-          <div class="pos-pay-bar" id="posPayBar" role="img" aria-label="결제 비중"></div>
-          <div class="pos-pay-legend" id="posPayLegend"></div>
-        </div>
-
+        <!-- v0.1.116: v0.1.115에서 현황 탭 맨 위에 얹었던 POS 실매출 카드는 POS 전용 탭(#tab-pos)으로 옮겼다 — 현황 탭은 원래대로 탱크별 재고가 맨 위 -->
         <div class="card tank-card">
           <div class="card-head">
             <div>
@@ -329,6 +314,91 @@
         </div>
       </section>
 
+      <!-- ================= TAB: POS (v0.1.116 · 돌고래 전용 후방포스 마감 데이터) ================= -->
+      <!--  손익 PIN 잠금(7일 pn_ 토큰)과 같은 세션을 쓴다 · 잠금이면 #posLockCard 안내만, 해제되면 5개 카드
+            (월 실매출 · 결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상 거래처·세금계산서)를 보여 준다.
+            실시간이 아닌 후방포스 마감 데이터임을 상단 배지와 안내 줄에 표시한다.  -->
+      <section id="tab-pos" class="tab-panel dolgorae-only" role="tabpanel" aria-label="POS">
+        <!-- 🔒 잠금 안내 — 손익·지출 탭과 같은 보관증 PIN 세션 공유(새 PIN 체계 없음) -->
+        <div class="card pos-lock-card" id="posLockCard" hidden>
+          <div class="pos-lock-icon" aria-hidden="true">🔒</div>
+          <h2 class="pos-lock-title" id="posLockTitle">POS 자료는 잠겨 있어요</h2>
+          <p class="pos-lock-sub" id="posLockSub">손익·지출 탭과 같은 보관증 비밀번호(PIN)로 열려요. 한 번 열면 7일 동안 유지돼요.</p>
+          <button class="btn btn-primary btn-block" type="button" id="posUnlockGoBtn">손익 PIN으로 열기</button>
+        </div>
+
+        <!-- 상단 헤더 바: 월 선택 < 2026년 12월 > + 후방포스 마감 배지 -->
+        <div class="pos-monthbar" id="posMonthBar" hidden>
+          <div class="pos-monthnav">
+            <button class="month-nav-btn" type="button" id="posPrevBtn" aria-label="이전 달">◀</button>
+            <strong class="pos-month-label" id="posMonthLabel">2026년 12월</strong>
+            <button class="month-nav-btn" type="button" id="posNextBtn" aria-label="다음 달">▶</button>
+          </div>
+          <span class="pos-mag-badge" id="posCloseBadge">마감 31/31일 · 후방포스 마감 데이터</span>
+        </div>
+        <p class="pos-data-note" id="posDataNote" hidden>실시간이 아니에요 · 매일 영업 마감 뒤 후방포스에서 받은 <strong>후방포스 마감 데이터</strong>예요</p>
+
+        <!-- 카드 ① 월 실매출 -->
+        <div class="card pos-tab-card pos-sales-card" id="posSalesCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="posSalesTitle">12월 실매출</h2>
+            </div>
+          </div>
+          <div class="pos-sales-hero">
+            <strong class="pos-sales-num" id="posSalesNum">—</strong>
+            <span class="pos-sales-sub" id="posSalesSub">—</span>
+          </div>
+          <div class="pos-lastbox">
+            <span class="pos-lastbox-label" id="posLastLabel">최근 마감</span>
+            <strong class="pos-lastbox-val" id="posLastVal">—</strong>
+          </div>
+          <p class="footnote pos-sales-foot" id="posSalesFoot">공회전·자가사용을 뺀 실판매 기준</p>
+        </div>
+
+        <!-- 카드 ② 결제 수단 비중 -->
+        <div class="card pos-tab-card" id="posPayCard" hidden>
+          <div class="card-head">
+            <h2 class="card-title">결제 수단 비중</h2>
+          </div>
+          <div class="pos-pay-bar" id="posPayBar" role="img" aria-label="결제 수단 비중"></div>
+          <div class="pos-pay-list" id="posPayLegend"></div>
+        </div>
+
+        <!-- 카드 ③ 유종별 판매량 -->
+        <div class="card pos-tab-card" id="posOilCard" hidden>
+          <div class="card-head">
+            <h2 class="card-title">유종별 판매량</h2>
+          </div>
+          <div class="pos-oil-list" id="posOilList"></div>
+        </div>
+
+        <!-- 카드 ④ 카드사 · 제휴 결제 -->
+        <div class="card pos-tab-card" id="posPartnerCard" hidden>
+          <div class="card-head">
+            <h2 class="card-title">카드사 · 제휴 결제</h2>
+          </div>
+          <div class="pos-partner-list" id="posPartnerList"></div>
+        </div>
+
+        <!-- 카드 ⑤ 외상 거래처 · 세금계산서 -->
+        <div class="card pos-tab-card pos-credit-card" id="posCreditCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="posCreditTitle">외상 거래처 · 세금계산서</h2>
+            </div>
+          </div>
+          <div class="pos-credit-total">
+            <span class="pos-credit-total-label">외상 합계</span>
+            <strong class="pos-credit-total-num" id="posCreditTotal">—</strong>
+          </div>
+          <div class="pos-credit-own" id="posCreditOwn" hidden></div>
+          <div class="pos-credit-list" id="posCreditList"></div>
+          <button class="btn btn-primary pos-credit-csv-btn" type="button" id="posCreditCsvBtn">세금계산서 CSV 받기</button>
+          <p class="footnote pos-credit-note" id="posCreditNote" hidden></p>
+        </div>
+      </section>
+
       <!-- ================= TAB 3: 손익·지출 ================= -->
       <section id="tab-profit" class="tab-panel" role="tabpanel" aria-label="손익·지출">
         <!-- v0.1.107: 🔒 손익 서버 잠금 게이트 — 보관증 4자리 PIN(4번째 숫자 입력 시 자동 제출 · 서버 검증) → pn_ 토큰 7일 · 잠금 상태에서는 아래 카드들이 가려진다 -->
@@ -354,8 +424,6 @@
               <p class="quiet" id="pnlHistSub">1~12월 추이</p>
             </div>
             <div class="pnl-hist-tags">
-              <!-- v0.1.115: POS 실측 뱃지 — 돌고래 · 선택한 달의 POS 실측 요약이 있을 때만 표시 -->
-              <span class="tag tag-ok pnl-pos-tag" id="pnlHistPosTag" hidden>POS 실측</span>
               <span class="tag tag-neutral" id="pnlHistBasis">수급 정밀</span>
             </div>
           </div>
@@ -382,24 +450,7 @@
           <p class="pnl-hist-note" id="pnlHistNote"></p>
         </div>
 
-        <!-- v0.1.115: 💳 외상 거래처 · 세금계산서 카드 (돌고래 전용 · 추가만 · POS 실측 · PIN 잠금 해제 시에만 표시) -->
-        <div class="card pos-credit-card dolgorae-only" id="posCreditCard" hidden>
-          <div class="card-head">
-            <div>
-              <h2 class="card-title" id="posCreditTitle">외상 거래처 · 세금계산서</h2>
-              <p class="quiet" id="posCreditSub">POS 실측 · 외상 거래</p>
-            </div>
-            <span class="pos-live-badge">POS 실측</span>
-          </div>
-          <div class="pos-credit-total">
-            <span class="pos-credit-total-label">외상 합계</span>
-            <strong class="pos-credit-total-num" id="posCreditTotal">—</strong>
-          </div>
-          <div class="pos-credit-own" id="posCreditOwn" hidden></div>
-          <div class="pos-credit-list" id="posCreditList"></div>
-          <button class="btn btn-primary pos-credit-csv-btn" type="button" id="posCreditCsvBtn">세금계산서 CSV 받기</button>
-          <p class="footnote pos-credit-note" id="posCreditNote" hidden></p>
-        </div>
+        <!-- v0.1.116: 외상 거래처 · 세금계산서 카드는 POS 전용 탭(#tab-pos)으로 옮겼다 — 손익·지출 탭은 원래 모습으로 원복 -->
 
         <!-- v0.1.47: 곤지암 2026년 11월 유류 손익 — 오피넷 일별가 기준 유류 차익 − 카드수수료 = 지출 전 순이익 (data/live.json gonjiam.monthlyPnL) -->
         <div class="card gonjiam-only gmp-card" id="gonjiamMonthlyPnlCard" hidden>
@@ -672,7 +723,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.115</span>
+            <span class="quiet" id="appVersion">v0.1.116</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -687,7 +738,7 @@
     </main>
   </div>
 
-  <!-- 하단 고정 4탭 네비게이션 (v0.1.92 — 현황 | 주문·입금 | 손익·지출 | 설정) -->
+  <!-- 하단 고정 5탭 네비게이션 (v0.1.116 — 현황 | 주문·입금 | POS | 손익·지출 | 설정 · 곤지암·?mode=ops 에서는 POS 탭 숨김(4탭)) -->
   <nav class="bottom-nav" role="tablist" aria-label="김소장 AI 메뉴">
     <button class="nav-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-status" data-tab="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M15 9h3a1 1 0 0 1 1 1v6a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M3 20h14"/></svg>
@@ -696,6 +747,10 @@
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-order" data-tab="order">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l1 18H5L6 3Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
       <span>주문·입금</span>
+    </button>
+    <button class="nav-btn dolgorae-only" type="button" role="tab" aria-selected="false" aria-controls="tab-pos" data-tab="pos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+      <span>POS</span>
     </button>
     <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-profit" data-tab="profit">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
@@ -998,6 +1053,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=128" defer></script>
+  <script src="app.js?v=129" defer></script>
 </body>
 </html>

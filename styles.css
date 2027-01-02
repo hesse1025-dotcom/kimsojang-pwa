@@ -3359,3 +3359,123 @@ html.font-large .award-close-btn { font-size: 17px; min-height: 48px; }
 .pos-credit-amt { font-size: 14.5px; font-weight: 800; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pos-credit-csv-btn { width: 100%; margin-top: 12px; }
 .pos-credit-note { margin-top: 8px; }
+
+/* ==========================================================================
+   v0.1.116: 🧾 돌고래 POS 전용 탭 (#tab-pos · 하단 5탭) — 후방포스 마감 데이터
+   - 잠금 안내(#posLockCard) · 월 선택 바(#posMonthBar · 마감 배지) · 5개 카드
+     (월 실매출 · 결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상·세금계산서)
+   - 기존 색감(S-OIL 딥 그린 #006B3F · 옐로우 #F5B800 · 라이트 기본) 그대로
+   - 375px 아이폰 폭에서 5탭 한 줄(.bottom-nav.nav-5) · 카드 안쪽 줄바꿈 없음
+   ========================================================================== */
+.pos-lock-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 26px 18px 22px;
+}
+.pos-lock-icon { font-size: 34px; line-height: 1; }
+.pos-lock-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+.pos-lock-sub { font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.5; max-width: 300px; }
+.pos-lock-card .btn-block { margin-top: 10px; }
+
+.pos-monthbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+.pos-monthnav { display: inline-flex; align-items: center; gap: 8px; }
+.pos-month-label {
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pos-mag-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.pos-data-note {
+  margin: -6px 2px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--faint);
+  line-height: 1.45;
+}
+.pos-data-note strong { font-weight: 800; color: var(--muted); }
+.pos-tab-card { padding: 16px; }
+
+.pos-lastbox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.pos-lastbox-label { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pos-lastbox-val {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.pos-sales-foot { margin-top: 8px; font-size: 11px; }
+
+.pos-pay-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.pos-pay-leg { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--text); }
+.pos-pay-list .pos-pay-dot { width: 9px; height: 9px; flex: 0 0 auto; }
+.pos-pay-txt { font-variant-numeric: tabular-nums; }
+
+.pos-oil-list { display: flex; flex-direction: column; gap: 11px; }
+.pos-oil-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 9px;
+}
+.pos-oil-name { font-size: 13.5px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.pos-oil-track { display: block; height: 9px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.pos-oil-fill { display: block; height: 100%; border-radius: 999px; background: #006B3F; }
+:root[data-theme="dark"] .pos-oil-fill { background: #34d399; }
+.pos-oil-val { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.25; }
+.pos-oil-val strong { font-size: 13.5px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos-oil-val em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pos-partner-list { display: flex; flex-direction: column; }
+.pos-partner-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 90px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  border-top: 1px solid var(--line);
+}
+.pos-partner-row:first-child { border-top: 0; }
+.pos-partner-name { font-size: 13.5px; font-weight: 700; color: var(--text); line-height: 1.3; white-space: normal; word-break: keep-all; }
+.pos-partner-pct { font-size: 13px; font-weight: 800; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos-partner-amt { font-size: 13.5px; font-weight: 800; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (min-width: 760px) {
+  #tab-pos.active { grid-template-columns: 1fr 1fr; align-items: start; }
+  #tab-pos.active > #posMonthBar,
+  #tab-pos.active > #posDataNote,
+  #tab-pos.active > #posLockCard,
+  #tab-pos.active > #posSalesCard,
+  #tab-pos.active > #posCreditCard { grid-column: 1 / -1; }
+}

@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.115';
+  var APP_VERSION = 'v0.1.116';
   
 
 
@@ -446,6 +446,7 @@
       if (pc && pc.parentNode) pc.parentNode.removeChild(pc);
       var dOnly = document.querySelectorAll('.dolgorae-only');
       Array.prototype.forEach.call(dOnly, function (el) { if (el.parentNode) el.parentNode.removeChild(el); });
+      applyNavCols();   /* v0.1.116: POS 탭 버튼(.dolgorae-only)이 빠지면 남은 탭 수에 맞춰 열 수 재적용 */
     } else {
       var gOnly = document.querySelectorAll('.gonjiam-only');
       Array.prototype.forEach.call(gOnly, function (el) { el.hidden = true; });
@@ -1746,14 +1747,17 @@
     if (name === 'voucher') return 'status';
     // v0.1.39: 곤지암 동생분 전용 보기(?mode=ops)는 손익·지출 탭을 쓰지 않는다 → 현황으로 폴백
     if (name === 'profit' && isGonjiamOpsMode()) return 'status';
+    // v0.1.116: POS 탭은 돌고래 전용 — 곤지암·?mode=ops 에서는 현황으로 폴백
+    if (name === 'pos' && !posIsDolgoraeView()) return 'status';
     return name;
   }
 
-  // v0.1.49: 남은 하단 탭 버튼 수에 맞춰 열 수를 맞춘다 (v0.1.92: 대표님 4탭 · 곤지암 5탭 · 운영 ?mode=ops 4탭)
+  // v0.1.49: 남은 하단 탭 버튼 수에 맞춰 열 수를 맞춘다 (v0.1.92: 대표님 4탭 · 곤지암 5탭 · 운영 ?mode=ops 4탭 · v0.1.116: 돌고래 5탭 + POS 숨김 시 4탭)
   function applyNavCols() {
     var nav = document.querySelector('.bottom-nav');
     if (!nav) return;
-    var n = nav.querySelectorAll('.nav-btn').length;
+    var n = 0;
+    nav.querySelectorAll('.nav-btn').forEach(function (b) { if (!b.hidden) n++; });
     nav.classList.remove('nav-3', 'nav-4', 'nav-5', 'nav-6');
     if (n >= 1 && n <= 6) nav.classList.add('nav-' + n);
   }
@@ -4094,6 +4098,7 @@
     if (gpnl) gpnl.hidden = !gon;
     var expFn = $('expenseFootnote');
     if (expFn) expFn.textContent = (gon || isSimpleView()) ? EXPENSE_FOOTNOTE_SIMPLE : EXPENSE_FOOTNOTE_FULL;
+    applyPosTabVisibility();   // v0.1.116: 곤지암 전환·?mode=ops 면 하단 POS 탭 버튼 숨김(4탭 유지)
   }
 
   function renderStationSwitch() {
@@ -4206,8 +4211,7 @@
     renderMarketSignal();
     renderLiveMargin();   // v0.1.70: 💰 실시간 추정 마진 (대표 모드 · PIN 해제 전용)
     renderPnlHistory();
-    renderPosSales();     // v0.1.115: 💳 POS 실매출 (돌고래 · PIN 토큰 있을 때만)
-    renderPosCredit();    // v0.1.115: 💳 외상 거래처 · 세금계산서 (돌고래 · PIN 토큰 있을 때만)
+    renderPosTab();      // v0.1.116: 🧾 POS 전용 탭 (돌고래 · PIN 토큰 있을 때만)
   }
 
   /* ------------------------------------------------------------------ */
@@ -4461,14 +4465,17 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* v0.1.115: 🧾 돌고래 POS 실측 요약 — 비공개 Worker /api/pos-summary      */
-  /*   - 손익 PIN 잠금 해제(7일 토큰) 상태에서만 조회·표시 · 잠금이면 숨김   */
-  /*   - 곤지암(어머님 토큰/스위처)·?mode=ops 에서는 요청 자체를 하지 않는다  */
+  /* v0.1.116: 🧾 돌고래 POS 전용 탭 — 비공개 Worker /api/pos-summary       */
+  /*   - 후방포스 마감 데이터(실시간 아님) · 월 실매출 · 결제 수단 비중 ·     */
+  /*     유종별 판매량 · 카드사·제휴 결제 · 외상 거래처·세금계산서 5개 카드   */
+  /*   - 손익 PIN 잠금(7일 pn_ 토큰)과 같은 세션 공유 — 잠금이면 안내 카드만  */
+  /*   - 곤지암(어머님 토큰/스위처)·?mode=ops 에서는 탭 숨김 + 요청 0건        */
   /*   - 금액·거래처는 메모리에만 보관(localStorage 저장 안 함)                */
-  /*   - 기존 4탭·탱크 그림·손익 카드 계산은 그대로, 카드 2장만 추가             */
   /* ------------------------------------------------------------------ */
   var POS_API_SUMMARY = API_BASE + '/api/pos-summary';
   var posSummary = { ok: false, month: '', data: null, loadedAt: 0 };
+  var POS_NAMED_PARTNERS = ['신한카드', '현대카드', '우리카드', '모바일쿠폰', '정유포인트'];
+  var POS_OIL_SHORT = { '1004': '경유', '1003': '무연', '1001': '고급', '1006': '등유', '경유': '경유', '무연': '무연', '고급휘발유': '고급', '실내등유': '등유' };
 
   function posIsDolgoraeView() {
     if (isGonjiamMode() || isGonjiamOpsMode()) return false;
@@ -4483,9 +4490,19 @@
     posSummary.month = '';
     posSummary.data = null;
     posSummary.loadedAt = 0;
-    renderPosSales();
-    renderPosCredit();
+    renderPosTab();
     renderPnlHistory();
+  }
+  /* v0.1.116: 하단 POS 탭 버튼·패널 표시 — 돌고래가 아니면(곤지암 스위처·?mode=ops) 숨김(4탭 유지) */
+  function applyPosTabVisibility() {
+    var show = posIsDolgoraeView();
+    var btn = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('.nav-btn[data-tab="pos"]') : null;
+    if (btn) btn.hidden = !show;
+    if (!show) {
+      var panel = $('tab-pos');
+      if (panel && panel.classList && panel.classList.contains('active')) activateTab('status');
+    }
+    if (typeof document !== 'undefined' && document.querySelector) applyNavCols();
   }
   function posFmtManwon(n) {
     var v = Number(n) || 0;
@@ -4506,45 +4523,154 @@
     arr.sort(function (a, b) { return String(a.date || a.day || '') < String(b.date || b.day || '') ? -1 : 1; });
     return arr.length ? arr[arr.length - 1] : null;
   }
-  function posPayPct(p) {
-    var r = Number(p && p.ratio_amount);
-    if (!isFinite(r)) r = 0;
-    return Math.round(r * 100);
+  function posFmtEokWon(n) {
+    var v = Math.abs(Number(n) || 0);
+    if (v >= 100000000) return (Math.round(v / 1000000) / 100).toFixed(2) + '억 원';
+    return posFmtManwon(v);
   }
-  function renderPosSales() {
-    var card = $('posSalesCard');
-    if (!card) return;
+  function posFmtShort(n) {
+    var v = Math.abs(Number(n) || 0);
+    if (v >= 100000000) return (Math.round(v / 1000000) / 100).toFixed(2) + '억';
+    return fmt(Math.round(v / 10000)) + '만';
+  }
+  function posFmtShortWon(n) { return posFmtShort(n) + ' 원'; }
+  function posFmtPct(r) {
+    var p = (Number(r) || 0) * 100;
+    if (p <= 0) return '0%';
+    if (p < 1) return p.toFixed(2) + '%';
+    return p.toFixed(1) + '%';
+  }
+  function posClosingText(d) {
+    var cl = (d && d.closing) || {};
+    var closed = Number(cl.closed_days);
+    var rows = Number(cl.rows) || (d && Array.isArray(d.by_day) ? d.by_day.length : 0);
+    var head = (isFinite(closed) && closed > 0 && rows > 0) ? ('마감 ' + closed + '/' + rows + '일 · ') : '';
+    return head + '후방포스 마감 데이터';
+  }
+  /* POS 탭 잠금 안내 버튼 — 잠겨 있으면 손익·지출 탭(기존 PIN 게이트)으로, 열려 있으면 다시 불러오기 */
+  function posUnlockGo() {
+    if (!pnlTokenValid()) { activateTab('profit'); pnlBioAutoUnlock(); return Promise.resolve(false); }
+    return posFetchSummary().then(function (ok) {
+      if (!ok && pnlTokenValid()) toast('POS 자료를 불러오지 못했어요 · 잠시 후 다시 시도해 주세요');
+      renderPosTab();
+      return ok;
+    });
+  }
+  function renderPosTab() {
     var d = posSummary.data;
-    if (!posVisible() || !d) { card.hidden = true; return; }
-    var day = posLatestDay(d);
-    if (!day) { card.hidden = true; return; }
-    card.hidden = false;
-    var mon = Number(String(posSummary.month || '').slice(4, 6)) || 0;
-    var dd = Number(day.day) || 0;
-    if ($('posSalesTitle')) $('posSalesTitle').textContent = (mon ? mon + '월 ' : '') + (dd ? dd + '일 ' : '') + '실매출';
-    if ($('posSalesNum')) $('posSalesNum').textContent = posFmtManwon(day.amount);
-    var selfRatio = (d.totals && d.totals.self && d.totals.self.ratio_qty != null) ? Number(d.totals.self.ratio_qty) : null;
-    var sub = fmt(Math.round(Number(day.qty) || 0)) + ' L';
+    var showBody = posVisible() && !!d;
+    var lockCard = $('posLockCard');
+    if (lockCard) lockCard.hidden = showBody;
+    var bodyIds = ['posMonthBar', 'posDataNote', 'posSalesCard', 'posPayCard', 'posOilCard', 'posPartnerCard', 'posCreditCard'];
+    bodyIds.forEach(function (id) { var el = $(id); if (el) el.hidden = !showBody; });
+    if (!showBody) {
+      var locked = !pnlTokenValid();
+      if ($('posLockTitle')) $('posLockTitle').textContent = locked ? 'POS 자료는 잠겨 있어요' : 'POS 자료를 불러오는 중이에요';
+      if ($('posLockSub')) $('posLockSub').textContent = locked
+        ? '손익·지출 탭과 같은 보관증 비밀번호(PIN)로 열려요. 한 번 열면 7일 동안 유지돼요.'
+        : '잠시만 기다려 주세요. 계속 안 보이면 다시 시도해 주세요.';
+      if ($('posUnlockGoBtn')) $('posUnlockGoBtn').textContent = locked ? '손익 PIN으로 열기' : '다시 불러오기';
+      renderPosCredit();
+      return;
+    }
+    var month = String(posSummary.month || '');
+    var mon = Number(month.slice(4, 6)) || 0;
+    if ($('posMonthLabel')) $('posMonthLabel').textContent = (d.meta && d.meta.month_label) ? String(d.meta.month_label) : posMonthLabel(month);
+    if ($('posCloseBadge')) $('posCloseBadge').textContent = posClosingText(d);
+    /* 월 선택 화살표 — 지금은 최신 달(1개월)만 적재돼 있어 비활성(자료가 쌓이면 확장) */
+    if ($('posPrevBtn')) { $('posPrevBtn').disabled = true; $('posPrevBtn').title = '이전 달 자료 없음'; }
+    if ($('posNextBtn')) { $('posNextBtn').disabled = true; $('posNextBtn').title = '다음 달 자료 없음'; }
+
+    var totals = d.totals || {};
+    var real = totals.real_sale || {};
+    var monthAmount = Number(real.amount) || 0;
+
+    /* 카드 ① 월 실매출 */
+    if ($('posSalesTitle')) $('posSalesTitle').textContent = (mon ? mon + '월 ' : '') + '실매출';
+    if ($('posSalesNum')) $('posSalesNum').textContent = posFmtEokWon(monthAmount);
+    var selfRatio = (totals.self && totals.self.ratio_qty != null) ? Number(totals.self.ratio_qty) : null;
+    var sub = fmt(Math.round(Number(real.qty) || 0)) + ' L';
     if (selfRatio != null && isFinite(selfRatio)) sub += ' · 셀프 ' + Math.round(selfRatio * 100) + '%';
     if ($('posSalesSub')) $('posSalesSub').textContent = sub;
+    var day = posLatestDay(d);
+    if (day) {
+      var mmdd = String(day.date || '').slice(5).replace('-', '/');
+      if (!mmdd) mmdd = pad2(mon) + '/' + pad2(Number(day.day) || 0);
+      if ($('posLastLabel')) $('posLastLabel').textContent = '최근 마감 ' + mmdd;
+      if ($('posLastVal')) $('posLastVal').textContent = posFmtManwon(day.amount) + ' · ' + fmt(Math.round(Number(day.qty) || 0)) + ' L';
+    }
+
+    /* 카드 ② 결제 수단 비중 */
     var pays = Array.isArray(d.by_payment) ? d.by_payment.slice() : [];
     pays.sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); });
     var colors = { '카드': '#006B3F', '외상': '#F5B800', '현금': '#94A3B8' };
     var segs = [], legs = [], labels = [];
     pays.forEach(function (p) {
       var name = String(p.payment || '기타');
-      var pct = posPayPct(p);
+      var ratio = (p.ratio_amount != null && isFinite(Number(p.ratio_amount))) ? Number(p.ratio_amount) : (monthAmount ? (Number(p.amount) || 0) / monthAmount : 0);
       var col = colors[name] || '#CBD5E1';
-      if (pct > 0) segs.push('<span class="pos-pay-seg" style="width:' + pct + '%;background:' + col + '"></span>');
-      legs.push('<span class="pos-pay-leg"><i class="pos-pay-dot" style="background:' + col + '"></i>' + esc(name) + ' ' + pct + '%</span>');
-      labels.push(name + ' ' + pct + '%');
+      if (ratio > 0) segs.push('<span class="pos-pay-seg" style="width:' + (ratio * 100).toFixed(1) + '%;background:' + col + '"></span>');
+      legs.push('<div class="pos-pay-leg"><i class="pos-pay-dot" style="background:' + col + '"></i><span class="pos-pay-txt">' + esc(name) + ' ' + posFmtPct(ratio) + ' (' + posFmtShort(p.amount) + ')</span></div>');
+      labels.push(name + ' ' + posFmtPct(ratio));
     });
-    var bar = $('posPayBar'), legend = $('posPayLegend');
-    if (bar) {
-      bar.innerHTML = segs.join('');
-      bar.setAttribute('aria-label', '결제 비중 ' + labels.join(' · '));
+    if ($('posPayBar')) {
+      $('posPayBar').innerHTML = segs.join('');
+      $('posPayBar').setAttribute('aria-label', '결제 수단 비중 ' + labels.join(' · '));
     }
-    if (legend) legend.innerHTML = legs.join('');
+    if ($('posPayLegend')) $('posPayLegend').innerHTML = legs.join('');
+
+    /* 카드 ③ 유종별 판매량 (API by_oil 그대로) */
+    var oils = Array.isArray(d.by_oil) ? d.by_oil : [];
+    var maxQty = 0;
+    oils.forEach(function (o) { maxQty = Math.max(maxQty, Number(o.qty) || 0); });
+    if ($('posOilList')) {
+      $('posOilList').innerHTML = oils.map(function (o) {
+        var nm = POS_OIL_SHORT[String(o.oil_code || '')] || POS_OIL_SHORT[String(o.oil_name || '')] || String(o.oil_name || '');
+        var q = Number(o.qty) || 0;
+        var w = maxQty > 0 ? Math.max(4, Math.round(q / maxQty * 100)) : 4;
+        var ratio = monthAmount ? (Number(o.amount) || 0) / monthAmount : 0;
+        return '<div class="pos-oil-row">' +
+          '<span class="pos-oil-name">' + esc(nm) + '</span>' +
+          '<span class="pos-oil-track"><span class="pos-oil-fill" style="width:' + w + '%"></span></span>' +
+          '<span class="pos-oil-val"><strong>' + fmt(Math.round(q)) + ' L</strong><em>' + esc(posFmtShort(o.amount)) + ' · ' + posFmtPct(ratio) + '</em></span>' +
+        '</div>';
+      }).join('');
+    }
+
+    /* 카드 ④ 카드사 · 제휴 결제 — 이름 있는 카드사·쿠폰·포인트는 그대로, 미매핑 8xxx 제휴결제 코드는 '기타'로 묶음 */
+    var partners = Array.isArray(d.payment_partners) ? d.payment_partners.slice() : [];
+    var namedMap = {}, etcAmount = 0, etcRatio = 0, etcCount = 0;
+    partners.forEach(function (p) {
+      var nm = String(p.partner_name || '');
+      var cat = String(p.category || '');
+      var isNamed = POS_NAMED_PARTNERS.indexOf(nm) !== -1 || (cat && cat !== '제휴결제');
+      if (isNamed) {
+        if (!namedMap[nm]) namedMap[nm] = { name: nm, amount: 0, ratio: 0 };
+        namedMap[nm].amount += Number(p.amount) || 0;
+        namedMap[nm].ratio += Number(p.ratio_amount) || 0;
+      } else {
+        etcAmount += Number(p.amount) || 0;
+        etcRatio += Number(p.ratio_amount) || 0;
+        etcCount++;
+      }
+    });
+    var prow = [];
+    POS_NAMED_PARTNERS.forEach(function (nm) { if (namedMap[nm]) prow.push(namedMap[nm]); });
+    Object.keys(namedMap).filter(function (k) { return POS_NAMED_PARTNERS.indexOf(k) === -1; })
+      .sort(function (a, b) { return namedMap[b].amount - namedMap[a].amount; })
+      .forEach(function (k) { prow.push(namedMap[k]); });
+    if (etcCount > 0) prow.push({ name: '기타 (미매핑 코드 ' + etcCount + '개)', amount: etcAmount, ratio: etcRatio });
+    if ($('posPartnerList')) {
+      $('posPartnerList').innerHTML = prow.map(function (p) {
+        return '<div class="pos-partner-row">' +
+          '<span class="pos-partner-name">' + esc(p.name) + '</span>' +
+          '<span class="pos-partner-pct">' + posFmtPct(p.ratio) + '</span>' +
+          '<strong class="pos-partner-amt">' + esc(posFmtShortWon(p.amount)) + '</strong>' +
+        '</div>';
+      }).join('');
+    }
+
+    renderPosCredit();
   }
   function posCreditSplit(d) {
     var list = (d && Array.isArray(d.credit_customers)) ? d.credit_customers : [];
@@ -4585,14 +4711,15 @@
     card.hidden = false;
     var extTotal = sp.ext.reduce(function (s, c) { return s + (Number(c.total_amount) || 0); }, 0);
     if ($('posCreditTitle')) $('posCreditTitle').textContent = '외상 거래처 · 세금계산서 (' + sp.ext.length + '곳)';
-    if ($('posCreditSub')) $('posCreditSub').textContent = (posMonthLabel(posSummary.month) ? posMonthLabel(posSummary.month) + ' · ' : '') + 'POS 실측 · 외상 거래';
     if ($('posCreditTotal')) $('posCreditTotal').textContent = posFmtManwon(extTotal);
     var ownEl = $('posCreditOwn');
     if (ownEl) {
       if (sp.own.length) {
         var o = sp.own[0];
         var ownAmt = sp.own.reduce(function (s, c) { return s + (Number(c.total_amount) || 0); }, 0);
-        ownEl.textContent = '자체 ' + (o.deal_code || '') + ' ' + (o.deal_name || '') + ' ' + posFmtManwon(ownAmt) + ' (세금계산서 발행 대상 아님)';
+        /* v0.1.116: '제외' 단어는 ?mode=s 금지어라 '발행 대상에서 빼고'로 표현 */
+        ownEl.textContent = '자체 ' + (o.deal_code || '') + ' ' + (o.deal_name || '') + ' ' + posFmtManwon(ownAmt) + ' · ' +
+          (isSimpleView() ? '발행 대상 아님' : '발행 대상에서 빼고 ' + sp.ext.length + '곳만 집계');
         ownEl.hidden = false;
       } else { ownEl.textContent = ''; ownEl.hidden = true; }
     }
@@ -4643,8 +4770,7 @@
         posSummary.month = String((data.meta && data.meta.month) || data.month || '');
         posSummary.data = data;
         posSummary.loadedAt = Date.now();
-        renderPosSales();
-        renderPosCredit();
+        renderPosTab();
         renderPnlHistory();
         return true;
       });
@@ -4703,12 +4829,7 @@
       basisEl.classList.toggle('tag-warn', isProv);
       basisEl.classList.toggle('tag-neutral', !isProv);
     }
-    /* v0.1.115: POS 실측 뱃지 — 돌고래 · 선택한 달의 POS 실측 요약이 있을 때만 */
-    var posTag = $('pnlHistPosTag');
-    if (posTag) {
-      var posKey = /^\d{6}$/.test(String(posSummary.month || '')) ? (String(posSummary.month).slice(0, 4) + '-' + String(posSummary.month).slice(4, 6)) : '';
-      posTag.hidden = !(posVisible() && !gonSt && posKey && String(m.key) === posKey);
-    }
+    /* v0.1.116: v0.1.115에서 월별 손익 카드에 얹었던 'POS 실측' 뱃지(#pnlHistPosTag)는 POS 탭으로 옮김 */
     if ($('pnlHistSub')) {
       $('pnlHistSub').textContent = (m.basisTag === 'POS 정밀')
         ? 'POS 실측 정밀 · 부가세 반영 공식'
@@ -7773,6 +7894,7 @@
     pnlHistory.ok = false;
     pnlLiveData = null;
     pnlClearPrivateStore();
+    posClearPrivate();   // v0.1.116: POS 전용 탭 데이터도 다른 탭으로 나가면 즉시 비움
     renderPnlHistory();
     pnlApplyLockUi();
     pnlPinRenderCard();
@@ -7781,10 +7903,12 @@
   }
 
   function pnlOnTabActivated(name) {
-    if (name === 'profit') {
+    /* v0.1.116: POS 탭은 손익·지출 탭과 같은 PIN 세션을 쓴다 — 같은 게이트(pnlGateBegin)로 토큰 재개 */
+    if (name === 'profit' || name === 'pos') {
       if (isGonjiamOpsMode()) return;   /* v0.1.106: ?mode=ops 는 손익 요청·게이트 진입 자체를 하지 않는다 */
-      if (pnlPinUnlocked) { pnlApplyLockUi(); return; }
+      if (pnlPinUnlocked) { pnlApplyLockUi(); renderPosTab(); return; }
       pnlGateBegin();
+      renderPosTab();
       return;
     }
     pnlRelock(); /* 다른 탭으로 나가면 즉시 다시 잠금 */
@@ -7816,6 +7940,8 @@
       if (document.visibilityState === 'hidden') { pnlRelock(); return; }
       var section = $('tab-profit');
       if (section && section.classList.contains('active') && !pnlPinUnlocked) pnlGateBegin();
+      var posSection = $('tab-pos');   /* v0.1.116: POS 탭도 같은 PIN 세션으로 복귀 */
+      if (posSection && posSection.classList.contains('active') && !pnlPinUnlocked) pnlGateBegin();
     });
     window.addEventListener('pagehide', function () { pnlRelock(); });
   }
@@ -8263,7 +8389,8 @@
   if (isGonjiamMode()) applyGonjiamUi();
   renderStore();
   initPnlPin();
-  posFetchSummary();   // v0.1.115: 손익 PIN 토큰 있으면 돌고래 POS 실매출 카드 먼저 불러오기(없으면 요청 0건)
+  posFetchSummary();   // v0.1.115: 손익 PIN 토큰 있으면 돌고래 POS 요약 먼저 불러오기(없으면 요청 0건)
+  if ($('posUnlockGoBtn')) $('posUnlockGoBtn').addEventListener('click', posUnlockGo);   // v0.1.116: POS 탭 잠금 안내 버튼
   if ($('posCreditCsvBtn')) $('posCreditCsvBtn').addEventListener('click', posDownloadCreditCsv);
   initFontMode();
 
