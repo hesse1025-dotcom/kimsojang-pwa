@@ -76,7 +76,7 @@
   })();
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=100">
+  <link rel="stylesheet" href="styles.css?v=101">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -327,7 +327,23 @@
           <button class="btn btn-primary btn-block" type="button" id="posUnlockGoBtn">손익 PIN으로 열기</button>
         </div>
 
-        <!-- 상단 헤더 바: 월 선택 < 2026년 12월 > + 후방포스 마감 배지 -->
+        <!-- v0.1.117: [일별 | 월별] 세그먼트 토글 — 기본 일별(날짜 넘겨 보기) · 월별은 기존 월 5카드 -->
+        <div class="pos-view-seg" id="posViewSeg" role="tablist" aria-label="POS 보기 전환" hidden>
+          <button class="pos-seg-btn is-active" type="button" id="posSegDay" role="tab" aria-selected="true" data-pos-view="day">일별</button>
+          <button class="pos-seg-btn" type="button" id="posSegMonth" role="tab" aria-selected="false" data-pos-view="month">월별</button>
+        </div>
+
+        <!-- v0.1.117: 일별 보기 — < 2026년 12월 31일 (목) > 날짜 네비 · 최신 마감(또는 마감) 배지 -->
+        <div class="pos-monthbar pos-daybar" id="posDayBar" hidden>
+          <div class="pos-monthnav">
+            <button class="month-nav-btn" type="button" id="posDayPrevBtn" aria-label="이전 날">◀</button>
+            <strong class="pos-month-label" id="posDayLabel">2026년 12월 31일 (목)</strong>
+            <button class="month-nav-btn" type="button" id="posDayNextBtn" aria-label="다음 날">▶</button>
+          </div>
+          <span class="pos-mag-badge pos-mag-badge-latest is-latest" id="posDayBadge">최신 마감</span>
+        </div>
+
+        <!-- 상단 헤더 바(월별): 월 선택 < 2026년 12월 > + 후방포스 마감 배지 -->
         <div class="pos-monthbar" id="posMonthBar" hidden>
           <div class="pos-monthnav">
             <button class="month-nav-btn" type="button" id="posPrevBtn" aria-label="이전 달">◀</button>
@@ -338,7 +354,34 @@
         </div>
         <p class="pos-data-note" id="posDataNote" hidden>실시간이 아니에요 · 매일 영업 마감 뒤 후방포스에서 받은 <strong>후방포스 마감 데이터</strong>예요</p>
 
-        <!-- 카드 ① 월 실매출 -->
+        <!-- v0.1.117: 일별 메인(히어로) 카드 — 가장 최신(또는 고른 날) 일매출 -->
+        <div class="card pos-tab-card pos-sales-card" id="posDayCard" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="posDayTitle">12월 31일 일매출</h2>
+            </div>
+          </div>
+          <div class="pos-sales-hero">
+            <strong class="pos-sales-num" id="posDayNum">—</strong>
+            <span class="pos-sales-sub" id="posDaySub">—</span>
+          </div>
+          <button class="pos-day-sum-btn" type="button" id="posDayMonthSumBtn">
+            <span class="pos-day-sum-txt" id="posDayMonthSum">—</span>
+            <span class="pos-day-sum-go">월별 보기 ›</span>
+          </button>
+          <p class="footnote pos-sales-foot" id="posDayFoot">공회전·자가사용을 뺀 실판매 기준</p>
+        </div>
+
+        <!-- v0.1.117: 일별 미니 막대 — 최근 7영업일(눌러서 날짜 이동) -->
+        <div class="card pos-tab-card" id="posDayBarsCard" hidden>
+          <div class="card-head">
+            <h2 class="card-title">일 매출 추이</h2>
+            <span class="quiet">최근 7영업일 · 눌러서 이동</span>
+          </div>
+          <div class="pos-day-bars" id="posDayBars" role="group" aria-label="일별 매출 막대"></div>
+        </div>
+
+        <!-- 카드 ① 월 실매출(월별 보기) -->
         <div class="card pos-tab-card pos-sales-card" id="posSalesCard" hidden>
           <div class="card-head">
             <div>
@@ -396,6 +439,13 @@
           <div class="pos-credit-list" id="posCreditList"></div>
           <button class="btn btn-primary pos-credit-csv-btn" type="button" id="posCreditCsvBtn">세금계산서 CSV 받기</button>
           <p class="footnote pos-credit-note" id="posCreditNote" hidden></p>
+        </div>
+
+        <!-- v0.1.117: 404 빈 상태 — 아직 업로드되지 않은 달 -->
+        <div class="card pos-lock-card pos-empty-card" id="posEmptyCard" hidden>
+          <div class="pos-lock-icon" aria-hidden="true">📭</div>
+          <h2 class="pos-lock-title" id="posEmptyTitle">자료가 아직 없어요</h2>
+          <p class="pos-lock-sub" id="posEmptySub">이 달의 후방포스 마감 자료가 아직 올라오지 않았어요. ◀ ▶ 로 다른 달을 볼 수 있어요.</p>
         </div>
       </section>
 
@@ -723,7 +773,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">화면 · 앱 정보</h2>
-            <span class="quiet" id="appVersion">v0.1.116</span>
+            <span class="quiet" id="appVersion">v0.1.117</span>
           </div>
           <div class="theme-setting">
             <span class="field-label" id="themeRowLabel">화면 테마</span>
@@ -1053,6 +1103,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=129" defer></script>
+  <script src="app.js?v=130" defer></script>
 </body>
 </html>

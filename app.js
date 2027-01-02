@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.116';
+  var APP_VERSION = 'v0.1.117';
   
 
 
@@ -4473,7 +4473,14 @@
   /*   - 금액·거래처는 메모리에만 보관(localStorage 저장 안 함)                */
   /* ------------------------------------------------------------------ */
   var POS_API_SUMMARY = API_BASE + '/api/pos-summary';
+  var POS_MIN_MONTH = '202601';        /* v0.1.117: POS 자료는 2026년 1월부터 — 그보다 이전 달로는 가지 않는다 */
   var posSummary = { ok: false, month: '', data: null, loadedAt: 0 };
+  var posCache = new Map();            /* v0.1.117: 월별 요약 메모리 캐시(localStorage 저장 안 함) */
+  var posView = 'day';                 /* v0.1.117: 'day'(기본 일별) | 'month' */
+  var posDay = '';                     /* v0.1.117: 일별 보기 선택일 YYYY-MM-DD */
+  var posMissingMonth = '';            /* v0.1.117: 404 낸 달 YYYYMM — 빈 상태 안내 */
+  var posLatestMonth = '';             /* v0.1.117: 가장 최신 업로드 달 */
+  var posLatestDate = '';              /* v0.1.117: 가장 최신 마감일 YYYY-MM-DD */
   var POS_NAMED_PARTNERS = ['신한카드', '현대카드', '우리카드', '모바일쿠폰', '정유포인트'];
   var POS_OIL_SHORT = { '1004': '경유', '1003': '무연', '1001': '고급', '1006': '등유', '경유': '경유', '무연': '무연', '고급휘발유': '고급', '실내등유': '등유' };
 
@@ -4490,6 +4497,13 @@
     posSummary.month = '';
     posSummary.data = null;
     posSummary.loadedAt = 0;
+    posCache.clear();          /* v0.1.117: 월별 캐시도 비운다 */
+    posView = 'day';           /* v0.1.117: 다시 들어오면 기본 일별 보기 */
+    posDay = '';
+    posMissingMonth = '';
+    posLatestMonth = '';
+    posLatestDate = '';
+    if ($('posDayBars')) $('posDayBars').innerHTML = '';   /* v0.1.117: 일별 미니 막대 흔적도 비움 */
     renderPosTab();
     renderPnlHistory();
   }
@@ -4550,36 +4564,190 @@
   /* POS 탭 잠금 안내 버튼 — 잠겨 있으면 손익·지출 탭(기존 PIN 게이트)으로, 열려 있으면 다시 불러오기 */
   function posUnlockGo() {
     if (!pnlTokenValid()) { activateTab('profit'); pnlBioAutoUnlock(); return Promise.resolve(false); }
-    return posFetchSummary().then(function (ok) {
-      if (!ok && pnlTokenValid()) toast('POS 자료를 불러오지 못했어요 · 잠시 후 다시 시도해 주세요');
+    var retry = posSummary.month ? posLoadMonth(posSummary.month, { refresh: true }) : posFetchSummary();
+    return retry.then(function (ok) {
+      if (!ok && pnlTokenValid()) {
+        if (posMissingMonth && posMissingMonth === posSummary.month) toast(posMonthLabel(posMissingMonth) + ' 자료가 아직 없어요');
+        else toast('POS 자료를 불러오지 못했어요 · 잠시 후 다시 시도해 주세요');
+      }
       renderPosTab();
       return ok;
     });
   }
+  /* v0.1.117: [일별 | 월별] 세그먼트 활성 상태 */
+  function posSyncSeg(isDay) {
+    var dayBtn = $('posSegDay'), monBtn = $('posSegMonth');
+    if (dayBtn) { dayBtn.classList.toggle('is-active', !!isDay); dayBtn.setAttribute('aria-selected', isDay ? 'true' : 'false'); }
+    if (monBtn) { monBtn.classList.toggle('is-active', !isDay); monBtn.setAttribute('aria-selected', !isDay ? 'true' : 'false'); }
+  }
+  /* v0.1.117: 날짜·월 계산 도우미 */
+  function posShiftMonth(month, delta) {
+    var s = String(month || '');
+    if (!/^\d{6}$/.test(s)) return '';
+    var y = Number(s.slice(0, 4)), mo = Number(s.slice(4, 6)) + Number(delta || 0);
+    while (mo < 1) { mo += 12; y -= 1; }
+    while (mo > 12) { mo -= 12; y += 1; }
+    return String(y) + pad2(mo);
+  }
+  function posDays(d) {
+    var arr = (d && Array.isArray(d.by_day)) ? d.by_day.slice() : [];
+    arr.sort(function (a, b) { return String(a.date || a.day || '') < String(b.date || b.day || '') ? -1 : 1; });
+    return arr;
+  }
+  function posDayFind(d, date) {
+    var arr = (d && Array.isArray(d.by_day)) ? d.by_day : [];
+    for (var i = 0; i < arr.length; i++) if (String(arr[i].date || '') === String(date || '')) return arr[i];
+    return null;
+  }
+  function posDayLabel(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return '';
+    var y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
+    return y + '년 ' + mo + '월 ' + da + '일 (' + wd + ')';
+  }
+  function posDayTitle(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return '일매출';
+    return Number(m[2]) + '월 ' + Number(m[3]) + '일 일매출';
+  }
+  /* v0.1.117: 잠금/로딩 안내 + 보기(일별·월별) 전환 렌더 — 기본 일별 */
   function renderPosTab() {
-    var d = posSummary.data;
-    var showBody = posVisible() && !!d;
-    var lockCard = $('posLockCard');
-    if (lockCard) lockCard.hidden = showBody;
-    var bodyIds = ['posMonthBar', 'posDataNote', 'posSalesCard', 'posPayCard', 'posOilCard', 'posPartnerCard', 'posCreditCard'];
-    bodyIds.forEach(function (id) { var el = $(id); if (el) el.hidden = !showBody; });
-    if (!showBody) {
+    var unlocked = posIsDolgoraeView() && pnlTokenValid();
+    var hasData = unlocked && !!(posSummary.ok && posSummary.data);
+    var missing = unlocked && !hasData && !!posMissingMonth;
+    var chrome = hasData || missing;
+    var isDay = posView === 'day';
+    var showLock = !unlocked || (!hasData && !missing);
+
+    if ($('posLockCard')) $('posLockCard').hidden = !showLock;
+    if (showLock) {
       var locked = !pnlTokenValid();
       if ($('posLockTitle')) $('posLockTitle').textContent = locked ? 'POS 자료는 잠겨 있어요' : 'POS 자료를 불러오는 중이에요';
       if ($('posLockSub')) $('posLockSub').textContent = locked
         ? '손익·지출 탭과 같은 보관증 비밀번호(PIN)로 열려요. 한 번 열면 7일 동안 유지돼요.'
         : '잠시만 기다려 주세요. 계속 안 보이면 다시 시도해 주세요.';
       if ($('posUnlockGoBtn')) $('posUnlockGoBtn').textContent = locked ? '손익 PIN으로 열기' : '다시 불러오기';
-      renderPosCredit();
+    }
+    if ($('posViewSeg')) $('posViewSeg').hidden = !chrome;
+    posSyncSeg(isDay);
+    if ($('posDataNote')) $('posDataNote').hidden = !hasData;
+    if ($('posDayBar')) $('posDayBar').hidden = !(chrome && isDay);
+    if ($('posMonthBar')) $('posMonthBar').hidden = !(chrome && !isDay);
+
+    if ($('posDayCard')) $('posDayCard').hidden = !(hasData && isDay);
+    if ($('posDayBarsCard')) $('posDayBarsCard').hidden = !(hasData && isDay);
+    var monthCards = hasData && !isDay;
+    ['posSalesCard', 'posPayCard', 'posOilCard', 'posPartnerCard'].forEach(function (id) { var el = $(id); if (el) el.hidden = !monthCards; });
+    if (!monthCards && $('posCreditCard')) $('posCreditCard').hidden = true;
+    if ($('posEmptyCard')) $('posEmptyCard').hidden = !missing;
+
+    if (missing) { renderPosEmpty(); return; }
+    if (!hasData) { renderPosCredit(); return; }
+    if (isDay) { renderPosDay(); return; }
+    renderPosMonth();
+  }
+  /* v0.1.117: 404 빈 상태 — 아직 업로드되지 않은 달 */
+  function renderPosEmpty() {
+    var month = String(posSummary.month || posMissingMonth || '');
+    var lbl = posMonthLabel(month);
+    if ($('posEmptyTitle')) $('posEmptyTitle').textContent = lbl + ' 자료가 아직 없어요';
+    if ($('posEmptySub')) $('posEmptySub').textContent = '이 달의 후방포스 마감 자료가 아직 올라오지 않았어요. ◀ ▶ 로 다른 달을 볼 수 있어요.';
+    posUpdateMonthNav(month, null);
+    if ($('posDayLabel')) $('posDayLabel').textContent = lbl;
+    if ($('posDayBadge')) { $('posDayBadge').hidden = true; $('posDayBadge').classList.remove('is-latest'); }
+    var prevOk = month > POS_MIN_MONTH;
+    if ($('posDayPrevBtn')) { $('posDayPrevBtn').disabled = !prevOk; $('posDayPrevBtn').title = prevOk ? '이전 달' : '2026년 1월이 처음이에요'; }
+    if ($('posDayNextBtn')) { $('posDayNextBtn').disabled = false; $('posDayNextBtn').title = '다음 달'; }
+  }
+  /* v0.1.117: 월 네비게이터(월별 보기·빈 상태 공용) — 2026-01 이전은 막고 다음 달은 계속 이동 가능 */
+  function posUpdateMonthNav(month, d) {
+    var s = String(month || '');
+    if ($('posMonthLabel')) $('posMonthLabel').textContent = (d && d.meta && d.meta.month_label) ? String(d.meta.month_label) : posMonthLabel(s);
+    if ($('posCloseBadge')) {
+      if (d) { $('posCloseBadge').textContent = posClosingText(d); $('posCloseBadge').hidden = false; }
+      else { $('posCloseBadge').textContent = ''; $('posCloseBadge').hidden = true; }
+    }
+    var prevOk = s > POS_MIN_MONTH;
+    if ($('posPrevBtn')) { $('posPrevBtn').disabled = !prevOk; $('posPrevBtn').title = prevOk ? '이전 달' : '2026년 1월이 처음이에요'; }
+    if ($('posNextBtn')) { $('posNextBtn').disabled = false; $('posNextBtn').title = '다음 달'; }
+  }
+  /* v0.1.117: 일별 보기 — 고른 날(기본: 가장 최신 마감일) 일매출 히어로 + 최근 7영업일 미니 막대 */
+  function renderPosDay() {
+    var d = posSummary.data;
+    var month = String(posSummary.month || '');
+    var days = posDays(d);
+    var day = posDayFind(d, posDay);
+    if (!day && days.length) day = days[days.length - 1];
+    if (!day) {
+      /* by_day 가 비어 있는 달 — 빈 상태 안내로 폴백 */
+      posMissingMonth = month;
+      if ($('posDayCard')) $('posDayCard').hidden = true;
+      if ($('posDayBarsCard')) $('posDayBarsCard').hidden = true;
+      if ($('posEmptyCard')) $('posEmptyCard').hidden = false;
+      renderPosEmpty();
       return;
     }
+    var date = String(day.date || '');
+    posDay = date;
+    var mo = Number(date.slice(5, 7)) || 0;
+    var da = Number(date.slice(8, 10)) || 0;
+    var isLatest = !!posLatestDate && date === posLatestDate;
+
+    if ($('posDayLabel')) $('posDayLabel').textContent = posDayLabel(date);
+    if ($('posDayBadge')) {
+      $('posDayBadge').textContent = isLatest ? '최신 마감' : '마감';
+      $('posDayBadge').hidden = false;
+      $('posDayBadge').classList.toggle('is-latest', isLatest);
+    }
+    var idx = -1;
+    for (var i = 0; i < days.length; i++) if (String(days[i].date || '') === date) { idx = i; break; }
+    var isFirst = (idx <= 0 && !(month > POS_MIN_MONTH));
+    if ($('posDayPrevBtn')) { $('posDayPrevBtn').disabled = isFirst; $('posDayPrevBtn').title = isFirst ? '2026년 1월이 처음이에요' : (idx <= 0 ? '이전 달' : '이전 날'); }
+    if ($('posDayNextBtn')) { $('posDayNextBtn').disabled = false; $('posDayNextBtn').title = (idx >= days.length - 1) ? '다음 달' : '다음 날'; }
+
+    if ($('posDayTitle')) $('posDayTitle').textContent = posDayTitle(date);
+    if ($('posDayNum')) $('posDayNum').textContent = posFmtManwon(day.amount);
+    var sub = fmt(Math.round(Number(day.qty) || 0)) + ' L';
+    if (day.count != null && isFinite(Number(day.count))) sub += ' · ' + fmt(Math.round(Number(day.count) || 0)) + '건';
+    var sr = null;
+    if (Number(day.qty) > 0 && day.self_qty != null) sr = Number(day.self_qty) / Number(day.qty);
+    else if (Number(day.count) > 0 && day.self_count != null) sr = Number(day.self_count) / Number(day.count);
+    if (sr != null && isFinite(sr)) sub += ' · 셀프 ' + Math.round(sr * 100) + '%';
+    if ($('posDaySub')) $('posDaySub').textContent = sub;
+    var totals = d.totals || {};
+    var real = totals.real_sale || {};
+    if ($('posDayMonthSum')) $('posDayMonthSum').textContent = (mo ? mo + '월' : '') + ' 누적 ' + posFmtEokWon(real.amount) + ' · ' + fmt(Math.round(Number(real.qty) || 0)) + ' L';
+
+    renderPosDayBars(days, idx);
+  }
+  function renderPosDayBars(days, idx) {
+    var el = $('posDayBars');
+    if (!el) return;
+    var end = (idx >= 0) ? idx : (days.length - 1);
+    var start = Math.max(0, end - 6);
+    var win = days.slice(start, end + 1);
+    var maxAmt = 0;
+    win.forEach(function (x) { maxAmt = Math.max(maxAmt, Number(x.amount) || 0); });
+    el.innerHTML = win.map(function (x) {
+      var date = String(x.date || '');
+      var on = date === posDay;
+      var amt = Number(x.amount) || 0;
+      var h = maxAmt > 0 ? Math.max(8, Math.round(amt / maxAmt * 100)) : 8;
+      var mm = Number(date.slice(5, 7)) || 0, dd = Number(date.slice(8, 10)) || 0;
+      var lab = mm + '월 ' + dd + '일 ' + posFmtManwon(amt);
+      return '<button type="button" class="pos-daycol' + (on ? ' is-on' : '') + '" data-day="' + esc(date) + '" aria-label="' + esc(lab) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(lab) + '">' +
+        '<span class="pos-daycol-track"><span class="pos-daycol-fill" style="height:' + h + '%"></span></span>' +
+        '<span class="pos-daycol-lab">' + dd + '</span>' +
+      '</button>';
+    }).join('');
+  }
+  /* v0.1.117: 월별 보기 — 기존 5카드(월 실매출 · 결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상 거래처·세금계산서) */
+  function renderPosMonth() {
+    var d = posSummary.data;
     var month = String(posSummary.month || '');
     var mon = Number(month.slice(4, 6)) || 0;
-    if ($('posMonthLabel')) $('posMonthLabel').textContent = (d.meta && d.meta.month_label) ? String(d.meta.month_label) : posMonthLabel(month);
-    if ($('posCloseBadge')) $('posCloseBadge').textContent = posClosingText(d);
-    /* 월 선택 화살표 — 지금은 최신 달(1개월)만 적재돼 있어 비활성(자료가 쌓이면 확장) */
-    if ($('posPrevBtn')) { $('posPrevBtn').disabled = true; $('posPrevBtn').title = '이전 달 자료 없음'; }
-    if ($('posNextBtn')) { $('posNextBtn').disabled = true; $('posNextBtn').title = '다음 달 자료 없음'; }
+    posUpdateMonthNav(month, d);
 
     var totals = d.totals || {};
     var real = totals.real_sale || {};
@@ -4705,7 +4873,7 @@
     var card = $('posCreditCard');
     if (!card) return;
     var d = posSummary.data;
-    if (!posVisible() || !d) { card.hidden = true; return; }
+    if (!posVisible() || !d || posView !== 'month') { card.hidden = true; return; }
     var sp = posCreditSplit(d);
     if (!sp.ext.length && !sp.own.length) { card.hidden = true; return; }
     card.hidden = false;
@@ -4758,20 +4926,160 @@
       toast(missing ? 'CSV를 받았어요 · 사업자번호는 빈칸(서버에 저장 안 함)' : 'CSV를 받았어요');
     } catch (err) { toast('CSV 저장을 지원하지 않아요'); }
   }
-  /* 손익 PIN 토큰이 있을 때만 돌고래 POS 요약을 읽는다(없으면 요청 0건 · 401 이면 잠금 처리) */
-  function posFetchSummary() {
+  /* v0.1.117: 월별 요약 조회 — 메모리 캐시(Map) 먼저 확인, 없으면 GET ?station=dolgorae&month=YYYYMM */
+  function posLoadMonth(month, opts) {
     if (!posIsDolgoraeView() || !pnlTokenValid()) return Promise.resolve(false);
+    month = String(month || '');
+    if (!/^\d{6}$/.test(month)) return Promise.resolve(false);
+    var o = opts || {};
+    if (!o.refresh && posCache.has(month)) return Promise.resolve(posApplyMonth(month, posCache.get(month), o));
+    return fetch(POS_API_SUMMARY + '?station=dolgorae&month=' + month, { cache: 'no-store', headers: pnlAuthHeaders() }).then(function (res) {
+      if (res && res.status === 401) { pnlOnAuthLost(); return false; }
+      if (res && res.status === 404) {
+        var miss = { ok: false, status: 404, data: null };
+        posCache.set(month, miss);
+        return posApplyMonth(month, miss, o);
+      }
+      if (!res || !res.ok) return false;
+      return res.json().then(function (data) {
+        if (!data || !data.ok || !data.totals) return false;
+        var entry = { ok: true, status: 200, data: data };
+        var m = String((data.meta && data.meta.month) || data.month || month);
+        posCache.set(m, entry);
+        return posApplyMonth(m, entry, o);
+      });
+    }).catch(function () { return false; });
+  }
+  /* v0.1.117: 응답을 현재 달 자리에 반영 — 404 면 빈 상태(안내)로 전환 */
+  function posApplyMonth(month, entry, opts) {
+    if (!posIsDolgoraeView() || !pnlTokenValid()) return false;
+    if (!entry || !entry.ok || !entry.data) {
+      posSummary.ok = false;
+      posSummary.month = String(month || '');
+      posSummary.data = null;
+      posSummary.loadedAt = 0;
+      posMissingMonth = String(month || '');
+      renderPosTab();
+      return false;
+    }
+    var d = entry.data;
+    var m = String((d.meta && d.meta.month) || d.month || month);
+    var days = posDays(d);
+    var o = opts || {};
+    posMissingMonth = '';
+    posSummary.ok = true;
+    posSummary.month = m;
+    posSummary.data = d;
+    posSummary.loadedAt = Date.now();
+    if (posLatestMonth && m === posLatestMonth) posLatestDate = days.length ? String(days[days.length - 1].date || '') : '';
+    if (posView === 'day') {
+      var cur = posDayFind(d, posDay);
+      if (o.dayEdge === 'first') posDay = days.length ? String(days[0].date || '') : '';
+      else if (o.dayEdge === 'last') posDay = days.length ? String(days[days.length - 1].date || '') : '';
+      else if (cur) posDay = String(cur.date || posDay);
+      else if (m === posLatestMonth && posLatestDate) posDay = posLatestDate;
+      else posDay = days.length ? String(days[days.length - 1].date || '') : '';
+    }
+    renderPosTab();
+    renderPnlHistory();
+    return true;
+  }
+  /* v0.1.117: 월별 보기의 ◀ ▶ — 이전/다음 달 조회(404 면 빈 상태 안내, 화살표는 계속 눌러 이동) */
+  function posGoMonth(dir) {
+    if (!posIsDolgoraeView() || !pnlTokenValid()) return Promise.resolve(false);
+    var cur = String(posSummary.month || posLatestMonth || '');
+    var target = posShiftMonth(cur, dir < 0 ? -1 : 1);
+    if (!target) return Promise.resolve(false);
+    if (dir < 0 && target < POS_MIN_MONTH) { toast('2026년 1월이 가장 오래된 자료예요'); return Promise.resolve(false); }
+    return posLoadMonth(target, {});
+  }
+  /* v0.1.117: 일별 보기의 ◀ ▶ — 하루씩 이동, 월 경계면 이전/다음 달을 불러와 이어서 이동(404 면 현재 달 유지) */
+  function posGoDay(dir) {
+    if (!posIsDolgoraeView() || !pnlTokenValid()) return Promise.resolve(false);
+    var d = posSummary.data;
+    if (!d) {
+      var cur0 = String(posSummary.month || posLatestMonth || '');
+      var t0 = posShiftMonth(cur0, dir < 0 ? -1 : 1);
+      if (!t0) return Promise.resolve(false);
+      if (dir < 0 && t0 < POS_MIN_MONTH) { toast('2026년 1월이 가장 오래된 자료예요'); return Promise.resolve(false); }
+      return posLoadMonth(t0, { dayEdge: dir > 0 ? 'first' : 'last' });
+    }
+    var month = String(posSummary.month || '');
+    var days = posDays(d);
+    var idx = -1;
+    for (var i = 0; i < days.length; i++) if (String(days[i].date || '') === String(posDay)) { idx = i; break; }
+    if (idx === -1) idx = days.length - 1;
+    var ni = idx + dir;
+    if (ni >= 0 && ni < days.length) {
+      posDay = String(days[ni].date || '');
+      renderPosTab();
+      return Promise.resolve(true);
+    }
+    var target = posShiftMonth(month, dir < 0 ? -1 : 1);
+    if (!target) return Promise.resolve(false);
+    if (dir < 0 && target < POS_MIN_MONTH) { toast('2026년 1월이 가장 오래된 자료예요'); return Promise.resolve(false); }
+    var snap = { ok: posSummary.ok, month: posSummary.month, data: posSummary.data, loadedAt: posSummary.loadedAt, day: posDay, missing: posMissingMonth };
+    var label = posMonthLabel(target);
+    return posLoadMonth(target, { dayEdge: dir > 0 ? 'first' : 'last' }).then(function (ok) {
+      if (!ok && pnlTokenValid()) {
+        if (posMissingMonth === target) {
+          /* 404 — 보던 달·날을 그대로 두고 안내만 */
+          posSummary.ok = snap.ok;
+          posSummary.month = snap.month;
+          posSummary.data = snap.data;
+          posSummary.loadedAt = snap.loadedAt;
+          posDay = snap.day;
+          posMissingMonth = snap.missing;
+          renderPosTab();
+          toast(label + ' 자료가 아직 없어요');
+        } else {
+          toast('POS 자료를 불러오지 못했어요 · 잠시 후 다시 시도해 주세요');
+        }
+      }
+      return ok;
+    });
+  }
+  function posDayJump(date) {
+    if (!posIsDolgoraeView() || !pnlTokenValid() || !(posSummary.ok && posSummary.data)) return false;
+    var day = posDayFind(posSummary.data, date);
+    if (!day) return false;
+    posDay = String(day.date || date);
+    renderPosTab();
+    return true;
+  }
+  function posSetView(v) {
+    v = (v === 'month') ? 'month' : 'day';
+    if (posView === v) return;
+    posView = v;
+    renderPosTab();
+  }
+  /* v0.1.117: 화면 복귀 시 갱신 — 지금 보고 있는 달(없으면 최신)을 다시 불러온다 */
+  function posRefreshCurrent() {
+    if (!posIsDolgoraeView() || !pnlTokenValid()) return Promise.resolve(false);
+    var m = String(posSummary.month || posLatestMonth || '');
+    if (!m) return posFetchSummary();
+    return posLoadMonth(m, { refresh: true });
+  }
+  /* 손익 PIN 토큰이 있을 때만 돌고래 POS 요약을 읽는다(없으면 요청 0건 · 401 이면 잠금 처리) */
+  function posFetchSummary(month) {
+    if (!posIsDolgoraeView() || !pnlTokenValid()) return Promise.resolve(false);
+    var m = String(month || '');
+    if (m) return posLoadMonth(m, {});
     return fetch(POS_API_SUMMARY + '?station=dolgorae', { cache: 'no-store', headers: pnlAuthHeaders() }).then(function (res) {
       if (res && res.status === 401) { pnlOnAuthLost(); return false; }
       if (!res || !res.ok) return false;
       return res.json().then(function (data) {
         if (!data || !data.ok || !data.totals) return false;
-        posSummary.ok = true;
-        posSummary.month = String((data.meta && data.meta.month) || data.month || '');
-        posSummary.data = data;
-        posSummary.loadedAt = Date.now();
-        renderPosTab();
-        renderPnlHistory();
+        var mm = String((data.meta && data.meta.month) || data.month || '');
+        if (!/^\d{6}$/.test(mm)) return false;
+        var entry = { ok: true, status: 200, data: data };
+        var days = posDays(data);
+        posLatestMonth = mm;
+        posLatestDate = days.length ? String(days[days.length - 1].date || '') : '';
+        posCache.set(mm, entry);
+        if (!posSummary.ok || !posSummary.data || posSummary.month === mm) {
+          return posApplyMonth(mm, entry, {});
+        }
         return true;
       });
     }).catch(function () { return false; });
@@ -8392,6 +8700,19 @@
   posFetchSummary();   // v0.1.115: 손익 PIN 토큰 있으면 돌고래 POS 요약 먼저 불러오기(없으면 요청 0건)
   if ($('posUnlockGoBtn')) $('posUnlockGoBtn').addEventListener('click', posUnlockGo);   // v0.1.116: POS 탭 잠금 안내 버튼
   if ($('posCreditCsvBtn')) $('posCreditCsvBtn').addEventListener('click', posDownloadCreditCsv);
+  /* v0.1.117: [일별 | 월별] 세그먼트 · 날짜/월 화살표 · 미니 막대 · 월 누적 버튼 */
+  if ($('posSegDay')) $('posSegDay').addEventListener('click', function () { posSetView('day'); });
+  if ($('posSegMonth')) $('posSegMonth').addEventListener('click', function () { posSetView('month'); });
+  if ($('posPrevBtn')) $('posPrevBtn').addEventListener('click', function () { posGoMonth(-1); });
+  if ($('posNextBtn')) $('posNextBtn').addEventListener('click', function () { posGoMonth(1); });
+  if ($('posDayPrevBtn')) $('posDayPrevBtn').addEventListener('click', function () { posGoDay(-1); });
+  if ($('posDayNextBtn')) $('posDayNextBtn').addEventListener('click', function () { posGoDay(1); });
+  if ($('posDayMonthSumBtn')) $('posDayMonthSumBtn').addEventListener('click', function () { posSetView('month'); });
+  if ($('posDayBars')) $('posDayBars').addEventListener('click', function (ev) {
+    var t = ev && ev.target;
+    var el = (t && t.closest) ? t.closest('[data-day]') : null;
+    if (el) posDayJump(el.getAttribute('data-day'));
+  });
   initFontMode();
 
   // 실시간 데이터 동기화: 앱 실행 시 · 백그라운드에서 다시 열 때 · ↻ 버튼 클릭 시
@@ -8402,7 +8723,7 @@
       applyTheme();   // v0.1.83: 화면 복귀 시 한국 시각 기준 테마 재적용(밤낮 자동 경계)
       syncLive(false);
       fetchServerState();
-      posFetchSummary();   // v0.1.115: 돌고래 POS 요약 갱신(토큰 있을 때만)
+      posRefreshCurrent();   // v0.1.117: 보고 있는 달(없으면 최신) POS 요약 갱신(토큰 있을 때만)
       chatOnResume();   // v0.1.49: 업무지시 탭이면 목록 새로고침 / 다른 탭이면 안 읽은 답글 배지 갱신
       refreshPushPermission();   // v0.1.54: 갤럭시 설정에서 알림 권한을 바꾸고 돌아오면 배지·버튼 상태 반영
     }

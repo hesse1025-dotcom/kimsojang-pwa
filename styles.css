@@ -3473,9 +3473,131 @@ html.font-large .award-close-btn { font-size: 17px; min-height: 48px; }
 
 @media (min-width: 760px) {
   #tab-pos.active { grid-template-columns: 1fr 1fr; align-items: start; }
+  #tab-pos.active > #posViewSeg,
+  #tab-pos.active > #posDayBar,
+  #tab-pos.active > #posDayCard,
+  #tab-pos.active > #posDayBarsCard,
   #tab-pos.active > #posMonthBar,
   #tab-pos.active > #posDataNote,
   #tab-pos.active > #posLockCard,
   #tab-pos.active > #posSalesCard,
-  #tab-pos.active > #posCreditCard { grid-column: 1 / -1; }
+  #tab-pos.active > #posCreditCard,
+  #tab-pos.active > #posEmptyCard { grid-column: 1 / -1; }
 }
+
+/* ==========================================================================
+   v0.1.117: 📊 POS 탭 [일별 | 월별] 세그먼트 · 일별 날짜 네비 · 일매출 히어로
+   - 기본 일별: < 2026년 12월 31일 (목) > · 일매출 카드 · 월 누적 1줄 · 최근 7영업일 미니 막대
+   - 월별: 기존 월 5카드 그대로 · 404 빈 상태(#posEmptyCard)
+   - S-OIL 딥 그린 #006B3F · 옐로우 #F5B800 · 라이트 기본(다크 보정 포함)
+   - 375px 아이폰 폭: 7칸 막대 minmax(0,1fr) · 줄바꿈 허용으로 가로 넘침 없음
+   ========================================================================== */
+.pos-view-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.pos-seg-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+.pos-seg-btn.is-active {
+  background: #006B3F;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .16);
+}
+:root[data-theme="dark"] .pos-seg-btn.is-active { background: #34d399; color: #06281c; }
+
+.pos-mag-badge-latest.is-latest { background: var(--good-bg); color: var(--good); }
+
+.pos-day-sum-btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pos-day-sum-txt {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  word-break: keep-all;
+}
+.pos-day-sum-go {
+  font-size: 12px;
+  font-weight: 800;
+  color: #006B3F;
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .pos-day-sum-go { color: #34d399; }
+
+.pos-day-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  padding-top: 4px;
+}
+.pos-daycol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pos-daycol-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 34px;
+  height: 58px;
+  border-radius: 8px;
+  background: var(--track);
+  overflow: hidden;
+}
+.pos-daycol-fill {
+  display: block;
+  width: 100%;
+  border-radius: 8px 8px 0 0;
+  background: #9FD3BC;
+}
+.pos-daycol.is-on .pos-daycol-fill { background: #006B3F; }
+.pos-daycol-lab {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pos-daycol.is-on .pos-daycol-lab { color: #006B3F; font-weight: 900; }
+:root[data-theme="dark"] .pos-daycol-fill { background: rgba(52, 211, 153, .45); }
+:root[data-theme="dark"] .pos-daycol.is-on .pos-daycol-fill { background: #34d399; }
+:root[data-theme="dark"] .pos-daycol.is-on .pos-daycol-lab { color: #34d399; }
+
+.pos-empty-card { border-style: dashed; }

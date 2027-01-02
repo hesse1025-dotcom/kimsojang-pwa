@@ -16,6 +16,8 @@
    - v0.1.114: 📊 돌고래 2026년 12월 손익 잠정 반영 — pnl:history(dolgorae)에 2026-12 'POS 잠정' 항목 추가 · 월별 손익 카드의 2026-11 하드코딩(finalNetProfit·POS 정밀 문구)을 일반화해 12월 잠정(finalNetProfit 1,542,502원) 표시 · 잠정 배지(tag-warn 'POS 잠정') + 안내 배너(#pnlHistProv — S-OIL e-Biz 최종 공급가(월평가격)·판매장려금·전쟁지원금·일부 수선비 미반영, 1/7 정산 후 확정 예정) · 곤지암·11월 확정 수치·data/live.json 무변경
    - v0.1.115: 🧾 돌고래 POS 실측 연동(Worker v24) — 현황 탭 맨 위 '12월 31일 실매출' 카드(POS 실측 뱃지 · 큰 숫자 · 얇은 결제 비중 바, PIN 토큰 있을 때만) · 손익·지출 탭 월 손익 카드에 'POS 실측' 뱃지 + '외상 거래처 · 세금계산서 (6곳)' 카드(합계·거래처 6곳·CSV 받기) · Worker 비공개 KV(pos:dolgorae:202612) /api/pos-summary(pnl PIN 토큰 필요 · 무인증 401) · 기존 4탭·탱크 그림·곤지암(1줄도 미수정)·data/live.json 무변경
    - v0.1.116: 🧾 돌고래 POS 전용 탭(#tab-pos · 하단 5탭: 현황 | 주문·입금 | POS | 손익·지출 | 설정) — v0.1.115에서 현황·손익·지출 탭에 얹었던 POS 카드 2장을 POS 탭으로 옮기고 원복 · 월 실매출(18.86억 원)·결제 수단 비중·유종별 판매량·카드사·제휴 결제·외상 거래처·세금계산서(6곳·CSV) 5카드 · 상단 `마감 31/31일 · 후방포스 마감 데이터` 배지(실시간 아님) · 손익 PIN 잠금(7일 pn_ 토큰) 세션 공유(잠금이면 `손익 PIN으로 열기` 안내만) · 곤지암·?mode=ops 에서 POS 탭 숨김(4탭) · gonjiam.html·data/live.json 무변경
+   - v0.1.117: 📊 POS 탭 [일별 | 월별] 세그먼트(기본 일별) — 일별: `< 2026년 12월 31일 (목) >` 날짜 네비(최신 마감일 자동 시작 · 하루씩 이동 · 월 경계는 이전/다음 달 자동 조회, 404면 현재 달 유지+안내) · 메인 카드 `12월 31일 일매출 7,064만 원 · 40,145 L · 965건 · 셀프 100%` · `12월 누적 18.86억 원 · 1,056,606 L`(누르면 월별) · 최근 7영업일 미니 막대(눌러서 날짜 이동) · 월별: `< 2026년 12월 >` 화살표로 달 이동(GET ?station=dolgorae&month=YYYYMM · 메모리 Map 캐시 · 404면 `YYYY년 MM월 자료가 아직 없어요` 빈 상태) · 기존 5카드 그대로 · gonjiam.html·data/live.json 무변경
+   캐시 v0.1.117 (2027-01-02 📊 POS 탭 일별/월별 분리 · app.js?v=130 · styles.css?v=101 · 서버 Worker v25)
    캐시 v0.1.116 (2027-01-02 🧾 돌고래 POS 전용 탭 신설 · app.js?v=129 · styles.css?v=100 · 서버 Worker v24)
    캐시 v0.1.115 (2027-01-02 🧾 돌고래 POS 실측 카드 2장 추가 · app.js?v=128 · styles.css?v=99 · 서버 Worker v24)
    캐시 v0.1.114 (2027-01-01 📊 돌고래 12월 손익 잠정 반영 · app.js?v=127 · styles.css?v=98 · 서버 Worker v23)
@@ -32,7 +34,7 @@
 
 'use strict';
 
-var CACHE_NAME = 'kimsojang-pwa-v0.1.116';
+var CACHE_NAME = 'kimsojang-pwa-v0.1.117';
 var APP_SHELL = [
   './',
   './index.html',
@@ -40,8 +42,8 @@ var APP_SHELL = [
   './gonjiam-manifest.json?v=6',
   './gonjiam-manifest.json',
   './manual.html',
-  './styles.css?v=100',
-  './app.js?v=129',
+  './styles.css?v=101',
+  './app.js?v=130',
   './manifest.json?v=7',
   './manifest.json',
   // 공용(곤지암) — v0.1.112 이전 캐릭터 복원 (v0.1.111 이전으로 되돌림)
