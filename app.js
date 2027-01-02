@@ -10,7 +10,7 @@
   'use strict';
 
   var STORAGE_KEY = 'kimsojang.pwa.v1';
-  var APP_VERSION = 'v0.1.118';
+  var APP_VERSION = 'v0.1.119';
   
 
 
@@ -4637,9 +4637,13 @@
 
     if ($('posDayCard')) $('posDayCard').hidden = !(hasData && isDay);
     if ($('posDayBarsCard')) $('posDayBarsCard').hidden = !(hasData && isDay);
-    var monthCards = hasData && !isDay;
-    ['posSalesCard', 'posPayCard', 'posOilCard', 'posPartnerCard'].forEach(function (id) { var el = $(id); if (el) el.hidden = !monthCards; });
-    if (!monthCards && $('posCreditCard')) $('posCreditCard').hidden = true;
+    /* v0.1.119: 일별 보기에서도 세부 카드 4개(결제·유종·카드사·외상)는 월 합계 기준으로 그대로 보여 준다 */
+    if ($('posDetailHead')) $('posDetailHead').hidden = !(hasData && isDay);
+    var salesCard = hasData && !isDay;
+    if ($('posSalesCard')) $('posSalesCard').hidden = !salesCard;
+    var detailCards = hasData;
+    ['posPayCard', 'posOilCard', 'posPartnerCard'].forEach(function (id) { var el = $(id); if (el) el.hidden = !detailCards; });
+    if (!detailCards && $('posCreditCard')) $('posCreditCard').hidden = true;
     if ($('posEmptyCard')) $('posEmptyCard').hidden = !missing;
 
     if (missing) { renderPosEmpty(); return; }
@@ -4684,6 +4688,8 @@
       posMissingMonth = month;
       if ($('posDayCard')) $('posDayCard').hidden = true;
       if ($('posDayBarsCard')) $('posDayBarsCard').hidden = true;
+      if ($('posDetailHead')) $('posDetailHead').hidden = true;
+      ['posPayCard', 'posOilCard', 'posPartnerCard', 'posCreditCard'].forEach(function (id) { var el = $(id); if (el) el.hidden = true; });
       if ($('posEmptyCard')) $('posEmptyCard').hidden = false;
       renderPosEmpty();
       return;
@@ -4720,6 +4726,11 @@
     if ($('posDayMonthSum')) $('posDayMonthSum').textContent = (mo ? mo + '월' : '') + ' 누적 ' + posFmtEokWon(real.amount) + ' · ' + fmt(Math.round(Number(real.qty) || 0)) + ' L';
 
     renderPosDayBars(days, idx);
+    /* v0.1.119: 일별 보기 아래에도 세부 카드 4개를 붙인다 — 값은 그 달 전체 합계이므로 헤더에 '월 합계 기준' 표기 */
+    var mon = Number(String(month || '').slice(4, 6)) || mo;
+    if ($('posDetailTitle')) $('posDetailTitle').textContent = (mon ? mon + '월 ' : '') + '월간 세부 내역';
+    if ($('posDetailBasis')) $('posDetailBasis').textContent = '월 합계 기준';
+    renderPosDetail(d);
   }
   function renderPosDayBars(days, idx) {
     var el = $('posDayBars');
@@ -4742,7 +4753,8 @@
       '</button>';
     }).join('');
   }
-  /* v0.1.117: 월별 보기 — 기존 5카드(월 실매출 · 결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상 거래처·세금계산서) */
+  /* v0.1.117: 월별 보기 — 기존 5카드(월 실매출 · 결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제 · 외상 거래처·세금계산서)
+     v0.1.119: 월 실매출 히어로 카드만 여기서 그리고, 세부 카드 4개는 renderPosDetail() 공용 렌더로 분리 */
   function renderPosMonth() {
     var d = posSummary.data;
     var month = String(posSummary.month || '');
@@ -4768,6 +4780,12 @@
       if ($('posLastVal')) $('posLastVal').textContent = posFmtManwon(day.amount) + ' · ' + fmt(Math.round(Number(day.qty) || 0)) + ' L';
     }
 
+    renderPosDetail(d);
+  }
+  /* v0.1.119: 세부 카드 ②③④(결제 수단 비중 · 유종별 판매량 · 카드사·제휴 결제) + ⑤ 외상 거래처·세금계산서
+     — 일별·월별 보기 공용(값은 그 달 전체 합계 = 월 합계 기준) */
+  function renderPosDetail(d) {
+    var monthAmount = Number(((d.totals || {}).real_sale || {}).amount) || 0;
     /* 카드 ② 결제 수단 비중 */
     var pays = Array.isArray(d.by_payment) ? d.by_payment.slice() : [];
     pays.sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); });
@@ -4873,7 +4891,7 @@
     var card = $('posCreditCard');
     if (!card) return;
     var d = posSummary.data;
-    if (!posVisible() || !d || posView !== 'month') { card.hidden = true; return; }
+    if (!posVisible() || !d) { card.hidden = true; return; }   /* v0.1.119: 일별 보기에서도 표시(월 합계 기준) */
     var sp = posCreditSplit(d);
     if (!sp.ext.length && !sp.own.length) { card.hidden = true; return; }
     card.hidden = false;
